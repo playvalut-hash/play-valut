@@ -35,13 +35,15 @@ export type StaffPermissionKey =
   | "player_block"
   | "chat_clear"
   | "player_delete"
-  | "shortcuts_manage";
+  | "shortcuts_manage"
+  | "password_reset";
 
 export interface StaffPermissions {
   player_block: boolean;
   chat_clear: boolean;
   player_delete: boolean;
   shortcuts_manage: boolean;
+  password_reset: boolean;
 }
 
 const ALL_PERMISSIONS: StaffPermissions = {
@@ -49,6 +51,7 @@ const ALL_PERMISSIONS: StaffPermissions = {
   chat_clear: true,
   player_delete: true,
   shortcuts_manage: true,
+  password_reset: true,
 };
 
 function parsePermissions(raw: unknown, role: AdminRole): StaffPermissions {
@@ -59,6 +62,7 @@ function parsePermissions(raw: unknown, role: AdminRole): StaffPermissions {
     chat_clear: r.chat_clear === true,
     player_delete: r.player_delete === true,
     shortcuts_manage: r.shortcuts_manage === true,
+    password_reset: r.password_reset === true,
   };
 }
 
@@ -3476,6 +3480,9 @@ const permissionsSchema = z.object({
   chat_clear: z.boolean(),
   player_delete: z.boolean(),
   shortcuts_manage: z.boolean(),
+  // Optional so a stale client bundle saving permissions does not
+  // fail validation; the current UI always sends it explicitly.
+  password_reset: z.boolean().optional().default(false),
 });
 
 /** Super admin grants/revokes an AGENT's moderation permissions. */
@@ -3560,13 +3567,15 @@ export async function setPlayerBlocked(
 }
 
 /**
- * Super-admin-only password reset for a registered player (player
- * detail panel). Guests have no password, so the action refuses them.
- * The same auth account backs the player app and the admin app, so one
- * reset fixes both sign-ins. Returns {ok, error} (never throws) so the
- * panel can show the outcome inline. The new password is hashed by
- * Supabase Auth; it is never stored anywhere else. Audited as
- * player.password_reset (best-effort, like every audit row).
+ * Portal sign-in password reset for a registered player (player
+ * detail panel). Super admin always; agents only with the
+ * password_reset grant (user rule 2026-12-23 — agents had no reset
+ * option at all). Guests have no password, so the action refuses
+ * them. The same auth account backs the player app and the admin
+ * app, so one reset fixes both sign-ins. Returns {ok, error}
+ * (never throws) so the panel can show the outcome inline. The new
+ * password is hashed by Supabase Auth; it is never stored anywhere
+ * else. Audited as player.password_reset (best-effort).
  */
 export async function resetPlayerPassword(
   adminId: string,
@@ -3574,7 +3583,7 @@ export async function resetPlayerPassword(
   password: string,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireSuperAdmin(adminId);
+    await requirePermission(adminId, "password_reset");
   } catch {
     return { ok: false, error: "Not authorized" };
   }

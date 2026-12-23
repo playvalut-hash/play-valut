@@ -627,16 +627,21 @@ export default function DetailsPanel({
   const effectiveGame = creatableGames.some((g) => g.id === selectedGame)
     ? selectedGame
     : (creatableGames[0]?.id ?? "");
+  // Portal reset needs the super admin role or the password_reset
+  // grant; game account passwords any admin can already edit.
   // Guests have no portal password, so their target is a game account.
   // A stale selection (different player opened) falls back the same way.
+  const canResetPortal =
+    admin.role === "super_admin" || admin.permissions.password_reset;
+  const portalResetAvailable = canResetPortal && detail.player.email !== null;
   const resetAccount =
     detail.accounts.find((a) => a.id === resetTarget) ?? null;
   const effectiveResetTarget =
-    resetTarget === "portal" && detail.player.email !== null
+    resetTarget === "portal" && portalResetAvailable
       ? "portal"
       : resetAccount
         ? resetAccount.id
-        : detail.player.email !== null
+        : portalResetAvailable
           ? "portal"
           : (detail.accounts[0]?.id ?? "portal");
   const effectiveResetAccount =
@@ -1156,13 +1161,12 @@ export default function DetailsPanel({
         </Collapsible>
       )}
 
-      {/* Password reset — super admin only, with an account picker
-          (user rule 2026-12-23): portal sign-in, or any one of the
-          player's game accounts. Guests have no portal password
-          (email null), so only their game accounts list. One portal
-          account backs the player app and the admin app. */}
-      {admin.role === "super_admin" &&
-        (detail.player.email !== null || detail.accounts.length > 0) && (
+      {/* Password reset with an account picker (user rules
+          2026-12-23): portal sign-in (super admin, or agent with the
+          password_reset grant), or any one of the player's game
+          accounts (any admin, same power as account Edit). Guests
+          have no portal password, so only game accounts list. */}
+      {(portalResetAvailable || detail.accounts.length > 0) && (
         <Collapsible title="Password reset">
           <div className="space-y-2">
             <select
@@ -1175,7 +1179,7 @@ export default function DetailsPanel({
               aria-label="Account to reset"
               className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-[13px] text-text-primary"
             >
-              {detail.player.email !== null && (
+              {portalResetAvailable && (
                 <option value="portal">
                   Portal sign-in (player + admin app)
                 </option>

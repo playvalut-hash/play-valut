@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Super-admin-only password reset: the role gate, the guest refusal,
- * the validation, and the Admin API call itself.
+ * Portal password reset: super admin always, agents only with the
+ * password_reset grant (2026-12-23). Also the guest refusal, the
+ * validation, and the Admin API call itself.
  */
 
 import { getUser, session } from "./mocks";
@@ -89,11 +90,21 @@ describe("resetPlayerPassword", () => {
     for (const k of Object.keys(queues)) delete queues[k];
   });
 
-  it("an agent cannot reset (super admin only)", async () => {
+  it("an agent without the grant cannot reset", async () => {
     adminRow = AGENT;
     const res = await resetPlayerPassword("admin-1", PLAYER, "newpass1");
     expect(res).toEqual({ ok: false, error: "Not authorized" });
     expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("an agent with the password_reset grant can reset", async () => {
+    adminRow = { ...AGENT, permissions: { password_reset: true } };
+    queuePlayers({ id: PLAYER, email: "bilal@gmail.com" });
+    const res = await resetPlayerPassword("admin-1", PLAYER, "newpass1");
+    expect(res).toEqual({ ok: true });
+    expect(updateUserById).toHaveBeenCalledWith(PLAYER, {
+      password: "newpass1",
+    });
   });
 
   it("refuses a short password", async () => {

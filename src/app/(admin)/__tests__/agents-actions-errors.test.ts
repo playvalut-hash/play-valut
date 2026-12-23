@@ -51,6 +51,7 @@ const PERMS = {
   chat_clear: false,
   player_delete: false,
   shortcuts_manage: false,
+  password_reset: true,
 };
 
 describe("agent actions return displayable errors", () => {

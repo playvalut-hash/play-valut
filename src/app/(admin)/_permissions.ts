@@ -25,6 +25,11 @@ export const STAFF_PERMISSION_META: Array<{
     hint: "Create and edit the shared chat shortcuts (text expander) for all staff.",
   },
   {
+    key: "password_reset",
+    label: "Reset player passwords",
+    hint: "Set a new portal sign-in password for a player from their detail panel. Game account passwords can be edited without this grant.",
+  },
+  {
     key: "player_delete",
     label: "Delete players",
     hint: "Permanently deletes the player, their accounts, deposits and chat. Cannot be undone.",
