@@ -27,7 +27,15 @@ function initials(name: string): string {
  * One account row: game, username, masked password with show/copy,
  * Creating…/Active chip, Play button on Active. No bonus lines (R4).
  */
-export default function AccountRow({ account }: { account: GameAccount }) {
+export default function AccountRow({
+  account,
+  refreshNonce = 0,
+}: {
+  account: GameAccount;
+  /** Bumps when the player's accounts change: drop the cached
+   *  password so a reset shows directly, no hard refresh. */
+  refreshNonce?: number;
+}) {
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState<"username" | "password" | null>(null);
@@ -58,9 +66,12 @@ export default function AccountRow({ account }: { account: GameAccount }) {
   const playHref = appHref ?? webHref ?? `/app/game/${account.game_id}`;
   const playExternal = playHref !== `/app/game/${account.game_id}`;
 
+  // Fetch fresh on every show and on every live refresh while
+  // showing — a cached password would keep displaying the old one
+  // after support resets it (user rule, 2026-12-23).
   useEffect(() => {
     let cancelled = false;
-    if (showPassword && password === null) {
+    if (showPassword) {
       getAccountCard(account.id).then((card) => {
         if (!cancelled) setPassword(card?.password ?? "");
       });
@@ -68,7 +79,7 @@ export default function AccountRow({ account }: { account: GameAccount }) {
     return () => {
       cancelled = true;
     };
-  }, [showPassword, password, account.id]);
+  }, [showPassword, refreshNonce, account.id]);
 
   async function copy(kind: "username" | "password", value: string) {
     try {
@@ -81,14 +92,11 @@ export default function AccountRow({ account }: { account: GameAccount }) {
   }
 
   async function copyPassword() {
-    if (password === null) {
-      const card = await getAccountCard(account.id);
-      if (!card) return;
-      setPassword(card.password);
-      copy("password", card.password);
-    } else {
-      copy("password", password);
-    }
+    // Always fresh: never copy a password support just changed.
+    const card = await getAccountCard(account.id);
+    if (!card) return;
+    setPassword(card.password);
+    copy("password", card.password);
   }
 
   return (
@@ -162,7 +170,10 @@ export default function AccountRow({ account }: { account: GameAccount }) {
           <div className="flex shrink-0 gap-2">
             <button
               type="button"
-              onClick={() => setShowPassword((v) => !v)}
+              onClick={() => {
+                if (showPassword) setPassword(null);
+                setShowPassword((v) => !v);
+              }}
               aria-label={showPassword ? "Hide password" : "Show password"}
               className="flex min-h-[36px] items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold"
             >

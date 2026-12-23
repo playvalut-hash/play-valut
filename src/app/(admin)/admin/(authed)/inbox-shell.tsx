@@ -182,6 +182,10 @@ export default function InboxShell({
   // Overview lives in state so Realtime can update it WITHOUT
   // router.refresh() (a full page re-render per event was a top speed killer).
   const [overview, setOverview] = useState<PlayerOverview[]>(initialOverview);
+  // Bumped when a game_accounts row changes for the open player, so
+  // credential cards drop cached passwords and show the new one
+  // without a hard refresh (user rule, 2026-12-23).
+  const [accountsLiveNonce, setAccountsLiveNonce] = useState(0);
   // Pagination (v2 Phase 1, audit H2): the list is a window, not the whole
   // base. Search runs server-side; Load more pages through older players.
   const [hasMore, setHasMore] = useState(initialOverview.length >= 100);
@@ -599,6 +603,9 @@ export default function InboxShell({
             | { player_id?: string }
             | undefined;
           if (rec?.player_id && rec.player_id === selectedIdRef.current) {
+            if (table === "game_accounts") {
+              setAccountsLiveNonce((n) => n + 1);
+            }
             scheduleSelected();
           }
           scheduleOverview();
@@ -615,6 +622,11 @@ export default function InboxShell({
             "postgres_changes",
             { event: "*", schema: "public", table: "deposits" },
             onEvent("deposits"),
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "game_accounts" },
+            onEvent("game_accounts"),
           )
           .subscribe() as unknown as { unsubscribe: () => void };
       } catch {
@@ -860,6 +872,7 @@ export default function InboxShell({
                 methods={methods}
                 methodsCount={methodsCount}
                 onMutated={refreshSelected}
+                accountsLiveNonce={accountsLiveNonce}
                 onAppendOptimistic={appendOptimistic}
                 onDropOptimistic={dropOptimistic}
                 onPrependOlder={(older) => {
@@ -952,6 +965,7 @@ export default function InboxShell({
               admin={admin}
               detail={detail}
               games={games}
+              accountsLiveNonce={accountsLiveNonce}
               onMutated={refreshSelected}
               onAppendOptimistic={appendOptimistic}
               onDropOptimistic={dropOptimistic}

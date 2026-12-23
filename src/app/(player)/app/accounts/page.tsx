@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { GamepadIcon } from "@/components/icons";
-import AccountRow from "./_account-row";
+import AccountsLive from "./_accounts-live";
 import type { GameAccount } from "../_types";
 
 /** My Game Accounts: newest on top, masked passwords, copy/show (F7, F9). */
@@ -47,11 +47,7 @@ export default async function AccountsPage() {
           </Link>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4 pb-6">
-          {accounts.map((account) => (
-            <AccountRow key={account.id} account={account} />
-          ))}
-        </div>
+        <AccountsLive playerId={user?.id ?? ""} accounts={accounts} />
       )}
     </div>
   );

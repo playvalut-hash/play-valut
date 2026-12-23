@@ -77,10 +77,13 @@ function AccountCard({
   }
 
   async function reveal() {
-    if (password) {
-      setRevealed((v) => !v);
+    if (revealed) {
+      setRevealed(false);
       return;
     }
+    // Always fetch fresh: the password may have just been reset or
+    // edited, and a cached copy would keep showing the old one
+    // until a hard refresh (user rule, 2026-12-23).
     setBusy(true);
     try {
       const pw = await decryptAccountPassword(admin.id, account.accountId);
@@ -106,18 +109,17 @@ function AccountCard({
   }
 
   async function copy() {
-    let pw = password;
-    if (!pw) {
-      setBusy(true);
-      try {
-        pw = await decryptAccountPassword(admin.id, account.accountId);
-        setPassword(pw);
-      } catch {
-        setBusy(false);
-        return;
-      }
+    // Fresh fetch, same reason as reveal(): never copy a stale password.
+    setBusy(true);
+    let pw: string;
+    try {
+      pw = await decryptAccountPassword(admin.id, account.accountId);
+      setPassword(pw);
+    } catch {
       setBusy(false);
+      return;
     }
+    setBusy(false);
     try {
       await navigator.clipboard.writeText(pw);
       setCopied(true);
@@ -256,6 +258,7 @@ function MessageItem({
   onViewShot,
   onMutated,
   receipt,
+  accountsLiveNonce = 0,
 }: {
   admin: AdminInfo;
   playerName: string;
@@ -263,6 +266,8 @@ function MessageItem({
   onViewShot: (src: string, caption: string | null) => void;
   onMutated?: () => Promise<void>;
   receipt?: "delivered" | "seen";
+  /** Bumps on game_accounts changes: remounts credential cards. */
+  accountsLiveNonce?: number;
 }) {
   if (msg.kind === "system") {
     return (
@@ -279,6 +284,7 @@ function MessageItem({
     return (
       <div className={cn("admin-msg-in flex py-1", mine ? "justify-end" : "justify-start")}>
         <AccountCard
+          key={`${msg.id}:${accountsLiveNonce}`}
           admin={admin}
           playerName={playerName}
           msg={{ ...msg, account: msg.account }}
@@ -489,6 +495,7 @@ export default function ThreadView({
   methods,
   methodsCount,
   onMutated,
+  accountsLiveNonce = 0,
   onAppendOptimistic,
   onDropOptimistic,
   onPrependOlder,
@@ -513,6 +520,8 @@ export default function ThreadView({
   }>;
   methodsCount: number;
   onMutated?: () => Promise<void>;
+  /** Realtime game_accounts changes for this player (inbox shell). */
+  accountsLiveNonce?: number;
   /** Optimistic sends: append a local echo instantly, drop it on failure
    *  (the shell prunes it once the real message arrives on refresh). */
   onAppendOptimistic?: (msg: ChatMessageView) => void;
@@ -1062,6 +1071,7 @@ export default function ThreadView({
               msg={m}
               onViewShot={(src, caption) => setViewer({ src, caption })}
               onMutated={changed}
+              accountsLiveNonce={accountsLiveNonce}
               receipt={
                 m.id === lastAdminTextId
                   ? m.readByPlayer

@@ -126,7 +126,9 @@ function PasswordCell({ admin, accountId }: { admin: AdminInfo; accountId: strin
   const [busy, setBusy] = useState(false);
 
   async function ensure(): Promise<string | null> {
-    if (password) return password;
+    // Always fetch fresh: the password may have just been reset or
+    // edited, and a cached copy would keep showing the old one
+    // until a hard refresh (user rule, 2026-12-23).
     setBusy(true);
     try {
       const pw = await decryptAccountPassword(admin.id, accountId);
@@ -191,15 +193,28 @@ function AccountCard({
   account,
   onBusy,
   onMutated,
+  refreshKey = 0,
 }: {
   admin: AdminInfo;
   account: PlayerDetailView["accounts"][number];
   onBusy: (b: boolean) => void;
   onMutated?: () => Promise<void>;
+  /** Bumps when this player's accounts change (reset/edit/realtime):
+   *  remounts the password cell so no stale password survives. */
+  refreshKey?: number;
 }) {
   const [expanded, setExpanded] = useState(account.status === "creating");
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(account.username);
+  const [editNonce, setEditNonce] = useState(0);
+  // Keep the edit field in sync when the username changes elsewhere
+  // (another agent, or this panel's reset flow) — render-adjust
+  // pattern, no effect.
+  const [prevAccountUsername, setPrevAccountUsername] = useState(account.username);
+  if (account.username !== prevAccountUsername) {
+    setPrevAccountUsername(account.username);
+    if (!editing) setUsername(account.username);
+  }
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -247,6 +262,7 @@ function AccountCard({
       setEditing(false);
       setNewPassword("");
       setShowNewPassword(false);
+      setEditNonce((n) => n + 1);
       if (onMutated) await onMutated();
     } catch {
       setEditError("Could not save changes");
@@ -329,7 +345,11 @@ function AccountCard({
                   <CopyIcon className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <PasswordCell admin={admin} accountId={account.id} />
+              <PasswordCell
+                key={`${account.id}:${refreshKey}:${editNonce}`}
+                admin={admin}
+                accountId={account.id}
+              />
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
@@ -581,6 +601,7 @@ export default function DetailsPanel({
   admin,
   detail,
   games,
+  accountsLiveNonce = 0,
   onMutated,
   onAppendOptimistic,
   onDropOptimistic,
@@ -590,6 +611,8 @@ export default function DetailsPanel({
   admin: AdminInfo;
   detail: PlayerDetailView;
   games: Array<{ id: string; name: string }>;
+  /** Realtime game_accounts changes for this player (inbox shell). */
+  accountsLiveNonce?: number;
   onMutated?: () => Promise<void>;
   /** Optimistic UI (same contract as the thread): instant local feedback,
    *  reverted on failure, overwritten by server truth on refresh. */
@@ -615,6 +638,7 @@ export default function DetailsPanel({
   // User rule (2026-12-23): with several accounts on one player, the
   // admin picks the account instead of guessing which one resets.
   const [resetTarget, setResetTarget] = useState("portal");
+  const [ownAccountsNonce, setOwnAccountsNonce] = useState(0);
   const [resetShow, setResetShow] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
@@ -697,6 +721,7 @@ export default function DetailsPanel({
           );
           setResetPassword("");
           setResetConfirm("");
+          setOwnAccountsNonce((n) => n + 1);
           if (onMutated) await onMutated();
         } else {
           setResetError(res.error);
@@ -964,7 +989,14 @@ export default function DetailsPanel({
           {detail.accounts
             .filter((a) => !a.id.startsWith("optimistic-"))
             .map((a) => (
-              <AccountCard key={a.id} admin={admin} account={a} onBusy={setBusy} onMutated={onMutated} />
+              <AccountCard
+                key={a.id}
+                admin={admin}
+                account={a}
+                onBusy={setBusy}
+                onMutated={onMutated}
+                refreshKey={accountsLiveNonce + ownAccountsNonce}
+              />
             ))}
           {detail.accounts
             .filter((a) => a.id.startsWith("optimistic-"))

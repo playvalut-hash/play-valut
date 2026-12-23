@@ -211,6 +211,61 @@ function AccountCardMessage({
     };
   }, [accountId, bodyStatus, resolvedCard]);
 
+  // Live credential updates (user rule, 2026-12-23): when support
+  // resets or edits this account's password, the card must show the
+  // new one directly — no hard refresh. Realtime on the account row
+  // plus a focus refetch for anything realtime misses.
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    const refetch = () => {
+      getAccountCard(accountId)
+        .then((c) => {
+          if (cancelled) return;
+          if (c) {
+            setCard(c);
+            setDeleted(false);
+          } else {
+            setDeleted(true);
+          }
+        })
+        .catch(() => {
+          // Transient failure — keep showing the current card.
+        });
+    };
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`account-card:${message.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "game_accounts",
+          filter: `id=eq.${accountId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            if (!cancelled) setDeleted(true);
+          } else {
+            refetch();
+          }
+        },
+      )
+      .subscribe();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refetch();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [accountId, message.id]);
+
   if (deleted) {
     return (
       <div className="flex justify-center">
@@ -227,8 +282,19 @@ function AccountCardMessage({
 
   async function copyPassword() {
     if (!card) return;
+    // Fresh fetch first: never copy a password support just changed.
+    let password = card.password;
     try {
-      await navigator.clipboard.writeText(card.password);
+      const fresh = await getAccountCard(accountId);
+      if (fresh) {
+        setCard(fresh);
+        password = fresh.password;
+      }
+    } catch {
+      // fall back to the shown password
+    }
+    try {
+      await navigator.clipboard.writeText(password);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
