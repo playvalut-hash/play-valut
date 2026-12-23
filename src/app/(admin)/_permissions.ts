@@ -30,6 +30,16 @@ export const STAFF_PERMISSION_META: Array<{
     hint: "Set a new portal sign-in password for a player from their detail panel. Game account passwords can be edited without this grant.",
   },
   {
+    key: "sheet_log",
+    label: "View Sheet Log",
+    hint: "See the account log: every game account created and deleted, with period and status filters.",
+  },
+  {
+    key: "sheet_log_export",
+    label: "Export Sheet Log (PDF / TSV)",
+    hint: "Save the Sheet Log as PDF or copy it as TSV. Needs View Sheet Log too.",
+  },
+  {
     key: "player_delete",
     label: "Delete players",
     hint: "Permanently deletes the player, their accounts, deposits and chat. Cannot be undone.",

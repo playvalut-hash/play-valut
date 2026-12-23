@@ -30,8 +30,13 @@ const ITEMS: NavItem[] = [
   { href: "/admin/methods", label: "Payment Methods", icon: CardIcon },
   { href: "/admin/offers", label: "Offers", icon: TagIcon },
   { href: "/admin/branding", label: "Branding", icon: SparklesIcon },
-  { href: "/admin/sheet-log", label: "Sheet Log", icon: NoteIcon },
 ];
+
+const SHEET_LOG_ITEM: NavItem = {
+  href: "/admin/sheet-log",
+  label: "Sheet Log",
+  icon: NoteIcon,
+};
 
 const DASHBOARD_ITEM: NavItem = {
   href: "/admin/dashboard",
@@ -70,15 +75,18 @@ export default function SideNav({
   role,
   collapsed = false,
   canShortcuts = false,
+  canSheetLog = false,
 }: {
   role: AdminRole;
   collapsed?: boolean;
   canShortcuts?: boolean;
+  canSheetLog?: boolean;
 }) {
   const pathname = usePathname();
   const items = [
     ...(role === "super_admin" ? [DASHBOARD_ITEM] : []),
     ...ITEMS,
+    ...(canSheetLog ? [SHEET_LOG_ITEM] : []),
     ...(canShortcuts ? [SHORTCUTS_ITEM] : []),
     ...(role === "super_admin" ? [AGENTS_ITEM, STORAGE_ITEM, AUDIT_ITEM] : []),
   ];

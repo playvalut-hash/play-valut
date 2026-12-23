@@ -261,6 +261,10 @@ export default function AdminShell({
                     session.role === "super_admin" ||
                     session.permissions.shortcuts_manage
                   }
+                  canSheetLog={
+                    session.role === "super_admin" ||
+                    session.permissions.sheet_log
+                  }
                 />
               </div>
               {/* Desktop collapse control (bottom of the rail) */}

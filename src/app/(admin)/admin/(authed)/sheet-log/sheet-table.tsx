@@ -99,10 +99,12 @@ export default function SheetTable({
   rows,
   period,
   initialQuery,
+  canExport,
 }: {
   rows: SheetLogRow[];
   period: string;
   initialQuery: string;
+  canExport: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -170,6 +172,8 @@ export default function SheetTable({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canExport && (
+            <>
           <button
             type="button"
             onClick={() => saveAsPdf(filtered, period)}
@@ -186,6 +190,8 @@ export default function SheetTable({
             {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy as TSV"}
           </button>
+            </>
+          )}
         </div>
       </div>
 

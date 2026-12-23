@@ -40,7 +40,9 @@ export type StaffPermissionKey =
   | "chat_clear"
   | "player_delete"
   | "shortcuts_manage"
-  | "password_reset";
+  | "password_reset"
+  | "sheet_log"
+  | "sheet_log_export";
 
 export interface StaffPermissions {
   player_block: boolean;
@@ -48,6 +50,8 @@ export interface StaffPermissions {
   player_delete: boolean;
   shortcuts_manage: boolean;
   password_reset: boolean;
+  sheet_log: boolean;
+  sheet_log_export: boolean;
 }
 
 const ALL_PERMISSIONS: StaffPermissions = {
@@ -56,6 +60,8 @@ const ALL_PERMISSIONS: StaffPermissions = {
   player_delete: true,
   shortcuts_manage: true,
   password_reset: true,
+  sheet_log: true,
+  sheet_log_export: true,
 };
 
 function parsePermissions(raw: unknown, role: AdminRole): StaffPermissions {
@@ -67,6 +73,8 @@ function parsePermissions(raw: unknown, role: AdminRole): StaffPermissions {
     player_delete: r.player_delete === true,
     shortcuts_manage: r.shortcuts_manage === true,
     password_reset: r.password_reset === true,
+    sheet_log: r.sheet_log === true,
+    sheet_log_export: r.sheet_log_export === true,
   };
 }
 
@@ -3344,6 +3352,9 @@ export async function getSheetLog(
   search?: string,
 ): Promise<SheetLogRow[]> {
   const me = await requireSessionAdmin();
+  // Super admin controls Sheet Log access per agent (user,
+  // 2026-12-23): agents need the sheet_log grant, default off.
+  if (me.role !== "super_admin" && !me.permissions.sheet_log) return [];
   const client = svc();
   const q = search?.trim();
   const cutoff =
@@ -3666,6 +3677,8 @@ const permissionsSchema = z.object({
   // Optional so a stale client bundle saving permissions does not
   // fail validation; the current UI always sends it explicitly.
   password_reset: z.boolean().optional().default(false),
+  sheet_log: z.boolean().optional().default(false),
+  sheet_log_export: z.boolean().optional().default(false),
 });
 
 /** Super admin grants/revokes an AGENT's moderation permissions. */
