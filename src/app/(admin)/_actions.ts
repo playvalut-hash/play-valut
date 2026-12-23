@@ -1379,11 +1379,16 @@ async function fetchGuestLifecycleMap(
 }
 
 /**
- * Inbox player list (v2 Phase 1, audit H2). Defaults to the newest 100
- * players; pass search/limit/offset to page through the whole base or to
- * search server-side — the old client-only search could never find a
- * player beyond the newest 100. Limit is clamped so a caller cannot ask
- * for an unbounded window.
+ * Inbox player list (v2 Phase 1, audit H2). Pages of visible players,
+ * most recently seen first — a player who just messaged has a fresh
+ * heartbeat and surfaces at the top even if their account is old, so
+ * 100 brand-new no-message signups cannot bury an active player
+ * (user scale question, 2026-12-23: 2,000 players must all be
+ * reachable by scrolling). Hidden guests are filtered DURING the
+ * scan, not after taking a page slot, and offset counts visible
+ * players only, so paging never skips or repeats anyone. Search
+ * matches the whole base server-side. Limit is clamped so a caller
+ * cannot ask for an unbounded window.
  */
 export async function getInboxOverview(opts?: {
   search?: string;
@@ -1398,30 +1403,97 @@ export async function getInboxOverview(opts?: {
   const limit = Math.min(Math.max(opts?.limit ?? 100, 1), 1000);
   const offset = Math.max(opts?.offset ?? 0, 0);
   const search = opts?.search?.trim();
+  const now = Date.now();
 
-  let query = client
-    .from("players")
-    .select("id, display_name, email, avatar_url, is_online, created_at")
-    .order("created_at", { ascending: false });
-  if (search) {
-    const pattern = `%${escapeLikePattern(search)}%`;
-    query = query.or(`display_name.ilike.${pattern},email.ilike.${pattern}`);
+  type Life = {
+    guestLeftAt: string | null;
+    returningGuest: boolean;
+    deviceVisits: number | null;
+  };
+  const lifeMap = new Map<string, Life>();
+  const lastSeenMap = new Map<string, string | null>();
+  const visible: DbPlayer[] = [];
+
+  // Scan in chunks until the requested visible page is filled (or the
+  // base is exhausted). The scan cap bounds one call's work; at the
+  // 10,000-player target a deep page still resolves in a few chunks
+  // because hidden guests are the only rows skipped.
+  const CHUNK = 200;
+  const MAX_SCAN = 10000;
+  let scanned = 0;
+  while (visible.length < offset + limit && scanned < MAX_SCAN) {
+    let query = client
+      .from("players")
+      .select("id, display_name, email, avatar_url, is_online, created_at")
+      .order("last_seen_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
+    if (search) {
+      const pattern = `%${escapeLikePattern(search)}%`;
+      query = query.or(`display_name.ilike.${pattern},email.ilike.${pattern}`);
+    }
+    let { data: players } = await query.range(scanned, scanned + CHUNK - 1);
+    const error = players === null;
+    if (error) {
+      // Pre-0013 fallback: no last_seen_at column to order by.
+      let fallback = client
+        .from("players")
+        .select("id, display_name, email, avatar_url, is_online, created_at")
+        .order("created_at", { ascending: false });
+      if (search) {
+        const pattern = `%${escapeLikePattern(search)}%`;
+        fallback = fallback.or(
+          `display_name.ilike.${pattern},email.ilike.${pattern}`,
+        );
+      }
+      ({ data: players } = await fallback.range(
+        scanned,
+        scanned + CHUNK - 1,
+      ));
+    }
+    const chunk = (players ?? []) as DbPlayer[];
+    if (chunk.length === 0) break;
+    scanned += chunk.length;
+
+    const chunkIds = chunk.map((p) => p.id);
+    const [chunkLife, chunkSeen] = await Promise.all([
+      fetchGuestLifecycleMap(client, chunkIds),
+      fetchLastSeenMap(client, chunkIds),
+    ]);
+    for (const [id, life] of chunkLife) lifeMap.set(id, life);
+    for (const [id, seen] of chunkSeen) lastSeenMap.set(id, seen);
+
+    // Guest lifecycle (migration 0031): a logged-out guest vanishes
+    // from the inbox at once; an idle-24h guest too (the sweep above
+    // already deleted them — this covers any it capped or missed).
+    // Registered players are never filtered.
+    for (const p of chunk) {
+      const life = lifeMap.get(p.id);
+      if (
+        !isGuestHiddenFromInbox(
+          {
+            email: p.email,
+            guestLeftAt: life?.guestLeftAt ?? null,
+            lastSeenAt: lastSeenMap.get(p.id) ?? null,
+            createdAt: p.created_at,
+          },
+          now,
+        )
+      ) {
+        visible.push(p);
+      }
+    }
+    if (chunk.length < CHUNK) break;
   }
-  const { data: players } = await query.range(offset, offset + limit - 1);
-  const playerList = (players ?? []) as DbPlayer[];
-  if (playerList.length === 0) return [];
 
+  const playerList = visible.slice(offset, offset + limit);
+  if (playerList.length === 0) return [];
   const ids = playerList.map((p) => p.id);
 
-  // All independent queries in parallel (was 5 sequential round-trips).
-  const [tagsRes, recent, lastSeenMap, countMaps, lifeMap] =
-    await Promise.all([
-      client.from("player_tags").select("player_id, tag").in("player_id", ids),
-      getLatestMessages(client, ids),
-      fetchLastSeenMap(client, ids),
-      getOverviewCounts(client, ids),
-      fetchGuestLifecycleMap(client, ids),
-    ]);
+  const [tagsRes, recent, countMaps] = await Promise.all([
+    client.from("player_tags").select("player_id, tag").in("player_id", ids),
+    getLatestMessages(client, ids),
+    getOverviewCounts(client, ids),
+  ]);
 
   const { data: tags } = tagsRes;
   const tagMap = new Map<string, string[]>();
@@ -1435,8 +1507,6 @@ export async function getInboxOverview(opts?: {
   const pendingMap = countMaps.pending;
   const creatingMap = countMaps.creating;
 
-  // Latest message per player (one RPC row each; the fallback window
-  // still takes the first per player from its 500 rows).
   const lastMap = new Map<
     string,
     { kind: string; body: Record<string, unknown>; created_at: string }
@@ -1450,26 +1520,7 @@ export async function getInboxOverview(opts?: {
     if (!lastMap.has(m.player_id)) lastMap.set(m.player_id, m);
   }
 
-  // Guest lifecycle (migration 0031): a logged-out guest vanishes
-  // from the inbox at once; an idle-24h guest too (the sweep above
-  // already deleted them — this covers any it capped or missed).
-  // Registered players are never filtered.
-  const now = Date.now();
-  const visibleList = playerList.filter((p) => {
-    const life = lifeMap.get(p.id);
-    return !isGuestHiddenFromInbox(
-      {
-        email: p.email,
-        guestLeftAt: life?.guestLeftAt ?? null,
-        lastSeenAt: lastSeenMap.get(p.id) ?? null,
-        createdAt: p.created_at,
-      },
-      now,
-    );
-  });
-  if (visibleList.length === 0) return [];
-
-  const overview: PlayerOverview[] = visibleList.map((p) => {
+  const overview: PlayerOverview[] = playerList.map((p) => {
     const last = lastMap.get(p.id) ?? null;
     return {
       id: p.id,
@@ -1494,7 +1545,8 @@ export async function getInboxOverview(opts?: {
     };
   });
 
-  // Most recent activity first; never-messaged players at the bottom.
+  // Most recent activity first within the page; never-messaged
+  // players at the bottom of their page.
   overview.sort((a, b) => {
     if (!a.lastMessageAt && !b.lastMessageAt) return 0;
     if (!a.lastMessageAt) return 1;

@@ -40,7 +40,8 @@ import { getInboxOverview } from "../_actions";
 const NOW = new Date().toISOString();
 
 function seedGuest(lifecycle: Record<string, unknown>) {
-  // players queries run in this order: sweep, list, last-seen, lifecycle.
+  // players queries run in this order: sweep, list chunk, lifecycle,
+  // last-seen (chunk scan, 2026-12-23).
   queues["players"] = [
     {
       data: [
@@ -67,8 +68,8 @@ function seedGuest(lifecycle: Record<string, unknown>) {
       ],
       error: null,
     }, // list
-    { data: [{ id: "g1", last_seen_at: NOW }], error: null }, // last-seen
     { data: [lifecycle], error: null }, // lifecycle
+    { data: [{ id: "g1", last_seen_at: NOW }], error: null }, // last-seen
   ];
   queues["player_tags"] = [{ data: [], error: null }];
   queues["chat_messages"] = [];

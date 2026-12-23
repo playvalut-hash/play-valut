@@ -69,9 +69,12 @@ describe("getInboxOverview paging (audit H2)", () => {
     session("admin-1");
   });
 
-  it("pages the default window with range(0, 99)", async () => {
+  // Chunk scan (2026-12-23): the list scans 200-row chunks and
+  // filters hidden guests during the scan, so offset counts visible
+  // players and paging never skips anyone at 2,000+ players.
+  it("scans the first chunk with range(0, 199)", async () => {
     await getInboxOverview();
-    expect(playerCalls["range"]).toEqual([[0, 99]]);
+    expect(playerCalls["range"]).toEqual([[0, 199]]);
     expect(playerCalls["or"]).toBeUndefined();
   });
 
@@ -84,9 +87,9 @@ describe("getInboxOverview paging (audit H2)", () => {
     ]);
   });
 
-  it("pages older players with offset", async () => {
+  it("pages older players with offset (scan starts at 0, offset is visible-count)", async () => {
     await getInboxOverview({ limit: 100, offset: 200 });
-    expect(playerCalls["range"]).toEqual([[200, 299]]);
+    expect(playerCalls["range"]).toEqual([[0, 199]]);
   });
 });
 

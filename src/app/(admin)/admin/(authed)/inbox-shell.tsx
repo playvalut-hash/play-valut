@@ -562,6 +562,25 @@ export default function InboxShell({
   const refreshOverview = useCallback(async () => {
     try {
       const q = queryRef.current.trim();
+      // Deep-scrolled (2,000 players loaded): refetching every loaded
+      // row on each realtime event would crawl. Refresh the first
+      // page and merge it into the loaded list instead — new/active
+      // players surface, scrolled-to rows stay put. Trade-off: a
+      // guest who logs out while deep-scrolled lingers until reload.
+      if (!q && overviewRef.current.length > 100) {
+        const rows = await getInboxOverview({ limit: 100 });
+        setOverview((prev) => {
+          const byId = new Map(prev.map((p) => [p.id, p]));
+          for (const r of rows) byId.set(r.id, r);
+          return [...byId.values()].sort((a, b) => {
+            if (!a.lastMessageAt && !b.lastMessageAt) return 0;
+            if (!a.lastMessageAt) return 1;
+            if (!b.lastMessageAt) return -1;
+            return b.lastMessageAt.localeCompare(a.lastMessageAt);
+          });
+        });
+        return;
+      }
       const limit = Math.max(100, overviewRef.current.length);
       const rows = await getInboxOverview({
         search: q || undefined,
@@ -706,6 +725,20 @@ export default function InboxShell({
     }
   }, [loadingMore, hasMore]);
 
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || filter !== "all" || tag) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadMore();
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, filter, tag, loadMore, overview.length]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return overview.filter((p) => {
@@ -828,7 +861,10 @@ export default function InboxShell({
             ))
           )}
           {hasMore && (
-            <div className="border-b border-surface-border/50 px-3 py-2">
+            <div
+              ref={sentinelRef}
+              className="border-b border-surface-border/50 px-3 py-2"
+            >
               <button
                 type="button"
                 onClick={() => void loadMore()}
