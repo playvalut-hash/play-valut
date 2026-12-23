@@ -57,14 +57,13 @@ describe("tag normalization", () => {
 });
 
 describe("username generation", () => {
-  it("produces unique game-prefixed usernames", () => {
-    const seen = new Set<string>();
+  // Short rule (2026-12-23): name letters + game short form + digit.
+  it("produces short name+game usernames within 8 chars", () => {
     for (let i = 0; i < 200; i++) {
-      const u = generateUsername("juwa-777");
-      expect(u.startsWith("juwa777")).toBe(true);
-      seen.add(u);
+      const u = generateUsername("Ahmed", "Juwa 777");
+      expect(u).toMatch(/^ahmeJU\d$/);
+      expect(u.length).toBeLessThanOrEqual(8);
     }
-    expect(seen.size).toBe(200);
   });
 });
 

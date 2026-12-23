@@ -84,12 +84,40 @@ export function tileBonusText(
   return signup ? `${signup} · ${formatReload(game)}` : formatReload(game);
 }
 
-/* ── Username generation (Change 3) ─────────────────────────────────────── */
+/* ── Username generation ──────────────────────────────────────────────────
+ * User rule (2026-12-23): SHORT usernames, 4-8 chars total —
+ *   player name letters (3-4, lowercase)
+ * + game short form (2 uppercase: Orion Stars -> OS, Game Vault -> GV;
+ *   one-word games take their first two letters: Juwa -> JU)
+ * + digit(s) at the end (OS2, GV5).
+ * e.g. Ahmed + Orion Stars -> "ahmeOS2", Bilal + Game Vault -> "bilaGV5".
+ *
+ * Uniqueness is the (game_id, username) index (migration 0016); inserts
+ * MUST go through insertGameAccountWithUniqueUsername below, which
+ * regenerates on unique-violation (23505). The short space collides far
+ * more than the old prefix+6-digits scheme, so retries escalate the
+ * digit count (1 -> 2 -> 3, trimming the name part) while staying
+ * within 8 chars.
+ */
 
-/** Letters/digits only, lowercase, max 10 chars — used as the username prefix. */
-export function slugPrefix(gameSlug: string): string {
-  const cleaned = gameSlug.replace(/[^a-z0-9]/gi, "").toLowerCase();
-  return cleaned.slice(0, 10) || "player";
+/** 2-letter uppercase short form of a game name. */
+export function gameShortForm(gameName: string): string {
+  const words = gameName
+    .split(/[^a-zA-Z]+/)
+    .filter((w) => w.length > 0);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase().padEnd(2, "X");
+  }
+  return "GM";
+}
+
+/** First letters of the player's name (first name, then last name). */
+function playerNamePart(playerName: string, maxLen: number): string {
+  const letters = playerName.replace(/[^a-zA-Z]/g, "").toLowerCase();
+  return (letters || "player").slice(0, maxLen);
 }
 
 function randomDigits(count: number): string {
@@ -99,20 +127,18 @@ function randomDigits(count: number): string {
 }
 
 /**
- * Generate a game account username: game prefix + 6 random digits,
- * e.g. "juwa777482910".
- *
- * CORRECTION (v2 Phase 1, audit H6): the old comment claimed uniqueness
- * was "enforced DB-side (R1)". Wrong on both halves: R1 is the
- * (player_id, game_id) constraint — one account per player per game — and
- * there was NO constraint on (game_id, username) at all, so two players
- * could receive the same game login. The (game_id, username) unique index
- * is migration 0016, and inserts MUST go through
- * insertGameAccountWithUniqueUsername below, which regenerates the
- * username on unique-violation (23505).
+ * Generate a short game username. `attempt` is the collision-retry
+ * count from insertGameAccountWithUniqueUsername: later attempts use
+ * more digits so a crowded name+game pair still finds a free slot.
  */
-export function generateUsername(gameSlug: string): string {
-  return `${slugPrefix(gameSlug)}${randomDigits(6)}`;
+export function generateUsername(
+  playerName: string,
+  gameName: string,
+  attempt = 0,
+): string {
+  const digits = attempt < 5 ? 1 : attempt < 8 ? 2 : 3;
+  const nameLen = Math.min(4, 8 - 2 - digits);
+  return `${playerNamePart(playerName, nameLen)}${gameShortForm(gameName)}${randomDigits(digits)}`;
 }
 
 export type GameAccountInsertOps = {
@@ -133,13 +159,11 @@ export type GameAccountInsertOps = {
  * collisions (audit H6). Returns the new row, or the pre-existing row when
  * the failure was actually a (player_id, game_id) race, or null when the
  * insert cannot succeed (exhausted retries, or a non-unique error) — the
- * caller throws its own message in that case. The username space per game
- * is only 10^6 (6 digits), so collisions are a certainty at scale, not a
- * corner case: ~39% chance of at least one collision at 1,000 accounts
- * for one game (birthday paradox).
+ * caller throws its own message in that case.
  */
 export async function insertGameAccountWithUniqueUsername(
-  gameSlug: string,
+  playerName: string,
+  gameName: string,
   ops: GameAccountInsertOps,
   maxAttempts = 10,
 ): Promise<
@@ -147,7 +171,9 @@ export async function insertGameAccountWithUniqueUsername(
   | null
 > {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const { id, errorCode } = await ops.tryInsert(generateUsername(gameSlug));
+    const { id, errorCode } = await ops.tryInsert(
+      generateUsername(playerName, gameName, attempt),
+    );
     if (id) return { id, status: "creating", created: true };
     // Any failure: first check whether another request created this
     // player+game row meanwhile (the race the old code handled).

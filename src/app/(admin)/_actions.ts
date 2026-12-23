@@ -4040,7 +4040,17 @@ export async function createGameAccountForPlayer(
   // sent anything to the player, so Create looked broken.)
   // Username collisions with other players are retried inside the helper
   // (audit H6); a (player_id, game_id) race surfaces as "already has".
-  const inserted = await insertGameAccountWithUniqueUsername(gameId, {
+  const { data: playerRow } = await client
+    .from("players")
+    .select("display_name")
+    .eq("id", playerId)
+    .maybeSingle();
+  const playerName =
+    (playerRow as { display_name: string } | null)?.display_name ?? "Player";
+  const inserted = await insertGameAccountWithUniqueUsername(
+    playerName,
+    gameName,
+    {
     tryInsert: async (username) => {
       const { data, error } = await client
         .from("game_accounts")
@@ -4067,8 +4077,9 @@ export async function createGameAccountForPlayer(
         .maybeSingle();
       if (!retry) return null;
       return { id: (retry as { id: string }).id, status: "creating" as const };
+      },
     },
-  });
+  );
   if (!inserted) throw new Error("Could not create account");
   if (!inserted.created) {
     throw new Error(`This player already has a ${gameName} account`);

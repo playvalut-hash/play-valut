@@ -202,10 +202,30 @@ async function createOrReturnAccount(
     return { accountId: row.id, status: row.status, created: false };
   }
 
+  // Short username rule (2026-12-23): player name letters + game short
+  // form + digit. Names come from the service client; fallbacks keep
+  // account creation working even if a lookup misses.
+  const service = createServiceClient();
+  const [{ data: playerRow }, { data: gameRow }] = await Promise.all([
+    service
+      .from("players")
+      .select("display_name")
+      .eq("id", playerId)
+      .maybeSingle(),
+    service.from("games").select("name").eq("id", gameId).maybeSingle(),
+  ]);
+  const playerName =
+    (playerRow as { display_name: string } | null)?.display_name ?? "Player";
+  const gameName =
+    (gameRow as { name: string } | null)?.name ?? gameId;
+
   // Username collisions with OTHER players are retried inside the helper
   // (audit H6): the (game_id, username) unique index (migration 0016)
   // surfaces them as 23505, and the helper regenerates the username.
-  const inserted = await insertGameAccountWithUniqueUsername(gameId, {
+  const inserted = await insertGameAccountWithUniqueUsername(
+    playerName,
+    gameName,
+    {
     tryInsert: async (username) => {
       const { data, error } = await supabase
         .from("game_accounts")
@@ -231,8 +251,9 @@ async function createOrReturnAccount(
         .eq("game_id", gameId)
         .maybeSingle();
       return (retry as { id: string; status: "creating" | "active" } | null) ?? null;
+      },
     },
-  });
+  );
   if (!inserted) {
     throw new Error("Could not create your game account. Please try again.");
   }
