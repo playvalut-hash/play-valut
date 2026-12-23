@@ -44,11 +44,16 @@ function AgentCard({
     setPermBusy(true);
     setError(null);
     try {
-      await setAgentPermissions(admin.id, agent.id, next);
+      const res = await setAgentPermissions(admin.id, agent.id, next);
+      if (!res.ok) {
+        setPerms(perms);
+        setError(res.error);
+        return;
+      }
       router.refresh();
-    } catch (err) {
+    } catch {
       setPerms(perms);
-      setError(err instanceof Error ? err.message : "Could not save permissions");
+      setError("Could not save permissions");
     } finally {
       setPermBusy(false);
     }
@@ -58,16 +63,20 @@ function AgentCard({
     setBusy(true);
     setError(null);
     try {
-      await updateAgent(admin.id, {
+      const res = await updateAgent(admin.id, {
         id: agent.id,
         displayName: displayName.trim() || agent.displayName,
         password: newPassword || "",
       });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       setEditing(false);
       setNewPassword("");
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update agent");
+    } catch {
+      setError("Could not update agent");
     } finally {
       setBusy(false);
     }
@@ -77,10 +86,14 @@ function AgentCard({
     setBusy(true);
     setError(null);
     try {
-      await toggleAgentActive(admin.id, agent.id, !agent.isActive);
+      const res = await toggleAgentActive(admin.id, agent.id, !agent.isActive);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change status");
+    } catch {
+      setError("Could not change status");
     } finally {
       setBusy(false);
     }
@@ -279,15 +292,20 @@ function CreateAgentForm({
     setBusy(true);
     setError(null);
     try {
-      await createAgent(admin.id, {
+      const res = await createAgent(admin.id, {
         email: email.trim(),
         password,
         displayName: displayName.trim(),
       });
+      if (!res.ok) {
+        setError(res.error);
+        setBusy(false);
+        return;
+      }
       onDone();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create agent");
+    } catch {
+      setError("Could not create agent");
       setBusy(false);
     }
   }

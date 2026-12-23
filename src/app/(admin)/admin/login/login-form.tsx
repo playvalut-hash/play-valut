@@ -21,11 +21,16 @@ export default function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      await adminSignIn({ email: email.trim(), password });
+      const res = await adminSignIn({ email: email.trim(), password });
+      if (!res.ok) {
+        setError(res.error);
+        setBusy(false);
+        return;
+      }
       router.replace("/admin");
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
+    } catch {
+      setError("Sign in failed. Please try again.");
       setBusy(false);
     }
   }

@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Audit M1: every admin action input is parsed with zod — no
  * exceptions. Garbage ids and non-boolean flags must be rejected
  * before they reach the database.
+ *
+ * 2026-12-22: toggleAgentActive returns {ok, error} instead of
+ * throwing (production redacts thrown server-action messages into
+ * "Minified React error #441"). Rejection-before-database is
+ * unchanged; only the reporting channel changed.
  */
 
 import { ADMIN_ROW, getUser, session } from "./mocks";
@@ -91,7 +96,7 @@ describe("admin input validation (audit M1)", () => {
   it("rejects non-boolean flags", async () => {
     await expect(
       toggleAgentActive("admin-1", TARGET, "yes" as unknown as boolean),
-    ).rejects.toThrow();
+    ).resolves.toEqual({ ok: false, error: "Invalid request" });
     await expect(
       setPlayerBlocked("admin-1", PLAYER, "yes" as unknown as boolean),
     ).rejects.toThrow();
@@ -107,7 +112,9 @@ describe("admin input validation (audit M1)", () => {
     await markThreadRead("admin-1", PLAYER);
     await expect(getThread(PLAYER)).resolves.toEqual([]);
     await expect(getPlayerDetail(PLAYER)).resolves.toBeNull();
-    await toggleAgentActive("admin-1", TARGET, true);
+    await expect(toggleAgentActive("admin-1", TARGET, true)).resolves.toEqual({
+      ok: true,
+    });
     await setPlayerBlocked("admin-1", PLAYER, true);
   });
 });

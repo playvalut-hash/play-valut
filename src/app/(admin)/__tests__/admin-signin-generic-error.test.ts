@@ -6,6 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * and "Incorrect password" for known ones — a trivial enumeration
  * oracle. Every failure path must now return the identical message,
  * and an unauthorized session must still be signed out.
+ *
+ * 2026-12-22: failures are RETURNED as {ok:false, error}, not thrown —
+ * production redacts thrown server-action messages, so the throw
+ * reached the login form as "Minified React error #441". The M8
+ * guarantee (identical message) is unchanged.
  */
 
 const signInWithPassword = vi.fn();
@@ -44,13 +49,9 @@ import { adminSignIn } from "../_actions";
 
 const GENERIC = "Invalid email or password";
 
-async function rejectionMessage(email: string, password: string) {
-  try {
-    await adminSignIn({ email, password });
-  } catch (err) {
-    return err instanceof Error ? err.message : String(err);
-  }
-  return "NO ERROR (unexpected success)";
+async function failureMessage(email: string, password: string) {
+  const res = await adminSignIn({ email, password });
+  return res.ok ? "NO ERROR (unexpected success)" : res.error;
 }
 
 describe("adminSignIn generic error (audit M8)", () => {
@@ -65,11 +66,11 @@ describe("adminSignIn generic error (audit M8)", () => {
     signInWithPassword.mockResolvedValue({
       error: { message: "Invalid login credentials" },
     });
-    const unknown = await rejectionMessage(
+    const unknown = await failureMessage(
       "nobody@example.com",
       "correct-horse-battery",
     );
-    const wrongPassword = await rejectionMessage(
+    const wrongPassword = await failureMessage(
       "admin@playvalut.com",
       "correct-horse-battery",
     );
@@ -83,7 +84,7 @@ describe("adminSignIn generic error (audit M8)", () => {
     getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
     adminRow = null;
     expect(
-      await rejectionMessage("player@example.com", "correct-horse-battery"),
+      await failureMessage("player@example.com", "correct-horse-battery"),
     ).toBe(GENERIC);
     expect(signOut).toHaveBeenCalledOnce();
   });
@@ -93,9 +94,16 @@ describe("adminSignIn generic error (audit M8)", () => {
     getUser.mockResolvedValue({ data: { user: { id: "admin-1" } } });
     adminRow = { id: "admin-1", is_active: false };
     expect(
-      await rejectionMessage("admin@playvalut.com", "correct-horse-battery"),
+      await failureMessage("admin@playvalut.com", "correct-horse-battery"),
     ).toBe(GENERIC);
     expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("a malformed email returns the validation message without a sign-in attempt", async () => {
+    expect(await failureMessage("admin@playvalut", "whatever-123")).toBe(
+      "Enter a valid email",
+    );
+    expect(signInWithPassword).not.toHaveBeenCalled();
   });
 
   it("an active admin still signs in", async () => {

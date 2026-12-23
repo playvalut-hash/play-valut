@@ -453,11 +453,23 @@ const signInSchema = z.object({
  * whichever step failed. Residual note: a valid-but-unauthorized account
  * takes one extra round trip (sign-out), so timing still differs
  * slightly; closing that needs dummy-work comparison and is beyond
- * this fix. */
+ * this fix.
+ *
+ * Returns {ok, error} instead of throwing: production redacts thrown
+ * server-action messages, so a throw reached the login form as
+ * "Minified React error #441" instead of the generic message
+ * (2026-12-22). */
 export async function adminSignIn(
   input: z.input<typeof signInSchema>,
-): Promise<{ ok: true }> {
-  const { email, password } = signInSchema.parse(input);
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = signInSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid email or password",
+    };
+  }
+  const { email, password } = parsed.data;
   const supabase = await createClient();
 
   const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -465,12 +477,12 @@ export async function adminSignIn(
     password,
   });
   if (signInError) {
-    throw new Error("Invalid email or password");
+    return { ok: false, error: "Invalid email or password" };
   }
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Invalid email or password");
+  if (!user) return { ok: false, error: "Invalid email or password" };
 
   const { data: adminRow } = await svc()
     .from("admin_users")
@@ -480,7 +492,7 @@ export async function adminSignIn(
 
   if (!adminRow || adminRow.is_active !== true) {
     await supabase.auth.signOut();
-    throw new Error("Invalid email or password");
+    return { ok: false, error: "Invalid email or password" };
   }
   await audit(user.id, "admin.sign_in");
   return { ok: true };
@@ -3308,6 +3320,9 @@ export async function getSheetLog(): Promise<SheetLogRow[]> {
 }
 
 /* ── Agent Management (super-admin only) ───────────────────────────────── */
+/* These actions return {ok, error} instead of throwing user-facing
+ * errors: production redacts thrown server-action messages, which
+ * reached the agents page as "Minified React error #441" (2026-12-22). */
 
 export async function getAgents(adminId: string): Promise<AgentRow[]> {
   await requireSuperAdmin(adminId);
@@ -3343,9 +3358,16 @@ const createAgentSchema = z.object({
 export async function createAgent(
   adminId: string,
   input: z.input<typeof createAgentSchema>,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireSuperAdmin(adminId);
-  const { email, password, displayName } = createAgentSchema.parse(input);
+  const parsed = createAgentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid agent details",
+    };
+  }
+  const { email, password, displayName } = parsed.data;
   const client = svc();
 
   const { data: created, error: createError } = await client.auth.admin.createUser({
@@ -3355,7 +3377,10 @@ export async function createAgent(
     user_metadata: { display_name: displayName, is_staff: true },
   });
   if (createError || !created.user) {
-    throw new Error(createError?.message ?? "Could not create agent account");
+    return {
+      ok: false,
+      error: createError?.message ?? "Could not create agent account",
+    };
   }
 
   const { error: insertError } = await client.from("admin_users").insert({
@@ -3368,10 +3393,11 @@ export async function createAgent(
   if (insertError) {
     // Avoid an orphaned auth user.
     await client.auth.admin.deleteUser(created.user.id);
-    throw new Error("Could not register agent — try again");
+    return { ok: false, error: "Could not register agent — try again" };
   }
   await audit(adminId, "agents.create", email);
   revalidateSection("/admin/agents");
+  return { ok: true };
 }
 
 const updateAgentSchema = z.object({
@@ -3387,42 +3413,61 @@ const updateAgentSchema = z.object({
 export async function updateAgent(
   adminId: string,
   input: z.input<typeof updateAgentSchema>,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireSuperAdmin(adminId);
-  const { id, displayName, password } = updateAgentSchema.parse(input);
+  const parsed = updateAgentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid agent details",
+    };
+  }
+  const { id, displayName, password } = parsed.data;
   const client = svc();
 
-  if (id === adminId) throw new Error("You cannot edit your own account here");
+  if (id === adminId) {
+    return { ok: false, error: "You cannot edit your own account here" };
+  }
 
   if (password) {
     const { error } = await client.auth.admin.updateUserById(id, { password });
-    if (error) throw new Error("Could not change password");
+    if (error) {
+      return { ok: false, error: error.message || "Could not change password" };
+    }
   }
   const { error } = await client
     .from("admin_users")
     .update({ display_name: displayName })
     .eq("id", id);
-  if (error) throw new Error("Could not update agent");
+  if (error) return { ok: false, error: "Could not update agent" };
   await audit(adminId, "agents.update", id);
   revalidateSection("/admin/agents");
+  return { ok: true };
 }
 
 export async function toggleAgentActive(
   adminId: string,
   targetId: string,
   isActive: boolean,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireSuperAdmin(adminId);
-  z.string().uuid().parse(targetId);
-  z.boolean().parse(isActive);
-  if (targetId === adminId) throw new Error("You cannot disable your own account");
+  if (
+    !z.string().uuid().safeParse(targetId).success ||
+    !z.boolean().safeParse(isActive).success
+  ) {
+    return { ok: false, error: "Invalid request" };
+  }
+  if (targetId === adminId) {
+    return { ok: false, error: "You cannot disable your own account" };
+  }
   const { error } = await svc()
     .from("admin_users")
     .update({ is_active: isActive })
     .eq("id", targetId);
-  if (error) throw new Error("Could not change agent status");
+  if (error) return { ok: false, error: "Could not change agent status" };
   await audit(adminId, isActive ? "agents.enable" : "agents.disable", targetId);
   revalidateSection("/admin/agents");
+  return { ok: true };
 }
 
 const permissionsSchema = z.object({
@@ -3437,13 +3482,19 @@ export async function setAgentPermissions(
   adminId: string,
   targetId: string,
   perms: z.input<typeof permissionsSchema>,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireSuperAdmin(adminId);
-  z.string().uuid().parse(targetId);
-  if (targetId === adminId) {
-    throw new Error("Super admin always has all permissions");
+  if (!z.string().uuid().safeParse(targetId).success) {
+    return { ok: false, error: "Invalid request" };
   }
-  const parsed = permissionsSchema.parse(perms);
+  if (targetId === adminId) {
+    return { ok: false, error: "Super admin always has all permissions" };
+  }
+  const parsedPerms = permissionsSchema.safeParse(perms);
+  if (!parsedPerms.success) {
+    return { ok: false, error: "Invalid permissions" };
+  }
+  const parsed = parsedPerms.data;
   const client = svc();
   const { data: target } = await client
     .from("admin_users")
@@ -3451,15 +3502,16 @@ export async function setAgentPermissions(
     .eq("id", targetId)
     .single();
   if (!target || target.role !== "agent") {
-    throw new Error("Permissions can only be set for agents");
+    return { ok: false, error: "Permissions can only be set for agents" };
   }
   const { error } = await client
     .from("admin_users")
     .update({ permissions: parsed })
     .eq("id", targetId);
-  if (error) throw new Error("Could not save permissions");
+  if (error) return { ok: false, error: "Could not save permissions" };
   await audit(adminId, "agents.permissions", `${targetId}:${JSON.stringify(parsed)}`);
   revalidateSection("/admin/agents");
+  return { ok: true };
 }
 
 /* ── Player moderation (Build 43 — permission-gated) ───────────────────── */
