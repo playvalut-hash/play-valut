@@ -232,21 +232,23 @@ function AccountCard({
     setEditError(null);
     onBusy(true);
     try {
-      await editGameAccount(admin.id, {
+      const res = await editGameAccount(admin.id, {
         accountId: account.id,
         username: username.trim(),
         password: newPassword ? newPassword : undefined,
       });
+      if (!res.ok) {
+        // Returned error, shown inline. (Thrown messages redact to
+        // React #441 in production, so the action returns its reason.)
+        setEditError(res.error);
+        return;
+      }
       setEditing(false);
       setNewPassword("");
       setShowNewPassword(false);
       if (onMutated) await onMutated();
-    } catch (err) {
-      // A failed edit used to fail SILENTLY (no catch, no error line):
-      // the form just sat there and the admin thought nothing happened.
-      setEditError(
-        err instanceof Error ? err.message : "Could not save changes",
-      );
+    } catch {
+      setEditError("Could not save changes");
     } finally {
       onBusy(false);
     }
@@ -607,6 +609,10 @@ export default function DetailsPanel({
   const [clearError, setClearError] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
+  // Which password to reset: "portal" sign-in, or a game account id.
+  // User rule (2026-12-23): with several accounts on one player, the
+  // admin picks the account instead of guessing which one resets.
+  const [resetTarget, setResetTarget] = useState("portal");
   const [resetShow, setResetShow] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
@@ -621,6 +627,20 @@ export default function DetailsPanel({
   const effectiveGame = creatableGames.some((g) => g.id === selectedGame)
     ? selectedGame
     : (creatableGames[0]?.id ?? "");
+  // Guests have no portal password, so their target is a game account.
+  // A stale selection (different player opened) falls back the same way.
+  const resetAccount =
+    detail.accounts.find((a) => a.id === resetTarget) ?? null;
+  const effectiveResetTarget =
+    resetTarget === "portal" && detail.player.email !== null
+      ? "portal"
+      : resetAccount
+        ? resetAccount.id
+        : detail.player.email !== null
+          ? "portal"
+          : (detail.accounts[0]?.id ?? "portal");
+  const effectiveResetAccount =
+    detail.accounts.find((a) => a.id === effectiveResetTarget) ?? null;
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -645,18 +665,38 @@ export default function DetailsPanel({
     setResetError(null);
     setResetNotice(null);
     try {
-      const res = await resetPlayerPassword(
-        admin.id,
-        detail.player.id,
-        resetPassword,
-      );
-      if (res.ok) {
-        setResetNotice("Password updated.");
-        setResetPassword("");
-        setResetConfirm("");
-      } else {
-        setResetError(res.error ?? "Could not update password");
+      if (effectiveResetTarget === "portal") {
+        const res = await resetPlayerPassword(
+          admin.id,
+          detail.player.id,
+          resetPassword,
+        );
+        if (res.ok) {
+          setResetNotice("Portal sign-in password updated.");
+          setResetPassword("");
+          setResetConfirm("");
+        } else {
+          setResetError(res.error ?? "Could not update password");
+        }
+      } else if (effectiveResetAccount) {
+        const res = await editGameAccount(admin.id, {
+          accountId: effectiveResetAccount.id,
+          username: effectiveResetAccount.username,
+          password: resetPassword,
+        });
+        if (res.ok) {
+          setResetNotice(
+            `${effectiveResetAccount.gameName} password updated.`,
+          );
+          setResetPassword("");
+          setResetConfirm("");
+          if (onMutated) await onMutated();
+        } else {
+          setResetError(res.error);
+        }
       }
+    } catch {
+      setResetError("Could not update password");
     } finally {
       setBusy(false);
     }
@@ -1116,15 +1156,41 @@ export default function DetailsPanel({
         </Collapsible>
       )}
 
-      {/* Password reset — super admin only. Guests have no password
-          (email null), so the section hides for them. One account backs
-          the player app and the admin app, so one reset fixes both. */}
-      {admin.role === "super_admin" && detail.player.email !== null && (
+      {/* Password reset — super admin only, with an account picker
+          (user rule 2026-12-23): portal sign-in, or any one of the
+          player's game accounts. Guests have no portal password
+          (email null), so only their game accounts list. One portal
+          account backs the player app and the admin app. */}
+      {admin.role === "super_admin" &&
+        (detail.player.email !== null || detail.accounts.length > 0) && (
         <Collapsible title="Password reset">
           <div className="space-y-2">
+            <select
+              value={effectiveResetTarget}
+              onChange={(e) => {
+                setResetTarget(e.target.value);
+                setResetError(null);
+                setResetNotice(null);
+              }}
+              aria-label="Account to reset"
+              className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-[13px] text-text-primary"
+            >
+              {detail.player.email !== null && (
+                <option value="portal">
+                  Portal sign-in (player + admin app)
+                </option>
+              )}
+              {detail.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.gameName} · {a.username}
+                  {a.status === "creating" ? " (creating)" : ""}
+                </option>
+              ))}
+            </select>
             <p className="px-1 text-[11px] leading-relaxed text-text-muted">
-              Set a new sign-in password for this player. It takes effect
-              immediately for both the player app and the admin app.
+              {effectiveResetTarget === "portal"
+                ? "Set a new sign-in password for this player. It takes effect immediately for both the player app and the admin app. Game account passwords stay unchanged."
+                : `Set a new password for the ${effectiveResetAccount?.gameName ?? "game"} account. The username stays the same, and the player sees the new password on their account card.`}
             </p>
             <input
               type={resetShow ? "text" : "password"}

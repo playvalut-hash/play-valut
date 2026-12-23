@@ -2291,37 +2291,34 @@ const editAccountSchema = z.object({
 export async function editGameAccount(
   adminId: string,
   input: z.input<typeof editAccountSchema>,
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAdmin(adminId);
-  // Friendly validation errors: the raw zod message ("String must
-  // contain at least 6 character(s)") tells the admin nothing about
-  // WHICH field failed. A failed edit used to surface nowhere at all
-  // (the panel had no error display), so the admin saw the form just
-  // sit there — map the field to a plain message here.
-  let accountId: string;
-  let username: string;
-  let password: string | undefined;
-  try {
-    ({ accountId, username, password } = editAccountSchema.parse(input));
-  } catch (err) {
-    if (err instanceof z.ZodError) {
-      const paths = err.issues.map((i) => i.path[0]);
-      if (paths.includes("password")) {
-        throw new Error("Password must be at least 6 characters");
-      }
-      if (paths.includes("username")) {
-        throw new Error("Username must be between 3 and 64 characters");
-      }
+  // Friendly validation errors, RETURNED not thrown: production
+  // redacts thrown server-action messages to React error #441, so
+  // the panel could never show why an edit failed. The raw zod
+  // message also tells the admin nothing about WHICH field failed.
+  const parsed = editAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    const paths = parsed.error.issues.map((i) => i.path[0]);
+    if (paths.includes("password")) {
+      return { ok: false, error: "Password must be at least 6 characters" };
     }
-    throw err;
+    if (paths.includes("username")) {
+      return {
+        ok: false,
+        error: "Username must be between 3 and 64 characters",
+      };
+    }
+    return { ok: false, error: "Could not update account" };
   }
+  const { accountId, username, password } = parsed.data;
   const client = svc();
   const { data: existing } = await client
     .from("game_accounts")
     .select("id, player_id, game_id")
     .eq("id", accountId)
     .single();
-  if (!existing) throw new Error("Account not found");
+  if (!existing) return { ok: false, error: "Account not found" };
 
   // Per-game username uniqueness on manual edit (v2 Phase 2, audit
   // M12): the H6 unique index already rejects duplicates at the DB,
@@ -2336,7 +2333,10 @@ export async function editGameAccount(
     .neq("id", accountId)
     .maybeSingle();
   if (clash) {
-    throw new Error("Another account already uses this username for this game");
+    return {
+      ok: false,
+      error: "Another account already uses this username for this game",
+    };
   }
 
   const patch: Record<string, string> = { username };
@@ -2345,8 +2345,9 @@ export async function editGameAccount(
     .from("game_accounts")
     .update(patch)
     .eq("id", accountId);
-  if (error) throw new Error("Could not update account");
+  if (error) return { ok: false, error: "Could not update account" };
   await audit(adminId, "accounts.edit", `${accountId} player=${existing.player_id}`);
+  return { ok: true };
 }
 
 export async function deleteGameAccount(

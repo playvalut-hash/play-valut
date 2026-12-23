@@ -10,7 +10,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
  * with another account for the same game — with a clear message, not
  * the DB's cryptic constraint error. Failed edits must also report a
  * clear message (a too-short password used to fail silently in the
- * panel, which looked like "nothing happened").
+ * panel, which looked like "nothing happened"). Errors are RETURNED
+ * as {ok: false, error}, never thrown: production redacts thrown
+ * server-action messages to React error #441 (2026-12-23).
  */
 
 import { ADMIN_ROW, getUser, session } from "./mocks";
@@ -79,26 +81,27 @@ describe("editGameAccount rules (audit M12)", () => {
   });
 
   it("rejects a 5-character manual password (6 is the floor)", async () => {
-    await expect(
-      editGameAccount("admin-1", {
-        accountId: ACCOUNT,
-        username: "player1",
-        password: "abc12",
-      }),
-    ).rejects.toThrow();
+    const res = await editGameAccount("admin-1", {
+      accountId: ACCOUNT,
+      username: "player1",
+      password: "abc12",
+    });
+    expect(res.ok).toBe(false);
     expect(
       calls.some((c) => c.table === "game_accounts" && c.method === "update"),
     ).toBe(false);
   });
 
   it("fails a too-short password with a clear message", async () => {
-    await expect(
-      editGameAccount("admin-1", {
-        accountId: ACCOUNT,
-        username: "player1",
-        password: "abc12",
-      }),
-    ).rejects.toThrow("Password must be at least 6 characters");
+    const res = await editGameAccount("admin-1", {
+      accountId: ACCOUNT,
+      username: "player1",
+      password: "abc12",
+    });
+    expect(res).toEqual({
+      ok: false,
+      error: "Password must be at least 6 characters",
+    });
   });
 
   it("accepts a 6-character manual password", async () => {
@@ -106,11 +109,12 @@ describe("editGameAccount rules (audit M12)", () => {
       { data: null, error: null }, // no clash
       { data: [], error: null }, // update
     );
-    await editGameAccount("admin-1", {
+    const res = await editGameAccount("admin-1", {
       accountId: ACCOUNT,
       username: "player1",
       password: "abc123",
     });
+    expect(res).toEqual({ ok: true });
     expect(
       calls.some((c) => c.table === "game_accounts" && c.method === "update"),
     ).toBe(true);
@@ -120,14 +124,14 @@ describe("editGameAccount rules (audit M12)", () => {
     queues["game_accounts"].push(
       { data: { id: "other-account" }, error: null }, // clash
     );
-    await expect(
-      editGameAccount("admin-1", {
-        accountId: ACCOUNT,
-        username: "taken",
-      }),
-    ).rejects.toThrow(
-      "Another account already uses this username for this game",
-    );
+    const res = await editGameAccount("admin-1", {
+      accountId: ACCOUNT,
+      username: "taken",
+    });
+    expect(res).toEqual({
+      ok: false,
+      error: "Another account already uses this username for this game",
+    });
     expect(
       calls.some((c) => c.table === "game_accounts" && c.method === "update"),
     ).toBe(false);
