@@ -16,7 +16,7 @@ import {
 } from "@/lib/utils";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
-import { matchChatIntent } from "@/lib/chat-intent";
+import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
 import type {
   AccountCard,
   ChatMessage,
@@ -133,6 +133,34 @@ async function insertSystemMessage(
     .select("id")
     .single();
   return { id: (data as { id: string } | null)?.id ?? null, error };
+}
+
+/**
+ * True when the intent engine may auto-send the games-list chip.
+ * User rule (2026-12-23): if a games chip already went into this
+ * thread within the cooldown window (auto or agent-sent), do not
+ * drop the full chip again mid-chat — an agent deals manually.
+ * Fail-open on query error: a duplicate chip beats a new player
+ * getting no chip at all because of a transient DB hiccup.
+ */
+async function gamesListChipDue(playerId: string): Promise<boolean> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("chat_messages")
+    .select("created_at")
+    .eq("player_id", playerId)
+    .eq("kind", "games_list")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error("[chat] games-list cooldown check failed", error);
+    return true;
+  }
+  return shouldAutoSendGamesList(
+    (data as { created_at: string } | null)?.created_at,
+    Date.now(),
+  );
 }
 
 async function notifyAdmin(
@@ -528,21 +556,27 @@ export async function sendChatMessage(
 
   switch (intent) {
     case "games_list": {
-      await insertSystemMessage(user.id, "games_list", {
-        title: "Pick a game to get your account",
-        games: games.map((g) => ({ id: g.id, name: g.name })),
-        picked: null,
-      });
+      // Cooldown: chip already in thread recently → no auto re-send,
+      // an agent deals with the player manually.
+      if (await gamesListChipDue(user.id)) {
+        await insertSystemMessage(user.id, "games_list", {
+          title: "Pick a game to get your account",
+          games: games.map((g) => ({ id: g.id, name: g.name })),
+          picked: null,
+        });
+      }
       break;
     }
     case "account_request": {
       const game = findGame(text, games);
       if (!game) {
-        await insertSystemMessage(user.id, "games_list", {
-          title: "Which game would you like an account for?",
-          games: games.map((g) => ({ id: g.id, name: g.name })),
-          picked: null,
-        });
+        if (await gamesListChipDue(user.id)) {
+          await insertSystemMessage(user.id, "games_list", {
+            title: "Which game would you like an account for?",
+            games: games.map((g) => ({ id: g.id, name: g.name })),
+            picked: null,
+          });
+        }
       } else {
         await deliverAccount(user.id, game);
       }
@@ -579,11 +613,13 @@ export async function sendChatMessage(
         await insertSystemMessage(user.id, "text", {
           text: "Hey! Welcome to PlayVault 🎮 What game are you looking to play today?",
         });
-        await insertSystemMessage(user.id, "games_list", {
-          title: "Tap a game to get your account",
-          games: games.map((g) => ({ id: g.id, name: g.name })),
-          picked: null,
-        });
+        if (await gamesListChipDue(user.id)) {
+          await insertSystemMessage(user.id, "games_list", {
+            title: "Tap a game to get your account",
+            games: games.map((g) => ({ id: g.id, name: g.name })),
+            picked: null,
+          });
+        }
         return { ok: true, greeted: true };
       }
       break;

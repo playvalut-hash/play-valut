@@ -19,6 +19,26 @@ export type ChatIntent =
   | "cashout"
   | "silent";
 
+/**
+ * Auto games-list chip cooldown (user rule, 2026-12-23): once the
+ * games chip is in the thread, the intent engine must not drop the
+ * full chip again mid-chat when the player mentions games/freeplay.
+ * Within the window an agent deals with the player manually (admin
+ * is notified of every message anyway). After the window, a fresh
+ * chip is fine — the player is effectively starting over.
+ */
+export const GAMES_LIST_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+
+export function shouldAutoSendGamesList(
+  lastChipCreatedAt: string | null | undefined,
+  nowMs: number,
+): boolean {
+  if (!lastChipCreatedAt) return true;
+  const lastMs = Date.parse(lastChipCreatedAt);
+  if (Number.isNaN(lastMs)) return true;
+  return nowMs - lastMs >= GAMES_LIST_COOLDOWN_MS;
+}
+
 /** Normalize: lowercase, trim, collapse 3+ repeated letters (typo tolerance). */
 function normalize(text: string): string {
   return text
