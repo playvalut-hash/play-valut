@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CheckIcon, EditIcon, PlusIcon, ShieldIcon, UsersIcon, XIcon } from "@/components/icons";
 import { timeAgo } from "../ui-bits";
+import { AdminPasswordInput } from "../admin-password-input";
 
 function AgentCard({
   admin,
@@ -193,10 +194,10 @@ function AgentCard({
             <span className="mb-1 block text-[11px] font-medium text-text-secondary">
               New password (optional)
             </span>
-            <input
-              type="password"
+            <AdminPasswordInput
+              name="agent-new-password"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={setNewPassword}
               placeholder="Leave blank to keep current"
               className="admin-focus w-full rounded-md border border-surface-border bg-surface-input px-2.5 py-1.5 text-[13px] text-text-primary placeholder:text-text-muted"
             />
@@ -349,10 +350,10 @@ function CreateAgentForm({
         </label>
         <label className="block">
           <span className={labelCls}>Temporary password (8+ chars)</span>
-          <input
-            type="password"
+          <AdminPasswordInput
+            name="agent-temporary-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             required
             minLength={8}
             placeholder="••••••••"

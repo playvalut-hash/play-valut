@@ -28,6 +28,7 @@ import {
   setPlayerBlocked,
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
+import { AdminPasswordInput } from "./admin-password-input";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -397,11 +398,12 @@ function AccountCard({
                 className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-sm text-text-primary"
               />
               <div className="flex gap-2">
-                <input
+                <AdminPasswordInput
+                  name="account-new-password"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={setNewPassword}
                   placeholder="New password (optional)"
-                  type={showNewPassword ? "text" : "password"}
+                  show={showNewPassword}
                   className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                 />
                 <button
@@ -1196,28 +1198,28 @@ export default function DetailsPanel({
                 ? "Set a new sign-in password for this player. It takes effect immediately for both the player app and the admin app. Game account passwords stay unchanged."
                 : `Set a new password for the ${effectiveResetAccount?.gameName ?? "game"} account. The username stays the same, and the player sees the new password on their account card.`}
             </p>
-            <input
-              type={resetShow ? "text" : "password"}
+            <AdminPasswordInput
+              name="reset-new-password"
               value={resetPassword}
-              onChange={(e) => {
-                setResetPassword(e.target.value);
+              onChange={(v) => {
+                setResetPassword(v);
                 setResetError(null);
                 setResetNotice(null);
               }}
               placeholder="New password (min 6 characters)"
-              autoComplete="new-password"
+              show={resetShow}
               className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted"
             />
-            <input
-              type={resetShow ? "text" : "password"}
+            <AdminPasswordInput
+              name="reset-confirm-password"
               value={resetConfirm}
-              onChange={(e) => {
-                setResetConfirm(e.target.value);
+              onChange={(v) => {
+                setResetConfirm(v);
                 setResetError(null);
                 setResetNotice(null);
               }}
               placeholder="Confirm new password"
-              autoComplete="new-password"
+              show={resetShow}
               className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted"
             />
             <div className="flex items-center justify-between px-1">
