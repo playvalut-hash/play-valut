@@ -129,9 +129,22 @@ export default function SheetTable({
     return () => clearTimeout(timer);
   }, [query, period, router]);
 
-  const filtered = rows;
-  const createdCount = rows.filter((r) => r.event === "created").length;
+  // Status filter with live counts inside the selected period
+  // (user, 2026-12-23): All / Active / Creating / Deleted, each chip
+  // showing how many, selecting one shows only those rows.
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "creating" | "deleted"
+  >("all");
+  const activeCount = rows.filter((r) => r.status === "active").length;
+  const creatingCount = rows.filter((r) => r.status === "creating").length;
   const deletedCount = rows.filter((r) => r.event === "deleted").length;
+  const createdCount = rows.filter((r) => r.event === "created").length;
+  const filtered =
+    statusFilter === "all"
+      ? rows
+      : statusFilter === "deleted"
+        ? rows.filter((r) => r.event === "deleted")
+        : rows.filter((r) => r.status === statusFilter);
   const searching = initialQuery.trim().length > 0;
 
   async function copyTsv() {
@@ -220,6 +233,36 @@ export default function SheetTable({
       </div>
 
       <div
+        className="mb-3 flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="Status filter"
+      >
+        {(
+          [
+            ["all", `All (${rows.length})`],
+            ["active", `Active (${activeCount})`],
+            ["creating", `Creating (${creatingCount})`],
+            ["deleted", `Deleted (${deletedCount})`],
+          ] as Array<["all" | "active" | "creating" | "deleted", string]>
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={statusFilter === key}
+            onClick={() => setStatusFilter(key)}
+            className={cn(
+              "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+              statusFilter === key
+                ? "bg-gold text-navy"
+                : "bg-surface-card text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div
         className={cn(
           "overflow-x-auto rounded-lg border border-surface-border transition-opacity",
           pending && "opacity-50",
@@ -274,9 +317,11 @@ export default function SheetTable({
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-xs text-text-muted">
-                  {searching
-                    ? "No accounts match this search."
-                    : `No accounts in the last ${periodLabel(period)}.`}
+                  {statusFilter !== "all"
+                    ? `No ${statusFilter} accounts in this view.`
+                    : searching
+                      ? "No accounts match this search."
+                      : `No accounts in the last ${periodLabel(period)}.`}
                 </td>
               </tr>
             )}
