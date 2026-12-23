@@ -23,6 +23,10 @@ import { isSafeHttpUrl } from "@/lib/urls";
 import { maskEmail } from "@/lib/email";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { validateImageFile } from "@/lib/uploads";
+import {
+  logAccountEvent,
+  logPlayerAccountsDeleted,
+} from "@/lib/account-events";
 import { QUICK_REPLIES } from "./_quick-replies";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
@@ -278,7 +282,9 @@ export interface SheetLogRow {
   playerName: string;
   playerEmail: string | null;
   gameName: string;
-  status: "creating" | "active";
+  /** Log event (migration 0034); pre-migration rows are all "created". */
+  event: "created" | "deleted";
+  status: "creating" | "active" | "created" | "deleted";
   createdAt: string;
 }
 
@@ -1274,6 +1280,7 @@ async function sweepExpiredGuests(
       ) {
         continue;
       }
+      await logPlayerAccountsDeleted(client, p.id);
       try {
         await client.auth.admin.deleteUser(p.id);
       } catch {
@@ -2415,13 +2422,39 @@ export async function deleteGameAccount(
   const client = svc();
   const { data: existing } = await client
     .from("game_accounts")
-    .select("id, player_id")
+    .select("id, player_id, username, game_id")
     .eq("id", accountId)
     .single();
   if (!existing) throw new Error("Account not found");
+  const row = existing as {
+    player_id: string;
+    username: string;
+    game_id: string;
+  };
+  const [{ data: player }, { data: game }] = await Promise.all([
+    client
+      .from("players")
+      .select("display_name, email")
+      .eq("id", row.player_id)
+      .maybeSingle(),
+    client.from("games").select("name").eq("id", row.game_id).maybeSingle(),
+  ]);
   const { error } = await client.from("game_accounts").delete().eq("id", accountId);
   if (error) throw new Error("Could not delete account");
-  await audit(adminId, "accounts.delete", `${accountId} player=${existing.player_id}`);
+  const p = player as {
+    display_name: string | null;
+    email: string | null;
+  } | null;
+  await logAccountEvent(client, {
+    playerId: row.player_id,
+    playerName: p?.display_name ?? "Player",
+    playerEmail: p?.email ?? null,
+    gameId: row.game_id,
+    gameName: (game as { name: string } | null)?.name ?? row.game_id,
+    username: row.username,
+    event: "deleted",
+  });
+  await audit(adminId, "accounts.delete", `${accountId} player=${row.player_id}`);
 }
 
 /**
@@ -3293,19 +3326,106 @@ export async function removeBrandLogo(
 
 /* ── Sheet Log ─────────────────────────────────────────────────────────── */
 
-export async function getSheetLog(): Promise<SheetLogRow[]> {
+/**
+ * Sheet Log rows: the permanent created/deleted account log
+ * (account_events, migration 0034), newest first.
+ *
+ * - Period filter (user, 2026-12-23): only events inside the window
+ *   are fetched, so the log stays short at any scale. null = all time.
+ * - Player search (user, 2026-12-23): searching a player name shows
+ *   EVERY account they created and every account deleted, across all
+ *   time — the period filter is ignored while searching.
+ * - Pre-0034 fallback: the events table does not exist yet, so rows
+ *   derive from current game_accounts (created only; deletions were
+ *   never recorded and cannot be shown until the migration runs).
+ */
+export async function getSheetLog(
+  periodDays?: number | null,
+  search?: string,
+): Promise<SheetLogRow[]> {
   const me = await requireSessionAdmin();
   const client = svc();
+  const q = search?.trim();
+  const cutoff =
+    !q && periodDays && periodDays > 0
+      ? new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000).toISOString()
+      : null;
 
-  // Full export, no silent cap (v2 Phase 2, audit M14): the old
-  // .limit(2000) quietly dropped every account past the newest 2,000
-  // from the admin's copy-to-Sheets table. Accounts are now fetched in
-  // 1,000-row ranges until a short page ends the loop, and the
-  // player/game lookups are chunked too — a 10,000-account export
-  // would otherwise blow past PostgREST URL limits with one giant IN
-  // list. This page is a rarely-opened admin tool, so completeness
-  // wins over payload size here.
+  type EventRow = {
+    id: string;
+    player_name: string;
+    player_email: string | null;
+    game_id: string | null;
+    game_name: string;
+    username: string;
+    event: "created" | "deleted";
+    created_at: string;
+  };
+  const events: EventRow[] = [];
+  let eventsAvailable = true;
   const PAGE = 1000;
+  for (let offset = 0; ; offset += PAGE) {
+    let query = client
+      .from("account_events")
+      .select(
+        "id, player_name, player_email, game_id, game_name, username, event, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (cutoff) query = query.gte("created_at", cutoff);
+    if (q) {
+      const pattern = `%${escapeLikePattern(q)}%`;
+      query = query.or(
+        `player_name.ilike.${pattern},player_email.ilike.${pattern},username.ilike.${pattern},game_name.ilike.${pattern}`,
+      );
+    }
+    const { data: page, error } = await query.range(offset, offset + PAGE - 1);
+    if (error) {
+      eventsAvailable = false;
+      break;
+    }
+    const rows = (page ?? []) as EventRow[];
+    events.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+
+  if (eventsAvailable) {
+    if (events.length === 0) return [];
+    // Current status for created rows (creating/active); a created
+    // account that no longer exists shows plain "Created", and the
+    // deletion itself is its own row.
+    const usernames = [...new Set(events.map((e) => e.username))];
+    const statusMap = new Map<string, "creating" | "active">();
+    for (let i = 0; i < usernames.length; i += 500) {
+      const { data } = await client
+        .from("game_accounts")
+        .select("username, game_id, status")
+        .in("username", usernames.slice(i, i + 500));
+      for (const a of ((data ?? []) as Array<{
+        username: string;
+        game_id: string;
+        status: "creating" | "active";
+      }>)) {
+        statusMap.set(`${a.game_id}:${a.username}`, a.status);
+      }
+    }
+    return events.map((e) => ({
+      accountId: e.id,
+      username: e.username,
+      playerName: e.player_name,
+      playerEmail:
+        me.role === "super_admin" ? e.player_email : maskEmail(e.player_email),
+      gameName: e.game_name,
+      event: e.event,
+      status:
+        e.event === "deleted"
+          ? "deleted"
+          : (statusMap.get(`${e.game_id}:${e.username}`) ?? "created"),
+      createdAt: e.created_at,
+    }));
+  }
+
+  // Pre-0034 fallback: current accounts only, period/search applied.
   type AccountRow = {
     id: string;
     username: string;
@@ -3316,12 +3436,13 @@ export async function getSheetLog(): Promise<SheetLogRow[]> {
   };
   const list: AccountRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
-    const { data: page } = await client
+    let query = client
       .from("game_accounts")
       .select("id, username, player_id, game_id, status, created_at")
       .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(offset, offset + PAGE - 1);
+      .order("id", { ascending: false });
+    if (cutoff) query = query.gte("created_at", cutoff);
+    const { data: page } = await query.range(offset, offset + PAGE - 1);
     const rows = (page ?? []) as AccountRow[];
     list.push(...rows);
     if (rows.length < PAGE) break;
@@ -3359,7 +3480,7 @@ export async function getSheetLog(): Promise<SheetLogRow[]> {
   const playerMap = new Map(players.map((p) => [p.id, p] as const));
   const gameMap = new Map(games.map((g) => [g.id, g.name] as const));
 
-  return list.map((a) => {
+  const rows: SheetLogRow[] = list.map((a) => {
     const p = playerMap.get(a.player_id);
     return {
       accountId: a.id,
@@ -3370,10 +3491,20 @@ export async function getSheetLog(): Promise<SheetLogRow[]> {
           ? (p?.email ?? null)
           : maskEmail(p?.email ?? null),
       gameName: gameMap.get(a.game_id) ?? a.game_id,
+      event: "created" as const,
       status: a.status as "creating" | "active",
       createdAt: a.created_at,
     };
   });
+  if (!q) return rows;
+  const needle = q.toLowerCase();
+  return rows.filter(
+    (r) =>
+      r.playerName.toLowerCase().includes(needle) ||
+      (r.playerEmail ?? "").toLowerCase().includes(needle) ||
+      r.gameName.toLowerCase().includes(needle) ||
+      r.username.toLowerCase().includes(needle),
+  );
 }
 
 /* ── Agent Management (super-admin only) ───────────────────────────────── */
@@ -4017,6 +4148,7 @@ export async function deletePlayer(
   const targetName =
     (target as { display_name: string | null } | null)?.display_name ??
     "Player";
+  await logPlayerAccountsDeleted(client, playerId);
   const { error } = await client.auth.admin.deleteUser(playerId);
   if (error) throw new Error("Could not delete player");
   await audit(adminId, "player.delete", playerId);
@@ -4094,11 +4226,13 @@ export async function createGameAccountForPlayer(
   // (audit H6); a (player_id, game_id) race surfaces as "already has".
   const { data: playerRow } = await client
     .from("players")
-    .select("display_name")
+    .select("display_name, email")
     .eq("id", playerId)
     .maybeSingle();
   const playerName =
     (playerRow as { display_name: string } | null)?.display_name ?? "Player";
+  const playerEmail =
+    (playerRow as { email: string | null } | null)?.email ?? null;
   const inserted = await insertGameAccountWithUniqueUsername(
     playerName,
     gameName,
@@ -4137,6 +4271,17 @@ export async function createGameAccountForPlayer(
     throw new Error(`This player already has a ${gameName} account`);
   }
   const accountId = inserted.id;
+  if (inserted.username) {
+    await logAccountEvent(client, {
+      playerId,
+      playerName,
+      playerEmail,
+      gameId,
+      gameName,
+      username: inserted.username,
+      event: "created",
+    });
+  }
 
   // Send it to the player in chat, exactly like a requested account:
   // a short setup note, a human beat, then the CREATING card.

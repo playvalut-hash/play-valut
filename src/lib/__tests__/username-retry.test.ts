@@ -50,7 +50,8 @@ describe("insertGameAccountWithUniqueUsername (audit H6)", () => {
       },
       findExisting: async () => null,
     });
-    expect(out).toEqual({ id: "acc-1", status: "creating", created: true });
+    expect(out).toMatchObject({ id: "acc-1", status: "creating", created: true });
+    expect(out?.username).toMatch(/^ahmeJU\d$/);
     expect(tried).toHaveLength(3);
   });
 
@@ -59,7 +60,12 @@ describe("insertGameAccountWithUniqueUsername (audit H6)", () => {
       tryInsert: async () => ({ id: null, errorCode: "23505" }),
       findExisting: async () => ({ id: "acc-old", status: "active" }),
     });
-    expect(out).toEqual({ id: "acc-old", status: "active", created: false });
+    expect(out).toEqual({
+      id: "acc-old",
+      status: "active",
+      created: false,
+      username: null,
+    });
   });
 
   it("gives up after 10 collisions", async () => {

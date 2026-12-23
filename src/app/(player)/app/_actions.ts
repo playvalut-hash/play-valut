@@ -14,6 +14,7 @@ import {
   insertGameAccountWithUniqueUsername,
   validateDepositAmount,
 } from "@/lib/utils";
+import { logAccountEvent } from "@/lib/account-events";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
 import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
@@ -209,13 +210,15 @@ async function createOrReturnAccount(
   const [{ data: playerRow }, { data: gameRow }] = await Promise.all([
     service
       .from("players")
-      .select("display_name")
+      .select("display_name, email")
       .eq("id", playerId)
       .maybeSingle(),
     service.from("games").select("name").eq("id", gameId).maybeSingle(),
   ]);
   const playerName =
     (playerRow as { display_name: string } | null)?.display_name ?? "Player";
+  const playerEmail =
+    (playerRow as { email: string | null } | null)?.email ?? null;
   const gameName =
     (gameRow as { name: string } | null)?.name ?? gameId;
 
@@ -256,6 +259,17 @@ async function createOrReturnAccount(
   );
   if (!inserted) {
     throw new Error("Could not create your game account. Please try again.");
+  }
+  if (inserted.created && inserted.username) {
+    await logAccountEvent(service, {
+      playerId,
+      playerName,
+      playerEmail,
+      gameId,
+      gameName,
+      username: inserted.username,
+      event: "created",
+    });
   }
   return {
     accountId: inserted.id,

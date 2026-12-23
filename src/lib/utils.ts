@@ -167,18 +167,22 @@ export async function insertGameAccountWithUniqueUsername(
   ops: GameAccountInsertOps,
   maxAttempts = 10,
 ): Promise<
-  | { id: string; status: "creating" | "active"; created: boolean }
+  | {
+      id: string;
+      status: "creating" | "active";
+      created: boolean;
+      username: string | null;
+    }
   | null
 > {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const { id, errorCode } = await ops.tryInsert(
-      generateUsername(playerName, gameName, attempt),
-    );
-    if (id) return { id, status: "creating", created: true };
+    const username = generateUsername(playerName, gameName, attempt);
+    const { id, errorCode } = await ops.tryInsert(username);
+    if (id) return { id, status: "creating", created: true, username };
     // Any failure: first check whether another request created this
     // player+game row meanwhile (the race the old code handled).
     const existing = await ops.findExisting();
-    if (existing) return { ...existing, created: false };
+    if (existing) return { ...existing, created: false, username: null };
     // A unique-violation with no such row means the USERNAME collided
     // with another player's account — regenerate and retry. Any other
     // error is real: stop and let the caller report it.
