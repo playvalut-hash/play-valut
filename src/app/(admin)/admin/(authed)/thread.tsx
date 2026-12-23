@@ -46,11 +46,15 @@ function AccountCard({
   playerName,
   msg,
   onMutated,
+  refreshKey = 0,
 }: {
   admin: AdminInfo;
   playerName: string;
   msg: ChatMessageView & { account: NonNullable<ChatMessageView["account"]> };
   onMutated?: () => Promise<void>;
+  /** Bumps when the account changes: a revealed password refetches
+   *  in place so the new one shows directly, no hard refresh. */
+  refreshKey?: number;
 }) {
   const { account } = msg;
   const [revealed, setRevealed] = useState(false);
@@ -61,6 +65,31 @@ function AccountCard({
   // Optimistic status: flips to "active" the moment Approve is tapped.
   const [optimisticActive, setOptimisticActive] = useState(false);
   const status = optimisticActive ? "active" : account.status;
+  const seenRefreshKey = useRef(refreshKey);
+  const revealedRef = useRef(revealed);
+  useEffect(() => {
+    revealedRef.current = revealed;
+  }, [revealed]);
+
+  useEffect(() => {
+    if (seenRefreshKey.current === refreshKey) return;
+    seenRefreshKey.current = refreshKey;
+    if (!revealedRef.current) {
+      setPassword(null);
+      return;
+    }
+    let cancelled = false;
+    decryptAccountPassword(admin.id, account.accountId)
+      .then((pw) => {
+        if (!cancelled) setPassword(pw);
+      })
+      .catch(() => {
+        if (!cancelled) setPassword(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, admin.id, account.accountId]);
 
   async function approve() {
     if (approving) return;
@@ -284,11 +313,11 @@ function MessageItem({
     return (
       <div className={cn("admin-msg-in flex py-1", mine ? "justify-end" : "justify-start")}>
         <AccountCard
-          key={`${msg.id}:${accountsLiveNonce}`}
           admin={admin}
           playerName={playerName}
           msg={{ ...msg, account: msg.account }}
           onMutated={onMutated}
+          refreshKey={accountsLiveNonce}
         />
       </div>
     );

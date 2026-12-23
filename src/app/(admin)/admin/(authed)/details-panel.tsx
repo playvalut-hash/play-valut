@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type {
   AdminAccountView,
@@ -120,10 +120,45 @@ function Collapsible({
 
 /* ── Password show/copy ── */
 
-function PasswordCell({ admin, accountId }: { admin: AdminInfo; accountId: string }) {
+function PasswordCell({
+  admin,
+  accountId,
+  refreshKey = 0,
+}: {
+  admin: AdminInfo;
+  accountId: string;
+  /** Bumps when the account changes: a revealed password refetches
+   *  in place so the new one shows directly, no hard refresh. */
+  refreshKey?: number;
+}) {
   const [revealed, setRevealed] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const seenRefreshKey = useRef(refreshKey);
+  const revealedRef = useRef(revealed);
+  useEffect(() => {
+    revealedRef.current = revealed;
+  }, [revealed]);
+
+  useEffect(() => {
+    if (seenRefreshKey.current === refreshKey) return;
+    seenRefreshKey.current = refreshKey;
+    if (!revealedRef.current) {
+      setPassword(null);
+      return;
+    }
+    let cancelled = false;
+    decryptAccountPassword(admin.id, accountId)
+      .then((pw) => {
+        if (!cancelled) setPassword(pw);
+      })
+      .catch(() => {
+        if (!cancelled) setPassword(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, admin.id, accountId]);
 
   async function ensure(): Promise<string | null> {
     // Always fetch fresh: the password may have just been reset or
@@ -193,12 +228,14 @@ function AccountCard({
   account,
   onBusy,
   onMutated,
+  onAccountsChanged,
   refreshKey = 0,
 }: {
   admin: AdminInfo;
   account: PlayerDetailView["accounts"][number];
   onBusy: (b: boolean) => void;
   onMutated?: () => Promise<void>;
+  onAccountsChanged?: () => void;
   /** Bumps when this player's accounts change (reset/edit/realtime):
    *  remounts the password cell so no stale password survives. */
   refreshKey?: number;
@@ -263,6 +300,7 @@ function AccountCard({
       setNewPassword("");
       setShowNewPassword(false);
       setEditNonce((n) => n + 1);
+      onAccountsChanged?.();
       if (onMutated) await onMutated();
     } catch {
       setEditError("Could not save changes");
@@ -346,9 +384,9 @@ function AccountCard({
                 </button>
               </div>
               <PasswordCell
-                key={`${account.id}:${refreshKey}:${editNonce}`}
                 admin={admin}
                 accountId={account.id}
+                refreshKey={refreshKey + editNonce}
               />
               <div className="flex gap-2 pt-1">
                 <button
@@ -602,6 +640,7 @@ export default function DetailsPanel({
   detail,
   games,
   accountsLiveNonce = 0,
+  onAccountsChanged,
   onMutated,
   onAppendOptimistic,
   onDropOptimistic,
@@ -613,6 +652,10 @@ export default function DetailsPanel({
   games: Array<{ id: string; name: string }>;
   /** Realtime game_accounts changes for this player (inbox shell). */
   accountsLiveNonce?: number;
+  /** Own reset/edit changed an account: tell the shell so thread
+   *  credential cards drop cached passwords at once, without
+   *  waiting on realtime (user rule, 2026-12-23). */
+  onAccountsChanged?: () => void;
   onMutated?: () => Promise<void>;
   /** Optimistic UI (same contract as the thread): instant local feedback,
    *  reverted on failure, overwritten by server truth on refresh. */
@@ -722,6 +765,7 @@ export default function DetailsPanel({
           setResetPassword("");
           setResetConfirm("");
           setOwnAccountsNonce((n) => n + 1);
+          onAccountsChanged?.();
           if (onMutated) await onMutated();
         } else {
           setResetError(res.error);
@@ -995,6 +1039,7 @@ export default function DetailsPanel({
                 account={a}
                 onBusy={setBusy}
                 onMutated={onMutated}
+                onAccountsChanged={onAccountsChanged}
                 refreshKey={accountsLiveNonce + ownAccountsNonce}
               />
             ))}

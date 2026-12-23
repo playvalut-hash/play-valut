@@ -966,6 +966,9 @@ export default function InboxShell({
               detail={detail}
               games={games}
               accountsLiveNonce={accountsLiveNonce}
+              onAccountsChanged={() =>
+                setAccountsLiveNonce((n) => n + 1)
+              }
               onMutated={refreshSelected}
               onAppendOptimistic={appendOptimistic}
               onDropOptimistic={dropOptimistic}
