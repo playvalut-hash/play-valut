@@ -17,9 +17,9 @@ import { submitDeposit } from "../_actions";
 import type { PaymentMethod } from "../_types";
 import { safeHref } from "@/lib/urls";
 
-type Step = "amount" | "method" | "detail" | "upload";
+type Step = "amount" | "method" | "detail" | "upload" | "done";
 
-const STEP_LABEL: Record<Step, string> = {
+const STEP_LABEL: Record<Exclude<Step, "done">, string> = {
   amount: "Amount",
   method: "Method",
   detail: "Pay",
@@ -51,7 +51,10 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const method = methods.find((m) => m.id === methodId) ?? null;
-  const stepIndex = (["amount", "method", "detail", "upload"] as Step[]).indexOf(step);
+  const stepIndex =
+    step === "done"
+      ? 3
+      : (["amount", "method", "detail", "upload"] as Step[]).indexOf(step);
 
   function goBack() {
     if (step === "method") setStep("amount");
@@ -82,6 +85,10 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
   async function handleSubmit() {
     if (!file || !method) return;
     setError(null);
+    // Optimistic success screen on tap (speed rule 2026-12-24): the
+    // upload finishes behind it; failure returns to the upload step
+    // with the error, screenshot still attached.
+    setStep("done");
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -89,13 +96,12 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
       formData.set("methodId", method.id);
       formData.set("screenshot", file);
       const result = await submitDeposit(formData);
-      if (result.ok) {
-        router.push("/app/wallet");
-        router.refresh();
-      } else {
+      if (!result.ok) {
+        setStep("upload");
         setError(result.error);
       }
     } catch {
+      setStep("upload");
       setError("Upload failed — check your connection and try again.");
     } finally {
       setSubmitting(false);
@@ -117,7 +123,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
 
       {/* Stepper */}
       <ol className="mt-4 flex gap-1.5" aria-label="Deposit steps">
-        {(Object.keys(STEP_LABEL) as Step[]).map((s, i) => (
+        {(Object.keys(STEP_LABEL) as Array<Exclude<Step, "done">>).map((s, i) => (
           <li key={s} className="flex-1">
             <div
               className={`h-1.5 rounded-full transition ${
@@ -365,6 +371,36 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
               {file.name} attached — submit to finish.
             </p>
           ) : null}
+        </div>
+      ) : null}
+
+      {/* DONE — optimistic success */}
+      {step === "done" && method ? (
+        <div className="mt-10 flex flex-col items-center text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-success/15 text-success">
+            {submitting ? (
+              <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-success/30 border-t-success" />
+            ) : (
+              <CheckIcon className="h-8 w-8" />
+            )}
+          </span>
+          <h2 className="mt-4 text-xl font-extrabold text-text-primary">
+            Deposit submitted
+          </h2>
+          <p className="mt-1.5 max-w-[300px] text-sm text-text-secondary">
+            {submitting
+              ? `Sending your $${amount} screenshot via ${method.name}…`
+              : `$${amount} via ${method.name} — screenshot received. An agent will verify it shortly.`}
+          </p>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => router.push("/app/wallet")}
+            className="mt-6 flex min-h-[52px] w-full max-w-[320px] items-center justify-center gap-2 rounded-xl bg-gold text-base font-bold text-black transition hover:brightness-110 disabled:opacity-60"
+          >
+            View wallet
+            <ArrowRightIcon className="h-5 w-5" />
+          </button>
         </div>
       ) : null}
     </div>

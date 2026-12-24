@@ -26,10 +26,17 @@ export default function AccountsLive({
     let cancelled = false;
     let channel: { unsubscribe: () => void } | null = null;
 
+    // Realtime change: full refresh. Focus return: only the nonce
+    // (password refetch) — a router.refresh() on every tab focus
+    // made the page feel like it reloads constantly.
     const bump = () => {
       if (cancelled) return;
       setRefreshNonce((n) => n + 1);
       router.refresh();
+    };
+    const bumpNonceOnly = () => {
+      if (cancelled) return;
+      setRefreshNonce((n) => n + 1);
     };
 
     async function setup() {
@@ -56,7 +63,7 @@ export default function AccountsLive({
     void setup();
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") bump();
+      if (document.visibilityState === "visible") bumpNonceOnly();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

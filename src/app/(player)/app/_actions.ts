@@ -1228,7 +1228,7 @@ export async function getTickerState(): Promise<{
 }> {
   try {
     const service = createServiceClient();
-    const settingsRes = await service
+    const settingsPromise = service
       .from("offer_settings")
       .select("ticker_enabled")
       .eq("id", 1)
@@ -1258,7 +1258,7 @@ export async function getTickerState(): Promise<{
         error: legacy.error,
       } as unknown as typeof rowsRes;
     }
-    const { data: settings } = settingsRes;
+    const { data: settings } = await settingsPromise;
     const { data: rows, error } = rowsRes;
     if (error) return { enabled: false, offers: [] };
     const enabled = settings

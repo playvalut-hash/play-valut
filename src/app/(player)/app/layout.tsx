@@ -25,23 +25,30 @@ export default async function PlayerLayout({
 }: {
   children: React.ReactNode;
 }) {
-  let blocked = false;
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      const { data } = await createServiceClient()
-        .from("players")
-        .select("is_blocked")
-        .eq("id", user.id)
-        .single();
-      blocked = data?.is_blocked === true;
-    }
-  } catch {
-    blocked = false; // never lock everyone out on a lookup hiccup
-  }
+  // Blocked check, ticker and branding are independent — fetch in
+  // parallel so the shell paints after one round trip, not three
+  // (speed rule 2026-12-24).
+  const [blocked, ticker, branding] = await Promise.all([
+    (async () => {
+      try {
+        const supabase = await createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return false;
+        const { data } = await createServiceClient()
+          .from("players")
+          .select("is_blocked")
+          .eq("id", user.id)
+          .single();
+        return data?.is_blocked === true;
+      } catch {
+        return false; // never lock everyone out on a lookup hiccup
+      }
+    })(),
+    getTickerState(),
+    getBranding(),
+  ]);
 
   if (blocked) {
     return (
@@ -82,10 +89,8 @@ export default async function PlayerLayout({
   // the viewport: the chat page is flex-1 inside main instead of
   // owning a fixed 100dvh, so a guest's banner can no longer push
   // the chat composer below the fold.
-  const ticker = await getTickerState();
   const initialTicker = { enabled: ticker.enabled, offers: ticker.offers };
   const showTicker = ticker.enabled && ticker.offers.length > 0;
-  const branding = await getBranding();
 
   return (
     <div className="min-h-dvh bg-near-black flex justify-center">

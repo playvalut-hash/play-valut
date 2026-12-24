@@ -601,26 +601,28 @@ function PaymentCardMessage({
       return;
     }
     setSubmitting(true);
+    // Form closes optimistically on tap (the screenshot echo is
+    // already in the thread); failure reopens it with the error.
+    setDone(true);
+    setUploadOpen(false);
     try {
-      // Instant echo first: onDepositSend puts the screenshot + caption
-      // in the thread immediately, then runs the server work on the send
-      // queue. The form only closes when the server confirms.
       const result = await onDepositSend({
         methodId,
         methodName: snapshot.name ?? "Payment method",
         amount,
         file,
       });
-      if (result.ok) {
-        setDone(true);
-        setUploadOpen(false);
-      } else {
+      if (!result.ok) {
+        setDone(false);
+        setUploadOpen(true);
         setError(
           result.error ??
             "Upload failed — check your connection and try again.",
         );
       }
     } catch {
+      setDone(false);
+      setUploadOpen(true);
       // Never fail silently — the player must always see what happened.
       setError("Upload failed — check your connection and try again.");
     } finally {
@@ -1549,8 +1551,10 @@ export default function ChatClient({
   useEffect(() => () => clearPickTick(), [clearPickTick]);
   const handlePickStart = useCallback(
     (kind: ChatMessage["kind"]) => {
-      if (kind === "games_list") {
-        startPreparing("account");
+      // Game pick AND pay-method pick get the preparing dots: the
+      // card lands via background delivery + realtime either way.
+      if (kind === "games_list" || kind === "pay_list") {
+        startPreparing(kind === "games_list" ? "account" : "payment_card");
         clearPickTick();
         pickTickRef.current = setInterval(() => {
           void refresh();

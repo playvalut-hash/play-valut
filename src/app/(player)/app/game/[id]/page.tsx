@@ -9,6 +9,7 @@ import {
   LinkIcon,
 } from "@/components/icons";
 import { requestGameAccount } from "../../_actions";
+import GenerateButton from "./_generate-button";
 import { gameGradient } from "../../_types";
 import type { Game } from "../../_types";
 import { safeHref } from "@/lib/urls";
@@ -188,12 +189,7 @@ export default async function GameDetailPage({
           </Link>
         ) : (
           <form action={generateAction}>
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-gold py-4 text-base font-bold text-black shadow-[0_4px_20px_rgba(212,175,55,0.25)] transition hover:brightness-110 active:scale-[0.99] min-h-[56px]"
-            >
-              Generate my account
-            </button>
+            <GenerateButton />
             <p className="mt-2 text-center text-xs text-text-muted">
               Your login lands in chat and under My Game Accounts.
             </p>

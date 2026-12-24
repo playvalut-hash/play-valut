@@ -44,6 +44,14 @@ function isActiveTab(pathname: string, href: string): boolean {
  */
 export default function Tabs() {
   const pathname = usePathname();
+  // Optimistic active tab: gold moves on tap, navigation follows.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [seenPathname, setSeenPathname] = useState(pathname);
+  if (seenPathname !== pathname) {
+    setSeenPathname(pathname);
+    setPendingHref(null);
+  }
+  const activePath = pendingHref ?? pathname;
   const [drawerOpen, setDrawerOpenState] = useState(isDrawerOpen());
   const [isGuest, setIsGuest] = useState(false);
   useEffect(
@@ -131,13 +139,16 @@ export default function Tabs() {
               </button>
             </div>
             {TABS.map(({ href, label, Icon }) => {
-              const active = isActiveTab(pathname, href);
+              const active = isActiveTab(activePath, href);
               return (
                 <Link
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => setDrawerOpen(false)}
+                  onClick={() => {
+                    setPendingHref(href);
+                    setDrawerOpen(false);
+                  }}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${
                     active
                       ? "bg-gold/10 text-gold"
@@ -177,12 +188,13 @@ export default function Tabs() {
           </span>
         </div>
         {TABS.map(({ href, label, Icon }) => {
-          const active = isActiveTab(pathname, href);
+          const active = isActiveTab(activePath, href);
           return (
             <Link
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
+              onClick={() => setPendingHref(href)}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${
                 active
                   ? "bg-gold/10 text-gold"

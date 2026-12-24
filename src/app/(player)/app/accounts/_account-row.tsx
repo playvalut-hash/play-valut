@@ -82,21 +82,28 @@ export default function AccountRow({
   }, [showPassword, refreshNonce, account.id]);
 
   async function copy(kind: "username" | "password", value: string) {
+    setCopied(kind);
+    setTimeout(() => setCopied(null), 1500);
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(kind);
-      setTimeout(() => setCopied(null), 1500);
     } catch {
       // Clipboard unavailable — ignore.
     }
   }
 
   async function copyPassword() {
-    // Always fresh: never copy a password support just changed.
+    // Instant Copied feedback; always-fresh fetch finishes behind it
+    // (never copy a password support just changed).
+    setCopied("password");
+    setTimeout(() => setCopied(null), 1500);
     const card = await getAccountCard(account.id);
     if (!card) return;
     setPassword(card.password);
-    copy("password", card.password);
+    try {
+      await navigator.clipboard.writeText(card.password);
+    } catch {
+      // Clipboard unavailable — ignore.
+    }
   }
 
   return (
