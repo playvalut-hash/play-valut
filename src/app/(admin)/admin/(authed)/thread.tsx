@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 
@@ -51,7 +51,7 @@ function AccountCard({
   admin: AdminInfo;
   playerName: string;
   msg: ChatMessageView & { account: NonNullable<ChatMessageView["account"]> };
-  onMutated?: () => Promise<void>;
+  onMutated?: () => void;
   /** Bumps when the account changes: a revealed password refetches
    *  in place so the new one shows directly, no hard refresh. */
   refreshKey?: number;
@@ -97,7 +97,7 @@ function AccountCard({
     setOptimisticActive(true); // instant visual feedback
     try {
       await markAccountActive(admin.id, account.accountId);
-      if (onMutated) await onMutated();
+      void onMutated?.();
     } catch {
       setOptimisticActive(false); // revert on failure
     } finally {
@@ -280,7 +280,7 @@ function ActivateCard({ url }: { url: string }) {
   );
 }
 
-function MessageItem({
+const MessageItem = memo(function MessageItem({
   admin,
   playerName,
   msg,
@@ -293,7 +293,7 @@ function MessageItem({
   playerName: string;
   msg: ChatMessageView;
   onViewShot: (src: string, caption: string | null) => void;
-  onMutated?: () => Promise<void>;
+  onMutated?: () => void;
   receipt?: "delivered" | "seen";
   /** Bumps on game_accounts changes: remounts credential cards. */
   accountsLiveNonce?: number;
@@ -502,7 +502,7 @@ function MessageItem({
       </div>
     </div>
   );
-}
+});
 
 /* ── Thread ────────────────────────────────────────────────────────────── */
 
@@ -548,7 +548,7 @@ export default function ThreadView({
     payLink: string | null;
   }>;
   methodsCount: number;
-  onMutated?: () => Promise<void>;
+  onMutated?: () => void;
   /** Realtime game_accounts changes for this player (inbox shell). */
   accountsLiveNonce?: number;
   /** Optimistic sends: append a local echo instantly, drop it on failure
@@ -627,10 +627,16 @@ export default function ThreadView({
     });
   }, []);
 
-  // Instant local refetch after any send/action (no full page refresh).
-  async function changed() {
-    if (onMutated) await onMutated();
-  }
+  // Background reconcile after any send/action: never awaited, so
+  // the send queue and chip busy states release on the insert, not
+  // on the refetch (speed rule 2026-12-24).
+  const changed = useCallback(() => {
+    void onMutated?.();
+  }, [onMutated]);
+  const viewShot = useCallback(
+    (src: string, caption: string | null) => setViewer({ src, caption }),
+    [],
+  );
 
   // Scroll to bottom only when the NEWEST message changes (or the
   // player switches) — not on every poll refresh, so reading older
@@ -737,7 +743,7 @@ export default function ThreadView({
     const work = sendQueueRef.current.then(async () => {
       try {
         await sendAdminMessage(admin.id, { playerId: player.id, text });
-        await changed();
+        changed();
       } catch {
         onDropOptimistic?.(echo.id);
         // Restore the lost message without clobbering text typed since.
@@ -792,7 +798,7 @@ export default function ThreadView({
         const fd = new FormData();
         fd.append("screenshot", file);
         await adminSendChatImage(admin.id, player.id, fd);
-        await changed();
+        changed();
       } catch {
         onDropOptimistic?.(echo.id);
         URL.revokeObjectURL(url);
@@ -818,7 +824,7 @@ export default function ThreadView({
     onAppendOptimistic?.(echo);
     try {
       await sendActivationCard(admin.id, player.id, url);
-      await changed();
+      changed();
     } catch {
       onDropOptimistic?.(echo.id);
     } finally {
@@ -838,7 +844,7 @@ export default function ThreadView({
     try {
       if (kind === "games") await sendGamesList(admin.id, player.id);
       else await sendPayList(admin.id, player.id);
-      await changed();
+      changed();
     } catch {
       onDropOptimistic?.(echo.id);
     } finally {
@@ -862,7 +868,7 @@ export default function ThreadView({
     onAppendOptimistic?.(cardEcho);
     try {
       await sendSingleGame(admin.id, player.id, gameId);
-      await changed();
+      changed();
     } catch {
       onDropOptimistic?.(cardEcho.id);
     } finally {
@@ -901,7 +907,7 @@ export default function ThreadView({
       });
       // 2. Send that method's payment card
       await sendSingleMethod(admin.id, player.id, methodId);
-      await changed();
+      changed();
     } catch {
       onDropOptimistic?.(textEcho.id);
       onDropOptimistic?.(cardEcho.id);
@@ -1098,7 +1104,7 @@ export default function ThreadView({
               admin={admin}
               playerName={player.displayName}
               msg={m}
-              onViewShot={(src, caption) => setViewer({ src, caption })}
+              onViewShot={viewShot}
               onMutated={changed}
               accountsLiveNonce={accountsLiveNonce}
               receipt={

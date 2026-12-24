@@ -134,6 +134,7 @@ function PasswordCell({
   const [revealed, setRevealed] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const seenRefreshKey = useRef(refreshKey);
   const revealedRef = useRef(revealed);
   useEffect(() => {
@@ -203,6 +204,10 @@ function PasswordCell({
       <button
         type="button"
         onClick={async () => {
+          // Instant feedback on tap; the fresh fetch + clipboard
+          // write finish behind it.
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
           const pw = await ensure();
           if (pw) {
             try {
@@ -215,7 +220,11 @@ function PasswordCell({
         aria-label="Copy password"
         className="rounded p-0.5 text-text-muted hover:text-gold"
       >
-        <CopyIcon className="h-4 w-4" />
+        {copied ? (
+          <CheckIcon className="h-4 w-4 text-emerald-400" />
+        ) : (
+          <CopyIcon className="h-4 w-4" />
+        )}
       </button>
     </span>
   );
@@ -226,16 +235,25 @@ function PasswordCell({
 function AccountCard({
   admin,
   account,
+  accounts,
+  playerId,
   onBusy,
   onMutated,
   onAccountsChanged,
+  onDetailPatch,
   refreshKey = 0,
 }: {
   admin: AdminInfo;
   account: PlayerDetailView["accounts"][number];
+  accounts: PlayerDetailView["accounts"];
+  playerId: string;
   onBusy: (b: boolean) => void;
   onMutated?: () => Promise<void>;
   onAccountsChanged?: () => void;
+  onDetailPatch?: (
+    playerId: string,
+    patch: { accounts?: AdminAccountView[] },
+  ) => void;
   /** Bumps when this player's accounts change (reset/edit/realtime):
    *  remounts the password cell so no stale password survives. */
   refreshKey?: number;
@@ -271,7 +289,7 @@ function AccountCard({
     onBusy(true);
     try {
       await markAccountActive(admin.id, account.id);
-      if (onMutated) await onMutated();
+      void onMutated?.();
     } catch {
       setOptimisticActive(false);
     } finally {
@@ -299,9 +317,15 @@ function AccountCard({
       setEditing(false);
       setNewPassword("");
       setShowNewPassword(false);
+      // Username shows instantly in the card; refresh reconciles.
+      onDetailPatch?.(playerId, {
+        accounts: accounts.map((a) =>
+          a.id === account.id ? { ...a, username: username.trim() } : a,
+        ),
+      });
       setEditNonce((n) => n + 1);
       onAccountsChanged?.();
-      if (onMutated) await onMutated();
+      void onMutated?.();
     } catch {
       setEditError("Could not save changes");
     } finally {
@@ -310,12 +334,16 @@ function AccountCard({
   }
 
   async function doDelete() {
-    onBusy(true);
+    // Card vanishes instantly; failure restores it.
+    const prevAccounts = accounts;
+    onDetailPatch?.(playerId, {
+      accounts: accounts.filter((a) => a.id !== account.id),
+    });
     try {
       await deleteGameAccount(admin.id, account.id);
-      if (onMutated) await onMutated();
-    } finally {
-      onBusy(false);
+      void onMutated?.();
+    } catch {
+      onDetailPatch?.(playerId, { accounts: prevAccounts });
     }
   }
 
@@ -329,7 +357,7 @@ function AccountCard({
       const res = await resendGameAccountCard(admin.id, account.id);
       if (res.ok) {
         setResendNotice("Account card sent.");
-        if (onMutated) await onMutated();
+        void onMutated?.();
       } else {
         setResendError(res.error ?? "Could not send account card");
       }
@@ -524,18 +552,16 @@ function AccountCard({
 
 /* ── Pending deposit card: screenshot + Verify / Reject (Build 45) ── */
 function PendingDepositCard({
-  admin,
   deposit,
   playerName,
-  busy,
-  run,
+  onApprove,
+  onReject,
   onView,
 }: {
-  admin: AdminInfo;
   deposit: PendingDepositView;
   playerName: string;
-  busy: boolean;
-  run: (fn: () => Promise<void>) => Promise<void>;
+  onApprove: () => void;
+  onReject: (note: string) => void;
   onView: (src: string, caption: string) => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
@@ -581,15 +607,13 @@ function PendingDepositCard({
         <div className="mt-2.5 flex gap-2">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => run(() => approveDeposit(admin.id, deposit.id))}
+            onClick={onApprove}
             className="flex-1 rounded-lg bg-emerald-600 px-3 py-2.5 text-[13px] font-bold text-white hover:bg-emerald-500 disabled:opacity-40"
           >
             ✓ Verify
           </button>
           <button
             type="button"
-            disabled={busy}
             onClick={() => setRejecting(true)}
             className="flex-1 rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2.5 text-[13px] font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-40"
           >
@@ -607,7 +631,6 @@ function PendingDepositCard({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={busy}
               onClick={() => setRejecting(false)}
               className="flex-1 rounded-lg border border-surface-border px-3 py-2.5 text-[13px] font-semibold text-text-secondary hover:text-text-primary disabled:opacity-40"
             >
@@ -615,15 +638,7 @@ function PendingDepositCard({
             </button>
             <button
               type="button"
-              disabled={busy}
-              onClick={() =>
-                run(() =>
-                  rejectDeposit(admin.id, {
-                    depositId: deposit.id,
-                    note: note.trim(),
-                  }),
-                )
-              }
+              onClick={() => onReject(note.trim())}
               className="flex-1 rounded-lg bg-red-600 px-3 py-2.5 text-[13px] font-bold text-white hover:opacity-90 disabled:opacity-40"
             >
               Confirm reject
@@ -646,6 +661,7 @@ export default function DetailsPanel({
   onDropOptimistic,
   onClearOptimistic,
   onDetailPatch,
+  onDeletePlayer,
 }: {
   admin: AdminInfo;
   detail: PlayerDetailView;
@@ -665,8 +681,17 @@ export default function DetailsPanel({
   onClearOptimistic?: (playerId: string, olderThanDays?: number) => void;
   onDetailPatch?: (
     playerId: string,
-    patch: { tags?: string[]; accounts?: AdminAccountView[] },
+    patch: {
+      tags?: string[];
+      accounts?: AdminAccountView[];
+      notes?: PlayerDetailView["notes"];
+      pendingDeposits?: PlayerDetailView["pendingDeposits"];
+      isBlocked?: boolean;
+    },
   ) => void;
+  /** Optimistic player delete owned by the shell (row + selection
+   *  clear instantly, revert + rethrow on failure). */
+  onDeletePlayer?: (playerId: string) => Promise<void>;
 }) {
   const [newTag, setNewTag] = useState("");
   const [noteBody, setNoteBody] = useState("");
@@ -720,9 +745,50 @@ export default function DetailsPanel({
     setBusy(true);
     try {
       await fn();
-      if (onMutated) await onMutated();
+      void onMutated?.();
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Deposit decision: the card leaves the pending list and the
+  // decision note echoes in the thread INSTANTLY; failure restores
+  // both (speed rule 2026-12-24).
+  async function decideDeposit(
+    deposit: PendingDepositView,
+    fn: () => Promise<void>,
+    noteText: string,
+  ) {
+    const prevPending = detail.pendingDeposits;
+    onDetailPatch?.(detail.player.id, {
+      pendingDeposits: prevPending.filter((d) => d.id !== deposit.id),
+    });
+    const echo: ChatMessageView = {
+      id: `echo-deposit-${deposit.id}`,
+      playerId: detail.player.id,
+      sender: "admin",
+      kind: "text",
+      createdAt: new Date().toISOString(),
+      text: noteText,
+      account: null,
+      listTitle: null,
+      picked: null,
+      pickedName: null,
+      paymentCard: null,
+      screenshotUrl: null,
+      screenshotCaption: null,
+      readByPlayer: false,
+      readByAdmin: true,
+      activateUrl: null,
+    };
+    onAppendOptimistic?.(echo);
+    try {
+      await fn();
+      void onMutated?.();
+    } catch {
+      onDetailPatch?.(detail.player.id, { pendingDeposits: prevPending });
+      onDropOptimistic?.(echo.id);
+      void onMutated?.();
     }
   }
 
@@ -766,7 +832,7 @@ export default function DetailsPanel({
           setResetConfirm("");
           setOwnAccountsNonce((n) => n + 1);
           onAccountsChanged?.();
-          if (onMutated) await onMutated();
+          void onMutated?.();
         } else {
           setResetError(res.error);
         }
@@ -778,6 +844,26 @@ export default function DetailsPanel({
     }
   }
 
+  function addNote() {
+    const body = noteBody.trim();
+    if (!body) return;
+    const prevNotes = detail.notes;
+    const optimistic: PlayerDetailView["notes"][number] = {
+      id: `optimistic-note-${prevNotes.length}-${body.length}-${detail.player.id}`,
+      body,
+      createdBy: admin.displayName,
+      createdAt: new Date().toISOString(),
+    };
+    onDetailPatch?.(detail.player.id, { notes: [optimistic, ...prevNotes] });
+    setNoteBody("");
+    void addPlayerNote(admin.id, { playerId: detail.player.id, body })
+      .then(() => void onMutated?.())
+      .catch(() => {
+        onDetailPatch?.(detail.player.id, { notes: prevNotes });
+        setNoteBody(body);
+      });
+  }
+
   // Optimistic tags: the chip appears instantly; the refresh overwrites
   // with server truth (same tags on success). On failure the snapshot
   // goes back. Returns false on failure so callers can restore input.
@@ -787,7 +873,7 @@ export default function DetailsPanel({
     setBusy(true);
     try {
       await fn();
-      if (onMutated) await onMutated();
+      void onMutated?.();
       return true;
     } catch {
       onDetailPatch?.(detail.player.id, { tags: prevTags });
@@ -866,11 +952,28 @@ export default function DetailsPanel({
             {detail.pendingDeposits.map((d) => (
               <PendingDepositCard
                 key={d.id}
-                admin={admin}
                 deposit={d}
                 playerName={detail.player.displayName}
-                busy={busy}
-                run={run}
+                onApprove={() =>
+                  void decideDeposit(
+                    d,
+                    () => approveDeposit(admin.id, d.id),
+                    `Great news — your deposit of $${d.amount} is approved! 🎉 Give me a moment, I'm adding the credits to your account with the bonus right now 🍀`,
+                  )
+                }
+                onReject={(note) =>
+                  void decideDeposit(
+                    d,
+                    () =>
+                      rejectDeposit(admin.id, {
+                        depositId: d.id,
+                        note,
+                      }),
+                    note
+                      ? `Deposit rejected: ${note}`
+                      : "Deposit rejected. Please contact support for details.",
+                  )
+                }
                 onView={(src, caption) => setViewer({ src, caption })}
               />
             ))}
@@ -973,7 +1076,17 @@ export default function DetailsPanel({
                 </span>
                 <button
                   type="button"
-                  onClick={() => run(() => deletePlayerNote(admin.id, n.id))}
+                  onClick={() => {
+                    const prevNotes = detail.notes;
+                    onDetailPatch?.(detail.player.id, {
+                      notes: prevNotes.filter((x) => x.id !== n.id),
+                    });
+                    void deletePlayerNote(admin.id, n.id)
+                      .then(() => void onMutated?.())
+                      .catch(() => {
+                        onDetailPatch?.(detail.player.id, { notes: prevNotes });
+                      });
+                  }}
                   className="rounded p-1 text-text-muted hover:text-danger"
                   aria-label="Delete note"
                 >
@@ -987,25 +1100,15 @@ export default function DetailsPanel({
               value={noteBody}
               onChange={(e) => setNoteBody(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && noteBody.trim()) {
-                  run(async () => {
-                    await addPlayerNote(admin.id, { playerId: detail.player.id, body: noteBody.trim() });
-                    setNoteBody("");
-                  });
-                }
+                if (e.key === "Enter") addNote();
               }}
               placeholder="Add a note..."
               className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted"
             />
             <button
               type="button"
-              disabled={busy || !noteBody.trim()}
-              onClick={() =>
-                run(async () => {
-                  await addPlayerNote(admin.id, { playerId: detail.player.id, body: noteBody.trim() });
-                  setNoteBody("");
-                })
-              }
+              disabled={!noteBody.trim()}
+              onClick={addNote}
               className="rounded-lg bg-gold px-3 py-2 text-navy hover:opacity-90 disabled:opacity-40"
               aria-label="Add note"
             >
@@ -1037,9 +1140,12 @@ export default function DetailsPanel({
                 key={a.id}
                 admin={admin}
                 account={a}
+                accounts={detail.accounts}
+                playerId={detail.player.id}
                 onBusy={setBusy}
                 onMutated={onMutated}
                 onAccountsChanged={onAccountsChanged}
+                onDetailPatch={onDetailPatch}
                 refreshKey={accountsLiveNonce + ownAccountsNonce}
               />
             ))}
@@ -1137,7 +1243,7 @@ export default function DetailsPanel({
                   setCreateError(null);
                   try {
                     await createGameAccountForPlayer(admin.id, detail.player.id, gameId);
-                    if (onMutated) await onMutated();
+                    void onMutated?.();
                   } catch (e) {
                     onDropOptimistic?.(noteEcho.id);
                     onDetailPatch?.(detail.player.id, { accounts: prevAccounts });
@@ -1186,8 +1292,14 @@ export default function DetailsPanel({
               (detail.player.isBlocked ? (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => run(() => setPlayerBlocked(admin.id, detail.player.id, false))}
+                  onClick={() => {
+                    onDetailPatch?.(detail.player.id, { isBlocked: false });
+                    void setPlayerBlocked(admin.id, detail.player.id, false)
+                      .then(() => void onMutated?.())
+                      .catch(() =>
+                        onDetailPatch?.(detail.player.id, { isBlocked: true }),
+                      );
+                  }}
                   className="w-full rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2.5 text-[13px] font-bold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40"
                 >
                   Unblock player
@@ -1318,7 +1430,7 @@ export default function DetailsPanel({
               onClick={doResetPassword}
               className="w-full rounded-lg border border-gold/50 bg-gold/10 px-3 py-2.5 text-[13px] font-bold text-gold hover:bg-gold/20 disabled:opacity-40"
             >
-              Reset password
+              {busy ? "Resetting…" : "Reset password"}
             </button>
             {resetError && (
               <p
@@ -1432,7 +1544,13 @@ export default function DetailsPanel({
                   const action = pending;
                   setPending(null);
                   if (action === "block") {
-                    await run(() => setPlayerBlocked(admin.id, detail.player.id, true));
+                    onDetailPatch?.(detail.player.id, { isBlocked: true });
+                    try {
+                      await setPlayerBlocked(admin.id, detail.player.id, true);
+                      void onMutated?.();
+                    } catch {
+                      onDetailPatch?.(detail.player.id, { isBlocked: false });
+                    }
                   } else if (action === "clear") {
                     const days =
                       clearMode === "all"
@@ -1447,15 +1565,23 @@ export default function DetailsPanel({
                     setBusy(true);
                     try {
                       await clearPlayerChat(admin.id, detail.player.id, days);
-                      if (onMutated) await onMutated();
+                      void onMutated?.();
                     } catch {
                       // Rows are still in the DB — refetch restores them.
-                      if (onMutated) await onMutated();
+                      void onMutated?.();
                       setClearError(
                         "Clear failed — the chat was not deleted. Please try again.",
                       );
                     } finally {
                       setBusy(false);
+                    }
+                  } else if (onDeletePlayer) {
+                    try {
+                      await onDeletePlayer(detail.player.id);
+                    } catch {
+                      setClearError(
+                        "Delete failed — the player was not deleted. Please try again.",
+                      );
                     }
                   } else {
                     await run(() => deletePlayer(admin.id, detail.player.id));

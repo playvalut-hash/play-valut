@@ -76,9 +76,7 @@ export default function BrandingEditor({
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [guestMode, setGuestMode] = useState(branding.guestModeEnabled);
-  const [guestBusy, setGuestBusy] = useState(false);
   const [marketingPage, setMarketingPage] = useState(branding.marketingPageEnabled);
-  const [marketingBusy, setMarketingBusy] = useState(false);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -139,38 +137,32 @@ export default function BrandingEditor({
   }
 
   async function onToggleGuestMode(next: boolean) {
-    setGuestBusy(true);
+    setGuestMode(next);
     setError(null);
     try {
       const res = await updateGuestMode(admin.id, next);
       if (!res.ok) {
         setError(res.error);
-      } else {
-        setGuestMode(next);
-        router.refresh();
+        setGuestMode(!next);
       }
     } catch {
       setError("Could not save guest mode");
-    } finally {
-      setGuestBusy(false);
+      setGuestMode(!next);
     }
   }
 
   async function onToggleMarketingPage(next: boolean) {
-    setMarketingBusy(true);
+    setMarketingPage(next);
     setError(null);
     try {
       const res = await updateMarketingPage(admin.id, next);
       if (!res.ok) {
         setError(res.error);
-      } else {
-        setMarketingPage(next);
-        router.refresh();
+        setMarketingPage(!next);
       }
     } catch {
       setError("Could not save marketing page setting");
-    } finally {
-      setMarketingBusy(false);
+      setMarketingPage(!next);
     }
   }
 
@@ -288,7 +280,6 @@ export default function BrandingEditor({
                 <input
                   type="checkbox"
                   checked={guestMode}
-                  disabled={guestBusy}
                   onChange={(e) => void onToggleGuestMode(e.target.checked)}
                   className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
                 />
@@ -307,7 +298,6 @@ export default function BrandingEditor({
                 <input
                   type="checkbox"
                   checked={marketingPage}
-                  disabled={marketingBusy}
                   onChange={(e) => void onToggleMarketingPage(e.target.checked)}
                   className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
                 />

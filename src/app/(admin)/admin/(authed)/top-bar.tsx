@@ -93,19 +93,16 @@ export default function TopBar({
     return () => document.removeEventListener("mousedown", onClick);
   }, [open ]);
 
-  async function openNotification(n: NotificationView) {
-    try {
-      await markNotificationRead(admin.id, n.id);
-    } catch {
-      // Non-fatal: still navigate.
-    }
+  function openNotification(n: NotificationView) {
+    // Navigate FIRST (instant), mark-read behind it; no refresh —
+    // the inbox realtime/poll reconciles (speed rule 2026-12-24).
     onNotificationOpened?.(n.id);
     setOpen(false);
+    void markNotificationRead(admin.id, n.id).catch(() => {});
     // Moderation alerts for deleted players carry no player id — the
     // bell row itself is the whole message, there is no thread to open.
     if (!n.playerId) return;
     router.push(`/admin?player=${n.playerId}`);
-    router.refresh();
   }
 
   /** Dismiss one notification: the row must vanish the INSTANT it

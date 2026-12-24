@@ -230,39 +230,62 @@ export default function OffersManager({
   const [formFor, setFormFor] = useState<OfferRow | "new" | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [toggling, setToggling] = useState(false);
+  // Local-first state (speed rule 2026-12-24): toggles/deletes show
+  // on click, revert on error; no full-page router.refresh().
+  const [localOffers, setLocalOffers] = useState(offers);
+  const [seenOffers, setSeenOffers] = useState(offers);
+  if (seenOffers !== offers) {
+    setSeenOffers(offers);
+    setLocalOffers(offers);
+  }
+  const [localTicker, setLocalTicker] = useState(tickerEnabled);
+  const [seenTicker, setSeenTicker] = useState(tickerEnabled);
+  if (seenTicker !== tickerEnabled) {
+    setSeenTicker(tickerEnabled);
+    setLocalTicker(tickerEnabled);
+  }
 
   async function doDelete(offer: OfferRow) {
     setActionError(null);
+    setConfirmId(null);
+    setLocalOffers((prev) => prev.filter((o) => o.id !== offer.id));
     const res = await deleteOffer(admin.id, offer.id);
     if (!res.ok) {
       setActionError(res.error);
-    } else {
-      setConfirmId(null);
-      router.refresh();
+      setLocalOffers((prev) => [...prev, offer]);
     }
   }
 
   async function doToggleActive(offer: OfferRow) {
     setActionError(null);
+    setLocalOffers((prev) =>
+      prev.map((o) =>
+        o.id === offer.id ? { ...o, is_active: !o.is_active } : o,
+      ),
+    );
     const res = await updateOffer(admin.id, offer.id, {
       text: offer.text,
       sortOrder: offer.sort_order,
       isActive: !offer.is_active,
     });
-    if (!res.ok) setActionError(res.error);
-    else router.refresh();
+    if (!res.ok) {
+      setActionError(res.error);
+      setLocalOffers((prev) =>
+        prev.map((o) =>
+          o.id === offer.id ? { ...o, is_active: offer.is_active } : o,
+        ),
+      );
+    }
   }
 
   async function doToggleTicker() {
     setActionError(null);
-    setToggling(true);
-    try {
-      const res = await setTickerEnabled(admin.id, !tickerEnabled);
-      if (!res.ok) setActionError(res.error);
-      else router.refresh();
-    } finally {
-      setToggling(false);
+    const next = !localTicker;
+    setLocalTicker(next);
+    const res = await setTickerEnabled(admin.id, next);
+    if (!res.ok) {
+      setActionError(res.error);
+      setLocalTicker(!next);
     }
   }
 
@@ -272,7 +295,7 @@ export default function OffersManager({
         <div>
           <h1 className="text-base font-semibold text-text-primary">Offers</h1>
           <p className="text-xs text-text-muted">
-            {offers.length} offer{offers.length === 1 ? "" : "s"} · every
+            {localOffers.length} offer{localOffers.length === 1 ? "" : "s"} · every
             player sees the active ones in the ticker
           </p>
         </div>
@@ -308,7 +331,7 @@ export default function OffersManager({
       <div className="mb-3 flex items-center justify-between rounded-lg border border-surface-border bg-surface-card px-4 py-3">
         <div>
           <p className="text-sm font-semibold text-text-primary">
-            Ticker {tickerEnabled ? "on" : "off"}
+            Ticker {localTicker ? "on" : "off"}
           </p>
           <p className="text-xs text-text-secondary">
             Off hides the whole ticker — the mobile top bar and the
@@ -318,19 +341,19 @@ export default function OffersManager({
         </div>
         <button
           type="button"
-          disabled={toggling || needsMigration}
+          disabled={needsMigration}
           onClick={() => void doToggleTicker()}
           role="switch"
-          aria-checked={tickerEnabled}
+          aria-checked={localTicker}
           className={cn(
             "admin-focus relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50",
-            tickerEnabled ? "bg-gold" : "bg-surface-elevated",
+            localTicker ? "bg-gold" : "bg-surface-elevated",
           )}
         >
           <span
             className={cn(
               "absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all",
-              tickerEnabled ? "left-[22px]" : "left-0.5",
+              localTicker ? "left-[22px]" : "left-0.5",
             )}
           />
         </button>
@@ -398,14 +421,14 @@ export default function OffersManager({
         </AdminModal>
       )}
 
-      {offers.length === 0 ? (
+      {localOffers.length === 0 ? (
         <p className="rounded-lg border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
           No offers yet. Add the first one above — it will start looping
           for every player as soon as the ticker is on.
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
-          {offers.map((o) => (
+          {localOffers.map((o) => (
             <div
               key={o.id}
               className={cn(

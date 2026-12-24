@@ -40,16 +40,22 @@ export default function ShortcutsManager({
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TextShortcut | null>(null);
 
+  const [localShortcuts, setLocalShortcuts] = useState(shortcuts);
+  const [seenShortcuts, setSeenShortcuts] = useState(shortcuts);
+  if (seenShortcuts !== shortcuts) {
+    setSeenShortcuts(shortcuts);
+    setLocalShortcuts(shortcuts);
+  }
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return shortcuts;
-    return shortcuts.filter(
+    if (!q) return localShortcuts;
+    return localShortcuts.filter(
       (s) =>
         s.key.toLowerCase().includes(q) ||
         s.expansion.toLowerCase().includes(q) ||
         (s.description ?? "").toLowerCase().includes(q),
     );
-  }, [shortcuts, query]);
+  }, [localShortcuts, query]);
 
   function resetForm() {
     setEditingId(null);
@@ -93,11 +99,19 @@ export default function ShortcutsManager({
   }
 
   async function toggle(s: TextShortcut) {
+    setLocalShortcuts((prev) =>
+      prev.map((x) =>
+        x.id === s.id ? { ...x, isEnabled: !x.isEnabled } : x,
+      ),
+    );
     try {
       await setShortcutEnabled(admin.id, s.id, !s.isEnabled);
-      router.refresh();
     } catch {
-      // list stays as-is; a refresh shows the true state
+      setLocalShortcuts((prev) =>
+        prev.map((x) =>
+          x.id === s.id ? { ...x, isEnabled: s.isEnabled } : x,
+        ),
+      );
     }
   }
 
@@ -335,15 +349,14 @@ export default function ShortcutsManager({
                 onClick={async () => {
                   const target = pendingDelete;
                   setPendingDelete(null);
-                  setBusy(true);
+                  setLocalShortcuts((prev) =>
+                    prev.filter((x) => x.id !== target.id),
+                  );
                   try {
                     await deleteShortcut(admin.id, target.id);
                     if (editingId === target.id) resetForm();
-                    router.refresh();
                   } catch {
-                    // refresh shows the true state
-                  } finally {
-                    setBusy(false);
+                    setLocalShortcuts((prev) => [...prev, target]);
                   }
                 }}
                 className="admin-focus flex-1 rounded-lg bg-red-600 px-3 py-2.5 text-[13px] font-bold text-white hover:opacity-90 disabled:opacity-40"

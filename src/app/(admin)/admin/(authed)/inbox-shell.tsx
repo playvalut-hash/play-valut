@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   AdminInfo,
@@ -9,6 +9,7 @@ import type {
   PlayerOverview,
 } from "../../_actions";
 import {
+  deletePlayer,
   getInboxOverview,
   getPlayerDetail,
   getThread,
@@ -23,7 +24,7 @@ import { Avatar, timeAgo } from "./ui-bits";
 
 type Filter = "all" | "unread" | "action" | "active";
 
-function PlayerRow({
+const PlayerRow = memo(function PlayerRow({
   player,
   selected,
   onSelect,
@@ -31,15 +32,15 @@ function PlayerRow({
 }: {
   player: PlayerOverview;
   selected: boolean;
-  onSelect: () => void;
-  onPrefetch: () => void;
+  onSelect: (id: string) => void;
+  onPrefetch: (id: string) => void;
 }) {
   const actionNeeded = player.pendingDeposits > 0 || player.creatingAccounts > 0;
   return (
     <button
       type="button"
-      onClick={onSelect}
-      onMouseEnter={onPrefetch}
+      onClick={() => onSelect(player.id)}
+      onMouseEnter={() => onPrefetch(player.id)}
       aria-current={selected ? "true" : undefined}
       className={cn(
         "admin-focus admin-lift block w-full border-b border-surface-border/50 px-3 py-2.5 text-left",
@@ -105,7 +106,7 @@ function PlayerRow({
       </div>
     </button>
   );
-}
+});
 
 /* ── Inbox state persistence ──────────────────────────────────────────────
  * Navigating to another admin section and back REMOUNTS this shell, which
@@ -294,6 +295,7 @@ export default function InboxShell({
     );
   });
   const [loadingThread, setLoadingThread] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<"details" | null>(null);
   const selectedIdRef = useRef<string | null>(initialSelectedId);
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -380,11 +382,27 @@ export default function InboxShell({
   const patchDetailOptimistic = useCallback(
     (
       playerId: string,
-      patch: { tags?: string[]; accounts?: PlayerDetailView["accounts"] },
+      patch: {
+        tags?: string[];
+        accounts?: PlayerDetailView["accounts"];
+        notes?: PlayerDetailView["notes"];
+        pendingDeposits?: PlayerDetailView["pendingDeposits"];
+        isBlocked?: boolean;
+      },
     ) => {
       if (selectedIdRef.current !== playerId) return;
+      const { isBlocked, ...rest } = patch;
       setDetail((prev) =>
-        prev && prev.player.id === playerId ? { ...prev, ...patch } : prev,
+        prev && prev.player.id === playerId
+          ? {
+              ...prev,
+              ...rest,
+              player:
+                isBlocked === undefined
+                  ? prev.player
+                  : { ...prev.player, isBlocked },
+            }
+          : prev,
       );
       if (patch.tags) {
         const tags = patch.tags;
@@ -394,6 +412,36 @@ export default function InboxShell({
       }
     },
     [],
+  );
+
+  const refreshSelectedRef = useRef<() => Promise<void>>(async () => {});
+  // Delete player: row + selection clear INSTANTLY; on failure the
+  // overview snapshot and selection come back and the error rethrows
+  // for the panel to show (speed rule 2026-12-24).
+  const deletePlayerOptimistic = useCallback(
+    async (playerId: string) => {
+      const prevOverview = overviewRef.current;
+      const prevSelected = selectedIdRef.current;
+      setOverview((prev) => prev.filter((p) => p.id !== playerId));
+      if (prevSelected === playerId) {
+        setSelectedId(null);
+        setThread([]);
+        threadRef.current = [];
+        setDetail(null);
+      }
+      cache.delete(playerId);
+      try {
+        await deletePlayer(admin.id, playerId);
+      } catch (err) {
+        setOverview(prevOverview);
+        if (prevSelected === playerId) {
+          setSelectedId(playerId);
+          void refreshSelectedRef.current();
+        }
+        throw err;
+      }
+    },
+    [admin.id, cache],
   );
 
   const refreshSeqRef = useRef(0);
@@ -444,6 +492,9 @@ export default function InboxShell({
       // keep current view on transient errors
     }
   }, [cache, admin.id, clearUnreadLocal]);
+  useEffect(() => {
+    refreshSelectedRef.current = refreshSelected;
+  }, [refreshSelected]);
 
   // Persist a compact snapshot whenever the open conversation changes,
   // so a remount (section navigation and back) restores it instantly.
@@ -500,6 +551,15 @@ export default function InboxShell({
     [cache],
   );
 
+  const selectPlayerRef = useRef<(id: string | null) => Promise<void>>(
+    async () => {},
+  );
+  const handleRowSelect = useCallback((id: string) => {
+    void selectPlayerRef.current(
+      id === selectedIdRef.current ? null : id,
+    );
+  }, []);
+
   async function selectPlayer(id: string | null) {
     if (id === selectedId) {
       setSelectedId(null);
@@ -551,6 +611,10 @@ export default function InboxShell({
       setLoadingThread(false);
     }
   }
+
+  useEffect(() => {
+    selectPlayerRef.current = selectPlayer;
+  });
 
   // Realtime: TARGETED updates only — no router.refresh() storms.
   // - Event for the OPEN player  -> refresh that thread (250ms coalesce).
@@ -767,7 +831,6 @@ export default function InboxShell({
 
   const unreadTotal = overview.reduce((n, p) => n + p.unreadCount, 0);
   const activeCount = overview.filter((p) => p.isOnline).length;
-  const [mobilePanel, setMobilePanel] = useState<"details" | null>(null);
   // Mobile shows: list (no selection) → thread (selection) → details (if requested)
   const mobileView = !selectedId ? "list" : mobilePanel === "details" ? "details" : "thread";
 
@@ -853,10 +916,8 @@ export default function InboxShell({
                 key={p.id}
                 player={p}
                 selected={p.id === selectedId}
-                onPrefetch={() => prefetchPlayer(p.id)}
-                onSelect={() => {
-                  void selectPlayer(p.id === selectedId ? null : p.id);
-                }}
+                onPrefetch={prefetchPlayer}
+                onSelect={handleRowSelect}
               />
             ))
           )}
@@ -1010,6 +1071,7 @@ export default function InboxShell({
               onDropOptimistic={dropOptimistic}
               onClearOptimistic={clearThreadOptimistic}
               onDetailPatch={patchDetailOptimistic}
+              onDeletePlayer={deletePlayerOptimistic}
             />
           </div>
         </div>
