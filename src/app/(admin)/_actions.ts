@@ -4644,6 +4644,58 @@ export async function updateShortcut(
   return toTextShortcut(data as ShortcutRow);
 }
 
+/**
+ * Bulk import (Text Blaze export, 2026-12-24): inserts shortcuts
+ * whose key is not already taken; existing keys are skipped and
+ * reported, never overwritten silently.
+ */
+export async function importShortcuts(
+  adminId: string,
+  items: Array<{ key: string; expansion: string; description?: string }>,
+): Promise<{ added: number; skipped: string[] }> {
+  const me = await requirePermission(adminId, "shortcuts_manage");
+  const parsed = z
+    .array(
+      z.object({
+        key: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+        expansion: z.string().trim().min(1).max(2000),
+        description: z.string().trim().max(120).optional(),
+      }),
+    )
+    .max(1000)
+    .parse(items);
+  const { data: existing } = await svc()
+    .from("text_shortcuts")
+    .select("key");
+  const taken = new Set(
+    ((existing ?? []) as Array<{ key: string }>).map((r) => r.key),
+  );
+  const fresh = parsed.filter((i) => !taken.has(i.key));
+  const skipped = parsed.filter((i) => taken.has(i.key)).map((i) => i.key);
+  if (fresh.length) {
+    const rows = fresh.map((i) => ({
+      key: i.key,
+      expansion: i.expansion,
+      description: i.description || null,
+      created_by: me.id,
+    }));
+    let { error } = await svc().from("text_shortcuts").insert(rows);
+    if (error) {
+      // One bad row should not block the rest: insert one by one.
+      let added = 0;
+      for (const row of rows) {
+        const r = await svc().from("text_shortcuts").insert(row);
+        if (!r.error) added++;
+        else skipped.push(row.key);
+      }
+      revalidateSection("/admin/shortcuts");
+      return { added, skipped };
+    }
+  }
+  revalidateSection("/admin/shortcuts");
+  return { added: fresh.length, skipped };
+}
+
 export async function setShortcutEnabled(
   adminId: string,
   id: string,

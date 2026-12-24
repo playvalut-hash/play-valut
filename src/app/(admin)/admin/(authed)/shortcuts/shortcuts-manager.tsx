@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   createShortcut,
   deleteShortcut,
+  importShortcuts,
   setShortcutEnabled,
   updateShortcut,
   type AdminInfo,
   type TextShortcut,
 } from "../../../_actions";
 import { cn } from "@/lib/utils";
+import { parseBlazeExport } from "@/lib/blaze-import";
 
 /**
  * Text Shortcuts manager (Build 59): search + create/edit form + list with
@@ -40,6 +42,33 @@ export default function ShortcutsManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TextShortcut | null>(null);
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  // Text Blaze import: pick the exported .json, parse in the browser,
+  // existing keys are skipped (never overwritten).
+  async function onImportFile(file: File) {
+    setImportMsg(null);
+    try {
+      const data = JSON.parse(await file.text());
+      const items = parseBlazeExport(data);
+      if (!items.length) {
+        setImportMsg("Is file mein koi shortcut nahi mila — Text Blaze ki exported .json file chunein.");
+        return;
+      }
+      const res = await importShortcuts(admin.id, items);
+      setImportMsg(
+        `${res.added} shortcuts import ho gaye` +
+          (res.skipped.length
+            ? `, ${res.skipped.length} pehle se thay is liye chor diye (${res.skipped.slice(0, 8).join(", ")}${res.skipped.length > 8 ? "…" : ""})`
+            : "") +
+          ". Extension mein Sync now dabane se sab aa jayenge.",
+      );
+      router.refresh();
+    } catch {
+      setImportMsg("File parhi nahi gayi — sahi .json export file chunein.");
+    }
+  }
   const expansionRef = useRef<HTMLTextAreaElement>(null);
 
   // Emoji picker for the expansion text (user, 2026-12-24): click an
@@ -163,18 +192,44 @@ export default function ShortcutsManager({
           </p>
         </div>
         {!showForm && (
-          <button
-            type="button"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
-            className="admin-focus mt-1 shrink-0 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
-          >
-            + Add shortcut
-          </button>
+          <div className="mt-1 flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => importRef.current?.click()}
+              className="admin-focus rounded-md border border-surface-border px-3 py-2 text-[13px] font-semibold text-text-secondary hover:text-text-primary"
+            >
+              Import from Text Blaze
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setShowForm(true);
+              }}
+              className="admin-focus rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+            >
+              + Add shortcut
+            </button>
+          </div>
         )}
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void onImportFile(f);
+          }}
+        />
       </header>
+
+      {importMsg && (
+        <div className="mt-4 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-[13px] text-text-primary">
+          {importMsg}
+        </div>
+      )}
 
       {loadError && (
         <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-300">
