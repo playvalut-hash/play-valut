@@ -110,6 +110,12 @@ export default function SheetTable({
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(initialQuery);
   const [copied, setCopied] = useState(false);
+  const [localPeriod, setLocalPeriod] = useState(period);
+  const [seenPeriod, setSeenPeriod] = useState(period);
+  if (seenPeriod !== period) {
+    setSeenPeriod(period);
+    setLocalPeriod(period);
+  }
 
   // Server-side search across ALL time: a player-name search shows
   // every account they created and every account deleted, whatever
@@ -167,8 +173,8 @@ export default function SheetTable({
           <p className="text-xs text-text-muted">
             {searching
               ? `${createdCount} created · ${deletedCount} deleted · all time`
-              : `${filtered.length} accounts · ${periodLabel(period)}`}{" "}
-            · read-only
+              : `${filtered.length} accounts · ${periodLabel(localPeriod)}`}{" "}
+            · read-only{pending ? " · loading…" : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -205,18 +211,18 @@ export default function SheetTable({
             <button
               key={o.value}
               type="button"
-              aria-pressed={period === o.value}
-              disabled={pending}
-              onClick={() =>
+              aria-pressed={localPeriod === o.value}
+              onClick={() => {
+                setLocalPeriod(o.value);
                 startTransition(() =>
                   router.push(
                     `/admin/sheet-log?period=${o.value}${query.trim() ? `&q=${encodeURIComponent(query.trim())}` : ""}`,
                   ),
-                )
-              }
+                );
+              }}
               className={cn(
-                "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50",
-                period === o.value
+                "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                localPeriod === o.value
                   ? "bg-gold text-navy"
                   : "bg-surface-card text-text-secondary hover:text-text-primary",
               )}
@@ -268,12 +274,7 @@ export default function SheetTable({
         ))}
       </div>
 
-      <div
-        className={cn(
-          "overflow-x-auto rounded-lg border border-surface-border transition-opacity",
-          pending && "opacity-50",
-        )}
-      >
+      <div className="overflow-x-auto rounded-lg border border-surface-border">
         <table className="w-full min-w-[760px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-surface-border bg-surface-card text-[11px] uppercase tracking-wide text-text-muted">
