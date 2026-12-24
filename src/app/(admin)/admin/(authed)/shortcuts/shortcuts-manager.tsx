@@ -39,6 +39,30 @@ export default function ShortcutsManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TextShortcut | null>(null);
+  const expansionRef = useRef<HTMLTextAreaElement>(null);
+
+  // Emoji picker for the expansion text (user, 2026-12-24): click an
+  // emoji and it lands at the cursor in "Expands to".
+  const EMOJIS = [
+    "😊", "😄", "😍", "❤️", "🥰", "😘", "👍", "🙏", "🎉", "🔥",
+    "💯", "⭐", "✅", "👋", "🤝", "💰", "🎮", "🍀", "✨", "😎",
+  ];
+  function insertEmoji(emoji: string) {
+    const el = expansionRef.current;
+    if (!el) {
+      setExpansion((prev) => prev + emoji);
+      return;
+    }
+    const start = el.selectionStart ?? expansion.length;
+    const end = el.selectionEnd ?? expansion.length;
+    const next = expansion.slice(0, start) + emoji + expansion.slice(end);
+    setExpansion(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + emoji.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
 
   const [localShortcuts, setLocalShortcuts] = useState(shortcuts);
   const [seenShortcuts, setSeenShortcuts] = useState(shortcuts);
@@ -196,6 +220,7 @@ export default function ShortcutsManager({
             Expands to
           </span>
           <textarea
+            ref={expansionRef}
             value={expansion}
             onChange={(e) => setExpansion(e.target.value)}
             placeholder="Thank you for contacting us. How can I help you today?"
@@ -204,6 +229,19 @@ export default function ShortcutsManager({
             className="admin-focus mt-1 w-full resize-y rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] leading-relaxed text-text-primary placeholder:text-text-muted"
           />
         </label>
+        <div className="mt-2 flex flex-wrap gap-1" aria-label="Add emoji">
+          {EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => insertEmoji(emoji)}
+              className="admin-focus rounded-lg px-1.5 py-1 text-[17px] leading-none transition hover:bg-surface-elevated"
+              aria-label={`Add ${emoji}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
         {key.trim() && expansion.trim() && (
           <p className="mt-2 rounded-lg bg-surface-elevated px-3 py-2 text-[12px] text-text-muted">
             Preview: typing{" "}
