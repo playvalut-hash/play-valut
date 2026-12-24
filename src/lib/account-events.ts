@@ -41,6 +41,7 @@ export async function logAccountEvent(
 export async function logPlayerAccountsDeleted(
   client: SupabaseClient,
   playerId: string,
+  opts: { markerIfEmpty?: boolean } = {},
 ): Promise<void> {
   try {
     const [{ data: player }, { data: accounts }] = await Promise.all([
@@ -58,7 +59,28 @@ export async function logPlayerAccountsDeleted(
       username: string;
       game_id: string;
     }>;
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      // Manual player deletion with no game accounts still leaves a
+      // marker row, so the deletion shows in the Sheet Log (user,
+      // 2026-12-24). The guest sweep does NOT pass this flag — every
+      // expired guest would flood the log.
+      if (opts.markerIfEmpty) {
+        const p0 = player as {
+          display_name: string | null;
+          email: string | null;
+        } | null;
+        await client.from("account_events").insert({
+          player_id: playerId,
+          player_name: p0?.display_name ?? "Player",
+          player_email: p0?.email ?? null,
+          game_id: null,
+          game_name: "—",
+          username: "—",
+          event: "deleted",
+        });
+      }
+      return;
+    }
     const gameIds = [...new Set(rows.map((r) => r.game_id))];
     const { data: games } = await client
       .from("games")

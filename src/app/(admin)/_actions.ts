@@ -4161,7 +4161,7 @@ export async function deletePlayer(
   const targetName =
     (target as { display_name: string | null } | null)?.display_name ??
     "Player";
-  await logPlayerAccountsDeleted(client, playerId);
+  await logPlayerAccountsDeleted(client, playerId, { markerIfEmpty: true });
   const { error } = await client.auth.admin.deleteUser(playerId);
   if (error) throw new Error("Could not delete player");
   await audit(adminId, "player.delete", playerId);
