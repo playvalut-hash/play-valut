@@ -3569,6 +3569,58 @@ export async function createAgent(
   const { email, password, displayName } = parsed.data;
   const client = svc();
 
+  // Email already registered? Three cases (user hit this 2026-12-24
+  // creating "Danish" while a PLAYER with that email existed):
+  // 1. Already an agent -> say so plainly.
+  // 2. Existing player -> promote that same login to agent (dual
+  //    identity like Bilal): set the temporary password on it and add
+  //    the admin row. Deleting the user instead would cascade away
+  //    the player's accounts and chat.
+  // 3. Nobody -> create fresh below.
+  const { data: existingAgent } = await client
+    .from("admin_users")
+    .select("id")
+    .ilike("email", email)
+    .maybeSingle();
+  if (existingAgent) {
+    return {
+      ok: false,
+      error: "An agent with this email already exists — see the list below.",
+    };
+  }
+  const { data: existingPlayer } = await client
+    .from("players")
+    .select("id")
+    .ilike("email", email)
+    .maybeSingle();
+  if (existingPlayer) {
+    const playerId = (existingPlayer as { id: string }).id;
+    const { error: pwError } = await client.auth.admin.updateUserById(
+      playerId,
+      {
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: displayName, is_staff: true },
+      },
+    );
+    if (pwError) {
+      return { ok: false, error: "Could not set the agent password — try again" };
+    }
+    const { error: promoteError } = await client.from("admin_users").insert({
+      id: playerId,
+      email,
+      display_name: displayName,
+      role: "agent",
+      is_active: true,
+    });
+    if (promoteError) {
+      return { ok: false, error: "Could not register agent — try again" };
+    }
+    await audit(adminId, "agents.create", `${email} (promoted player)`);
+    revalidateSection("/admin/agents");
+    return { ok: true };
+  }
+
   const { data: created, error: createError } = await client.auth.admin.createUser({
     email,
     password,
