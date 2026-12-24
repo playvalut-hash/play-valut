@@ -4479,6 +4479,7 @@ export interface TextShortcut {
   expansion: string;
   description: string | null;
   isEnabled: boolean;
+  triggerMode: "instant" | "space";
   updatedAt: string;
 }
 
@@ -4497,6 +4498,7 @@ const shortcutInputSchema = z.object({
     .min(1, "Expansion text can't be empty")
     .max(2000, "Expansion is too long (2000 chars max)"),
   description: z.string().trim().max(120, "Description is too long").optional(),
+  triggerMode: z.enum(["instant", "space"]).default("instant"),
 });
 
 type ShortcutRow = {
@@ -4505,8 +4507,14 @@ type ShortcutRow = {
   expansion: string;
   description: string | null;
   is_enabled: boolean;
+  trigger_mode?: string | null;
   updated_at: string;
 };
+
+const SHORTCUT_COLUMNS =
+  "id, key, expansion, description, is_enabled, trigger_mode, updated_at";
+const SHORTCUT_COLUMNS_LEGACY =
+  "id, key, expansion, description, is_enabled, updated_at";
 
 function toTextShortcut(r: ShortcutRow): TextShortcut {
   return {
@@ -4515,6 +4523,7 @@ function toTextShortcut(r: ShortcutRow): TextShortcut {
     expansion: r.expansion,
     description: r.description,
     isEnabled: r.is_enabled,
+    triggerMode: r.trigger_mode === "space" ? "space" : "instant",
     updatedAt: r.updated_at,
   };
 }
@@ -4528,30 +4537,62 @@ function shortcutError(error: { code?: string; message: string }): Error {
 
 export async function getShortcuts(adminId: string): Promise<TextShortcut[]> {
   await requirePermission(adminId, "shortcuts_manage");
-  const { data, error } = await svc()
+  let { data, error } = (await svc()
     .from("text_shortcuts")
-    .select("id, key, expansion, description, is_enabled, updated_at")
-    .order("key", { ascending: true });
+    .select(SHORTCUT_COLUMNS)
+    .order("key", { ascending: true })) as {
+    data: ShortcutRow[] | null;
+    error: { message: string } | null;
+  };
+  if (error) {
+    // Pre-migration 0035: no trigger_mode column yet.
+    ({ data, error } = await svc()
+      .from("text_shortcuts")
+      .select(SHORTCUT_COLUMNS_LEGACY)
+      .order("key", { ascending: true }));
+  }
   if (error) throw new Error("Could not load shortcuts");
   return ((data ?? []) as ShortcutRow[]).map(toTextShortcut);
 }
 
 export async function createShortcut(
   adminId: string,
-  input: { key: string; expansion: string; description?: string },
+  input: {
+    key: string;
+    expansion: string;
+    description?: string;
+    triggerMode?: "instant" | "space";
+  },
 ): Promise<TextShortcut> {
   const me = await requirePermission(adminId, "shortcuts_manage");
   const parsed = shortcutInputSchema.parse(input);
-  const { data, error } = await svc()
+  let { data, error } = (await svc()
     .from("text_shortcuts")
     .insert({
       key: parsed.key,
       expansion: parsed.expansion,
       description: parsed.description || null,
+      trigger_mode: parsed.triggerMode,
       created_by: me.id,
     })
-    .select("id, key, expansion, description, is_enabled, updated_at")
-    .single();
+    .select(SHORTCUT_COLUMNS)
+    .single()) as {
+    data: ShortcutRow | null;
+    error: { code?: string; message: string } | null;
+  };
+  if (error && parsed.triggerMode === "instant") {
+    // Pre-migration 0035 fallback (instant is the legacy default).
+    ({ data, error } = await svc()
+      .from("text_shortcuts")
+      .insert({
+        key: parsed.key,
+        expansion: parsed.expansion,
+        description: parsed.description || null,
+        created_by: me.id,
+      })
+      .select(SHORTCUT_COLUMNS_LEGACY)
+      .single());
+  }
   if (error) throw shortcutError(error);
   revalidateSection("/admin/shortcuts");
   return toTextShortcut(data as ShortcutRow);
@@ -4560,22 +4601,44 @@ export async function createShortcut(
 export async function updateShortcut(
   adminId: string,
   id: string,
-  input: { key: string; expansion: string; description?: string },
+  input: {
+    key: string;
+    expansion: string;
+    description?: string;
+    triggerMode?: "instant" | "space";
+  },
 ): Promise<TextShortcut> {
   await requirePermission(adminId, "shortcuts_manage");
   z.string().uuid().parse(id);
   const parsed = shortcutInputSchema.parse(input);
-  const { data, error } = await svc()
+  let { data, error } = (await svc()
     .from("text_shortcuts")
     .update({
       key: parsed.key,
       expansion: parsed.expansion,
       description: parsed.description || null,
+      trigger_mode: parsed.triggerMode,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .select("id, key, expansion, description, is_enabled, updated_at")
-    .single();
+    .select(SHORTCUT_COLUMNS)
+    .single()) as {
+    data: ShortcutRow | null;
+    error: { code?: string; message: string } | null;
+  };
+  if (error && parsed.triggerMode === "instant") {
+    ({ data, error } = await svc()
+      .from("text_shortcuts")
+      .update({
+        key: parsed.key,
+        expansion: parsed.expansion,
+        description: parsed.description || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select(SHORTCUT_COLUMNS_LEGACY)
+      .single());
+  }
   if (error) throw shortcutError(error);
   revalidateSection("/admin/shortcuts");
   return toTextShortcut(data as ShortcutRow);
@@ -4611,16 +4674,40 @@ export async function deleteShortcut(adminId: string, id: string): Promise<void>
  */
 export async function getShortcutsForChat(
   adminId: string,
-): Promise<Array<{ key: string; expansion: string }>> {
+): Promise<
+  Array<{ key: string; expansion: string; triggerMode: "instant" | "space" }>
+> {
   await requireAdmin(adminId);
   try {
-    const { data, error } = await svc()
+    let { data, error } = (await svc()
       .from("text_shortcuts")
-      .select("key, expansion")
+      .select("key, expansion, trigger_mode")
       .eq("is_enabled", true)
-      .order("key", { ascending: true });
+      .order("key", { ascending: true })) as {
+      data: Array<{
+        key: string;
+        expansion: string;
+        trigger_mode?: string | null;
+      }> | null;
+      error: { message: string } | null;
+    };
+    if (error) {
+      ({ data, error } = await svc()
+        .from("text_shortcuts")
+        .select("key, expansion")
+        .eq("is_enabled", true)
+        .order("key", { ascending: true }));
+    }
     if (error) return [];
-    return (data ?? []) as Array<{ key: string; expansion: string }>;
+    return ((data ?? []) as Array<{
+      key: string;
+      expansion: string;
+      trigger_mode?: string | null;
+    }>).map((r) => ({
+      key: r.key,
+      expansion: r.expansion,
+      triggerMode: r.trigger_mode === "space" ? "space" : "instant",
+    }));
   } catch {
     return [];
   }

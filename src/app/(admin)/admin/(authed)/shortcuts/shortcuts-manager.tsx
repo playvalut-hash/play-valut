@@ -36,6 +36,7 @@ export default function ShortcutsManager({
   const [key, setKey] = useState("");
   const [expansion, setExpansion] = useState("");
   const [description, setDescription] = useState("");
+  const [triggerMode, setTriggerMode] = useState<"instant" | "space">("instant");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TextShortcut | null>(null);
@@ -86,6 +87,7 @@ export default function ShortcutsManager({
     setKey("");
     setExpansion("");
     setDescription("");
+    setTriggerMode("instant");
     setError(null);
   }
 
@@ -94,6 +96,7 @@ export default function ShortcutsManager({
     setKey(s.key);
     setExpansion(s.expansion);
     setDescription(s.description ?? "");
+    setTriggerMode(s.triggerMode);
     setError(null);
     setShowForm(true);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -107,6 +110,7 @@ export default function ShortcutsManager({
         key,
         expansion,
         description: description.trim() ? description : undefined,
+        triggerMode,
       };
       if (editingId) await updateShortcut(admin.id, editingId, input);
       else await createShortcut(admin.id, input);
@@ -148,8 +152,9 @@ export default function ShortcutsManager({
             Text Shortcuts
           </h1>
           <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
-            Type a shortcut and a <strong className="text-text-secondary">space</strong> in
-            any player chat and it expands into the full text — e.g.{" "}
+            Type a shortcut in any player chat and it expands into the full
+            text — each shortcut can fire on the key alone or after a space,
+            your choice per shortcut — e.g.{" "}
             <code className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[12px] text-gold">
               ty
             </code>{" "}
@@ -242,11 +247,44 @@ export default function ShortcutsManager({
             </button>
           ))}
         </div>
+        <div className="mt-3">
+          <span className="text-[12px] font-semibold text-text-secondary">
+            When should it expand?
+          </span>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setTriggerMode("instant")}
+              aria-pressed={triggerMode === "instant"}
+              className={cn(
+                "admin-focus rounded-lg border px-3 py-2 text-[12.5px] font-semibold",
+                triggerMode === "instant"
+                  ? "border-gold bg-gold/15 text-gold"
+                  : "border-surface-border text-text-secondary hover:text-text-primary",
+              )}
+            >
+              Key alone — instant{key.trim() ? ` (${key.trim().toLowerCase()})` : ""}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTriggerMode("space")}
+              aria-pressed={triggerMode === "space"}
+              className={cn(
+                "admin-focus rounded-lg border px-3 py-2 text-[12.5px] font-semibold",
+                triggerMode === "space"
+                  ? "border-gold bg-gold/15 text-gold"
+                  : "border-surface-border text-text-secondary hover:text-text-primary",
+              )}
+            >
+              Key + space{key.trim() ? ` (${key.trim().toLowerCase()} + space)` : ""}
+            </button>
+          </div>
+        </div>
         {key.trim() && expansion.trim() && (
           <p className="mt-2 rounded-lg bg-surface-elevated px-3 py-2 text-[12px] text-text-muted">
             Preview: typing{" "}
-            <code className="font-mono text-gold">{key.trim().toLowerCase()}</code>{" "}
-            + space gives “{expansion.trim().slice(0, 120)}
+            <code className="font-mono text-gold">{key.trim().toLowerCase()}</code>
+            {triggerMode === "space" ? " + space" : ""} gives “{expansion.trim().slice(0, 120)}
             {expansion.trim().length > 120 ? "…" : ""}”
           </p>
         )}
@@ -308,6 +346,9 @@ export default function ShortcutsManager({
                   <code className="mt-0.5 shrink-0 rounded-md bg-gold/15 px-2 py-1 font-mono text-[12.5px] font-bold text-gold">
                     {s.key}
                   </code>
+                  <span className="mt-1 shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-[10.5px] font-bold text-text-muted">
+                    {s.triggerMode === "space" ? "key + space" : "instant"}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text-primary">
                       {s.expansion}

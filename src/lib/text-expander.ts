@@ -20,21 +20,36 @@ export interface ExpansionResult {
   cursor: number;
 }
 
+export type ShortcutTriggerMode = "instant" | "space";
+
+export interface ShortcutEntry {
+  expansion: string;
+  triggerMode: ShortcutTriggerMode;
+}
+
 export function expandShortcut(
   value: string,
   cursor: number,
-  shortcuts: ReadonlyMap<string, string>,
+  shortcuts: ReadonlyMap<string, string | ShortcutEntry>,
 ): ExpansionResult | null {
-  if (cursor < 1 || value[cursor - 1] !== " ") return null;
+  if (cursor < 1) return null;
+  const withSpace = value[cursor - 1] === " ";
+  const end = withSpace ? cursor - 1 : cursor;
 
-  // The word immediately before the trigger space.
-  let start = cursor - 1;
+  // The word immediately before the cursor (or trigger space).
+  let start = end;
   while (start > 0 && !/\s/.test(value[start - 1])) start--;
-  const word = value.slice(start, cursor - 1);
+  const word = value.slice(start, end);
   if (!word) return null;
 
-  const expansion = shortcuts.get(word.toLowerCase());
-  if (expansion === undefined) return null;
+  const entry = shortcuts.get(word.toLowerCase());
+  if (entry === undefined) return null;
+  const expansion = typeof entry === "string" ? entry : entry.expansion;
+  const mode: ShortcutTriggerMode =
+    typeof entry === "string" ? "space" : entry.triggerMode;
+  // 'space' shortcuts need the space; 'instant' fire on the key alone
+  // (and also if a space somehow follows before expansion ran).
+  if (mode === "space" && !withSpace) return null;
 
   // Continue-typing space, unless the expansion already ends with one
   // (or with a newline — a paragraph usually ends the thought).

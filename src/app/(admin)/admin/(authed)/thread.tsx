@@ -755,15 +755,23 @@ export default function ThreadView({
 
   // Text shortcuts (Build 59): enabled shortcuts load once per admin and
   // expand inline while typing (key + space). Fails soft to none.
-  const [shortcutMap, setShortcutMap] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  );
+  const [shortcutMap, setShortcutMap] = useState<
+    ReadonlyMap<string, { expansion: string; triggerMode: "instant" | "space" }>
+  >(new Map());
   const composerRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     let alive = true;
     getShortcutsForChat(admin.id)
       .then((list) => {
-        if (alive) setShortcutMap(new Map(list.map((s) => [s.key, s.expansion])));
+        if (alive)
+          setShortcutMap(
+            new Map(
+              list.map((s) => [
+                s.key,
+                { expansion: s.expansion, triggerMode: s.triggerMode },
+              ]),
+            ),
+          );
       })
       .catch(() => {});
     return () => {

@@ -31,16 +31,35 @@ export async function GET(request: Request) {
   if (!admin || !(admin as { is_active: boolean }).is_active) {
     return NextResponse.json({ error: "Not staff" }, { status: 403 });
   }
-  const { data, error } = await client
+  let { data, error } = (await client
     .from("text_shortcuts")
-    .select("key, expansion")
+    .select("key, expansion, trigger_mode")
     .eq("is_enabled", true)
-    .order("key", { ascending: true });
+    .order("key", { ascending: true })) as {
+    data: Array<{
+      key: string;
+      expansion: string;
+      trigger_mode?: string | null;
+    }> | null;
+    error: { message: string } | null;
+  };
+  if (error) {
+    // Pre-migration 0035 fallback.
+    ({ data, error } = await client
+      .from("text_shortcuts")
+      .select("key, expansion")
+      .eq("is_enabled", true)
+      .order("key", { ascending: true }));
+  }
   if (error) {
     return NextResponse.json({ error: "Could not load" }, { status: 500 });
   }
   return NextResponse.json({
     agent: (admin as { display_name: string }).display_name,
-    shortcuts: data ?? [],
+    shortcuts: (data ?? []).map((r) => ({
+      key: r.key,
+      expansion: r.expansion,
+      triggerMode: r.trigger_mode === "space" ? "space" : "instant",
+    })),
   });
 }
