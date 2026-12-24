@@ -15,6 +15,7 @@ import {
   validateDepositAmount,
 } from "@/lib/utils";
 import { logAccountEvent } from "@/lib/account-events";
+import { background } from "@/lib/background";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
 import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
@@ -405,7 +406,10 @@ export async function requestGameAccount(rawGameId: string): Promise<void> {
   const game = games.find((g) => g.id === gameId);
   if (!game) redirect("/app");
 
-  await deliverAccount(user.id, game);
+  // Delivery (incl. pacing sleep) runs in background; the player
+  // lands on My Game Accounts instantly and realtime brings the card.
+  const userId = user.id;
+  await background(() => deliverAccount(userId, game));
   redirect("/app/accounts");
 }
 
@@ -579,16 +583,20 @@ export async function sendChatMessage(
   });
   if (msgError) return { ok: false, error: "Couldn't send. Try again." };
 
-  // 2. Admin is notified of EVERY player message (R5).
-  await notifyAdmin("message", user.id, text);
-
-  // 3. Intent engine.
+  // Intent is decided synchronously (the greeting flag must return
+  // to the client), but notify + intent replies run in background:
+  // the player's message is already saved, realtime delivers the
+  // replies, and the send queue never waits on the 1.2s pacing sleep
+  // (speed rule 2026-12-24).
   let intent = matchChatIntent(text, games.map((g) => g.name));
   // "play juwa" names a game → that's an account request, not the games list.
   if (intent === "games_list" && findGame(text, games)) {
     intent = "account_request";
   }
 
+  const greetedNow = intent === "greeting" && !sessionGreeted;
+  await background(async () => {
+  await notifyAdmin("message", user.id, text);
   switch (intent) {
     case "games_list": {
       // Cooldown: chip already in thread recently → no auto re-send,
@@ -655,7 +663,6 @@ export async function sendChatMessage(
             picked: null,
           });
         }
-        return { ok: true, greeted: true };
       }
       break;
     }
@@ -670,8 +677,9 @@ export async function sendChatMessage(
     default:
       break;
   }
+  });
 
-  return { ok: true, greeted: false };
+  return { ok: true, greeted: greetedNow };
 }
 
 /**
@@ -710,26 +718,32 @@ export async function chatPick(
 
   const service = createServiceClient();
 
+  // Validate the pick first (errors still return to the tap), then
+  // mark picked immediately and deliver in background — the chip
+  // locks instantly, the card arrives via realtime.
+  let deliver: () => Promise<void>;
   if (msg.kind === "games_list") {
     const games = await fetchActiveGames();
     const game = games.find((g) => g.id === pickId);
     if (!game) return { ok: false, error: "Unknown game." };
-    await deliverAccount(user.id, game);
+    deliver = () => deliverAccount(user.id, game);
   } else {
     const methods = await fetchActiveMethods();
     const method = methods.find((m) => m.id === pickId);
     if (!method) return { ok: false, error: "Unknown payment method." };
-    await insertSystemMessage(user.id, "payment_card", {
-      payment_method_id: method.id,
-      snapshot: {
-        name: method.name,
-        account_name: method.account_name,
-        brand_color: method.brand_color,
-        handle: method.handle,
-        note: method.note,
-        pay_link: method.pay_link,
-      },
-    });
+    deliver = async () => {
+      await insertSystemMessage(user.id, "payment_card", {
+        payment_method_id: method.id,
+        snapshot: {
+          name: method.name,
+          account_name: method.account_name,
+          brand_color: method.brand_color,
+          handle: method.handle,
+          note: method.note,
+          pay_link: method.pay_link,
+        },
+      });
+    };
   }
 
   await service
@@ -738,6 +752,7 @@ export async function chatPick(
       body: { ...msg.body, picked: { id: pickId, at: new Date().toISOString() } },
     })
     .eq("id", messageId);
+  await background(deliver);
 
   return { ok: true };
 }
@@ -982,9 +997,11 @@ export async function submitDeposit(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "Couldn't record the deposit. Try again." };
   }
 
-  await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
-  await insertSystemMessage(user.id, "system", {
-    text: `Deposit of $${amount} via ${method.name} submitted. Screenshot received — an agent will verify it shortly.`,
+  await background(async () => {
+    await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
+    await insertSystemMessage(user.id, "system", {
+      text: `Deposit of $${amount} via ${method.name} submitted. Screenshot received — an agent will verify it shortly.`,
+    });
   });
 
   return { ok: true };
@@ -1053,8 +1070,10 @@ export async function submitChatDeposit(formData: FormData): Promise<ActionResul
   });
   // Player INSERTs bypass sender check via service client, but a notification
   // still goes out for the message so the admin sees it instantly.
-  await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
-  await notifyAdmin("message", user.id, `Deposit $${amount} via ${method.name} — screenshot attached`);
+  await background(async () => {
+    await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
+    await notifyAdmin("message", user.id, `Deposit $${amount} via ${method.name} — screenshot attached`);
+  });
 
   return { ok: true };
 }
@@ -1109,7 +1128,7 @@ export async function sendChatImage(formData: FormData): Promise<ActionResult> {
       .remove([screenshotPath]);
     return { ok: false, error: "Couldn't send the image. Try again." };
   }
-  await notifyAdmin("message", user.id, "Sent an image in chat");
+  await background(() => notifyAdmin("message", user.id, "Sent an image in chat"));
   return { ok: true };
 }
 

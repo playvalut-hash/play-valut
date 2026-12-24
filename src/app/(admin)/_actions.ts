@@ -23,6 +23,7 @@ import { isSafeHttpUrl } from "@/lib/urls";
 import { maskEmail } from "@/lib/email";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { validateImageFile } from "@/lib/uploads";
+import { background } from "@/lib/background";
 import {
   logAccountEvent,
   logPlayerAccountsDeleted,
@@ -313,8 +314,8 @@ export interface AgentRow {
  * migration 0017, to the audit_log table. Best-effort by design: a failed
  * insert must never break the action being audited — and before the
  * migration runs, the insert simply fails silently while stdout still has
- * the record. Callers MUST await this (durability in serverless is not
- * guaranteed for fire-and-forget writes).
+ * the record. The insert runs via after() (background) — durable in
+ * serverless, but the click never waits on it (speed rule 2026-12-24).
  */
 async function audit(
   adminId: string,
@@ -330,17 +331,19 @@ async function audit(
       at: new Date().toISOString(),
     }),
   );
-  try {
-    await svc()
-      .from("audit_log")
-      .insert({
-        admin_id: adminId,
-        action,
-        detail: detail ?? null,
-      });
-  } catch {
-    // stdout above still has the record.
-  }
+  await background(async () => {
+    try {
+      await svc()
+        .from("audit_log")
+        .insert({
+          admin_id: adminId,
+          action,
+          detail: detail ?? null,
+        });
+    } catch {
+      // stdout above still has the record.
+    }
+  });
 }
 
 /* ── Presence (Build 63) ───────────────────────────────────────────────
@@ -1412,9 +1415,10 @@ export async function getInboxOverview(opts?: {
 }): Promise<PlayerOverview[]> {
   const me = await requireSessionAdmin();
   const client = svc();
-  // Expired guests are deleted before the list is built, so a guest
-  // who left 24h+ ago never appears — not even for one load.
-  await sweepExpiredGuests(client);
+  // Expired guests are swept in the background; the hidden-guest
+  // filter below already keeps them out of this list, so the inbox
+  // never waits on deletions (speed rule 2026-12-24).
+  await background(() => sweepExpiredGuests(client));
   const limit = Math.min(Math.max(opts?.limit ?? 100, 1), 1000);
   const offset = Math.max(opts?.offset ?? 0, 0);
   const search = opts?.search?.trim();
@@ -2747,8 +2751,8 @@ export async function approveDeposit(
   ]);
 
   await audit(adminId, "deposits.approve", `${depositId} amount=${deposit.amount}`);
-  // Retention sweep, best-effort — never blocks the decision (audit H7).
-  await sweepScreenshotRetentionBestEffort();
+  // Retention sweep in background — never blocks the decision.
+  await background(sweepScreenshotRetentionBestEffort);
 }
 
 export async function rejectDeposit(
@@ -2805,8 +2809,8 @@ export async function rejectDeposit(
   ]);
 
   await audit(adminId, "deposits.reject", depositId);
-  // Retention sweep, best-effort — never blocks the decision (audit H7).
-  await sweepScreenshotRetentionBestEffort();
+  // Retention sweep in background — never blocks the decision.
+  await background(sweepScreenshotRetentionBestEffort);
 }
 
 /** Mint a 1-hour signed URL for a private deposit screenshot. */
@@ -3593,32 +3597,40 @@ export async function createAgent(
     .select("id")
     .ilike("email", email)
     .maybeSingle();
-  if (existingPlayer) {
-    const playerId = (existingPlayer as { id: string }).id;
-    const { error: pwError } = await client.auth.admin.updateUserById(
-      playerId,
-      {
-        password,
-        email_confirm: true,
-        user_metadata: { display_name: displayName, is_staff: true },
-      },
-    );
+  const promoteExisting = async (
+    userId: string,
+    note: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const { error: pwError } = await client.auth.admin.updateUserById(userId, {
+      password,
+      email_confirm: true,
+      user_metadata: { display_name: displayName, is_staff: true },
+    });
     if (pwError) {
       return { ok: false, error: "Could not set the agent password — try again" };
     }
     const { error: promoteError } = await client.from("admin_users").insert({
-      id: playerId,
+      id: userId,
       email,
       display_name: displayName,
       role: "agent",
       is_active: true,
     });
     if (promoteError) {
-      return { ok: false, error: "Could not register agent — try again" };
+      return {
+        ok: false,
+        error: "An agent with this email already exists — see the list below.",
+      };
     }
-    await audit(adminId, "agents.create", `${email} (promoted player)`);
+    await audit(adminId, "agents.create", `${email} (${note})`);
     revalidateSection("/admin/agents");
     return { ok: true };
+  };
+  if (existingPlayer) {
+    return promoteExisting(
+      (existingPlayer as { id: string }).id,
+      "promoted player",
+    );
   }
 
   const { data: created, error: createError } = await client.auth.admin.createUser({
@@ -3628,6 +3640,21 @@ export async function createAgent(
     user_metadata: { display_name: displayName, is_staff: true },
   });
   if (createError || !created.user) {
+    // Orphan auth user: registered in Auth but no players/admin_users
+    // row (deleted player row, abandoned signup). Find it by email
+    // and promote it instead of surfacing "already registered".
+    if (createError?.message?.toLowerCase().includes("already")) {
+      for (let page = 1; page <= 20; page++) {
+        const { data: listed, error: listError } =
+          await client.auth.admin.listUsers({ page, perPage: 1000 });
+        if (listError || !listed?.users?.length) break;
+        const match = listed.users.find(
+          (u) => u.email?.toLowerCase() === email.toLowerCase(),
+        );
+        if (match) return promoteExisting(match.id, "promoted orphan login");
+        if (listed.users.length < 1000) break;
+      }
+    }
     return {
       ok: false,
       error: createError?.message ?? "Could not create agent account",
@@ -4217,35 +4244,37 @@ export async function deletePlayer(
   const { error } = await client.auth.admin.deleteUser(playerId);
   if (error) throw new Error("Could not delete player");
   await audit(adminId, "player.delete", playerId);
-  // Storage (audit H7): the auth cascade removes the rows but not the
-  // player's screenshots — delete the whole prefix, best-effort. Re-list
-  // from the start after each batch: offset pagination would skip entries
-  // as rows shift under deletion.
-  try {
-    for (let i = 0; i < 50; i++) {
-      const { data: files } = await client.storage
-        .from("screenshots")
-        .list(playerId, { limit: 100 });
-      const names = (files ?? [])
-        .map((f) => f.name)
-        .filter((n) => n && !n.endsWith("/"));
-      if (names.length === 0) break;
-      await client.storage
-        .from("screenshots")
-        .remove(names.map((n) => `${playerId}/${n}`));
-      if (names.length < 100) break;
+  // Storage cleanup + super-admin alert in background: the player is
+  // already deleted, the click must not wait on file listing.
+  await background(async () => {
+    // Storage (audit H7): the auth cascade removes the rows but not
+    // the player's screenshots — delete the whole prefix, best-effort.
+    try {
+      for (let i = 0; i < 50; i++) {
+        const { data: files } = await client.storage
+          .from("screenshots")
+          .list(playerId, { limit: 100 });
+        const names = (files ?? [])
+          .map((f) => f.name)
+          .filter((n) => n && !n.endsWith("/"));
+        if (names.length === 0) break;
+        await client.storage
+          .from("screenshots")
+          .remove(names.map((n) => `${playerId}/${n}`));
+        if (names.length < 100) break;
+      }
+    } catch {
+      // Leftovers are caught by the manual storage sweep.
     }
-  } catch {
-    // Leftovers are caught by the manual storage sweep.
-  }
-  // Null player_id: the row is gone and the FK cascade would erase a
-  // linked alert — the name snapshot is what the bell shows.
-  await alertSuperAdmin({
-    actorId: adminId,
-    kind: "player_deleted",
-    playerId: null,
-    playerName: targetName,
-    verb: "deleted the account of",
+    // Null player_id: the row is gone and the FK cascade would erase
+    // a linked alert — the name snapshot is what the bell shows.
+    await alertSuperAdmin({
+      actorId: adminId,
+      kind: "player_deleted",
+      playerId: null,
+      playerName: targetName,
+      verb: "deleted the account of",
+    });
   });
 }
 
