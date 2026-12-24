@@ -40,17 +40,13 @@ export function decryptPassword(payload: string): string {
 }
 
 /**
- * Generates a random game password (8 chars, lowercase + digits only,
- * no ambiguous characters). Short and single-keyboard-layer on purpose:
- * players type these into third-party game apps by hand, and the old
- * 12-char mixed-case format was hard to type on a phone. 32^8 is still
- * far beyond online guessing for a game account, and an admin can set a
- * longer password per account via Edit if a game ever demands one.
+ * Fixed game password for every NEW account (user rule, 2026-12-24):
+ * all accounts share "123123ab" so players and agents always know it
+ * without looking it up. Existing accounts keep their passwords; an
+ * admin can still set a different password per account via Edit/reset.
  */
+export const FIXED_GAME_PASSWORD = "123123ab";
+
 export function generateGamePassword(): string {
-  const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = randomBytes(8);
-  let out = "";
-  for (let i = 0; i < 8; i++) out += alphabet[bytes[i] % alphabet.length];
-  return out;
+  return FIXED_GAME_PASSWORD;
 }
