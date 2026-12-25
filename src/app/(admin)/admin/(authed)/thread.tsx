@@ -214,6 +214,28 @@ function AccountCard({
       <p className="mt-2 text-[10px] text-text-muted">
         For {playerName} · created {fullDateTime(msg.createdAt)}
       </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const pw = await decryptAccountPassword(admin.id, account.accountId);
+            await navigator.clipboard.writeText(
+              `${account.gameName}\nUsername: ${account.username}\nPassword: ${pw}`,
+            );
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          } catch {
+            // clipboard unavailable
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="admin-focus mt-2 w-full rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
+      >
+        {copied ? "Copied ✓" : "Copy card"}
+      </button>
       {status === "creating" && (
         <ApproveButton
           approving={approving}

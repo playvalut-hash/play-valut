@@ -274,6 +274,7 @@ function AccountCard({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [approving, setApproving] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
@@ -416,80 +417,90 @@ function AccountCard({
                 accountId={account.id}
                 refreshKey={refreshKey + editNonce}
               />
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="relative pt-1">
                 <button
                   type="button"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new CustomEvent("pv:jump-account", { detail: account.id }),
-                    )
-                  }
+                  onClick={() => setActionsOpen((v) => !v)}
+                  aria-expanded={actionsOpen}
                   className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
                 >
-                  Go to in chat
+                  Actions ▾
                 </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    let pw = "";
-                    try {
-                      pw = (await decryptAccountPassword(admin.id, account.id)) ?? "";
-                    } catch {
-                      pw = "";
-                    }
-                    const format = `Game: ${account.gameName}\nUsername: ${account.username}\nPassword: ${pw}`;
-                    try {
-                      await navigator.clipboard.writeText(format);
-                    } catch {
-                      // noop
-                    }
-                  }}
-                  className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
-                >
-                  Copy format
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
-                >
-                  Edit
-                </button>
-                {displayStatus === "active" && (
-                  <button
-                    type="button"
-                    onClick={doResend}
-                    disabled={resending}
-                    className="rounded-lg border border-gold/50 px-3 py-1.5 text-xs font-semibold text-gold hover:bg-gold/10 disabled:opacity-40"
-                  >
-                    {resending ? "Sending…" : "Resend"}
-                  </button>
-                )}
-                {!confirmDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="rounded-lg border border-danger/50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
-                  >
-                    Delete
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={doDelete}
-                      className="rounded-lg bg-danger px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="rounded-lg border border-surface-border px-3 py-1.5 text-xs text-text-muted"
-                    >
-                      Cancel
-                    </button>
-                  </>
+                {actionsOpen && (
+                  <div className="absolute left-0 top-9 z-40 w-48 rounded-xl border border-surface-border bg-surface-elevated p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.55)]">
+                    {[
+                      {
+                        label: "Go to in chat",
+                        run: () =>
+                          window.dispatchEvent(
+                            new CustomEvent("pv:jump-account", { detail: account.id }),
+                          ),
+                      },
+                      {
+                        label: "Copy format",
+                        run: async () => {
+                          let pw = "";
+                          try {
+                            pw = (await decryptAccountPassword(admin.id, account.id)) ?? "";
+                          } catch {
+                            pw = "";
+                          }
+                          try {
+                            await navigator.clipboard.writeText(
+                              `${account.gameName}\nUsername: ${account.username}\nPassword: ${pw}`,
+                            );
+                          } catch {
+                            // noop
+                          }
+                        },
+                      },
+                      ...(displayStatus === "active"
+                        ? [{ label: resending ? "Sending…" : "Resend card", run: doResend }]
+                        : []),
+                      { label: "Edit", run: () => setEditing(true) },
+                    ].map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => {
+                          setActionsOpen(false);
+                          void item.run();
+                        }}
+                        className="block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-text-secondary transition hover:bg-surface-card hover:text-gold"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                    {!confirmDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        className="block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-danger transition hover:bg-danger/10"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <div className="flex gap-1.5 p-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionsOpen(false);
+                            void doDelete();
+                          }}
+                          className="flex-1 rounded-lg bg-danger px-2 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="flex-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs text-text-muted"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
               {resendNotice && (
