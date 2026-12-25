@@ -146,6 +146,7 @@ export async function POST(request: Request) {
     category?: string;
     pinned?: boolean;
     autoSend?: boolean;
+    overwrite?: boolean;
   } | null;
   const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
   const expansion = String(body?.expansion ?? ""); // exact format preserved
@@ -201,6 +202,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
     return NextResponse.json({ ok: true, key });
+  }
+  if (!originalKey && body?.overwrite !== true) {
+    // New shortcut: never silently overwrite an existing key.
+    const { data: clash } = await client
+      .from("text_shortcuts")
+      .select("key")
+      .eq("key", key)
+      .maybeSingle();
+    if (clash) {
+      return NextResponse.json(
+        { error: `Shortcut "${key}" already exists. Edit it from the list, or choose a different key.` },
+        { status: 409 },
+      );
+    }
   }
   let { error } = await client.from("text_shortcuts").upsert(
     { key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: true },
