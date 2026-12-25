@@ -17,6 +17,7 @@ import {
 } from "@/lib/notify-sounds";
 import { BellIcon, LogoutIcon, XIcon } from "@/components/icons";
 import { adminSignOut } from "../../_actions";
+import SettingsMenu from "./settings-menu";
 
 function kindLabel(n: NotificationView): string {
   // An already-active pick is not something to create — label it by what
@@ -320,6 +321,7 @@ export default function TopBar({
           )}
         </div>
 
+        <SettingsMenu />
         <span className="hidden rounded-full border border-surface-border px-2.5 py-1 text-[11px] text-text-secondary sm:block">
           {admin.displayName}
           {admin.role === "super_admin" && (
