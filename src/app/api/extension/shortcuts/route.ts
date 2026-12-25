@@ -43,6 +43,7 @@ export async function GET(request: Request) {
       category?: string | null;
       pinned?: boolean | null;
       auto_send?: boolean | null;
+      is_enabled?: boolean | null;
     }> | null;
     error: { message: string } | null;
   };
@@ -89,6 +90,7 @@ export async function GET(request: Request) {
       category: r.category ?? "",
       pinned: r.pinned === true,
       autoSend: r.auto_send === true,
+      enabled: r.is_enabled !== false,
     })),
   });
 }
@@ -147,6 +149,7 @@ export async function POST(request: Request) {
     pinned?: boolean;
     autoSend?: boolean;
     overwrite?: boolean;
+    isEnabled?: boolean;
   } | null;
   const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
   const expansion = String(body?.expansion ?? ""); // exact format preserved
@@ -155,6 +158,7 @@ export async function POST(request: Request) {
   const category = String(body?.category ?? "").trim().slice(0, 40);
   const pinned = body?.pinned === true;
   const autoSend = body?.autoSend === true;
+  const isEnabled = body?.isEnabled !== false;
   if (!KEY_RE.test(key)) {
     return NextResponse.json(
       { error: "Key must be lowercase letters, numbers, - or _ (max 32)" },
@@ -183,7 +187,7 @@ export async function POST(request: Request) {
     }
     let { error } = await client
       .from("text_shortcuts")
-      .update({ key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: true })
+      .update({ key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: isEnabled })
       .eq("key", originalKey);
     if (error) {
       // Pre-migration 0036 fallback.
@@ -218,7 +222,7 @@ export async function POST(request: Request) {
     }
   }
   let { error } = await client.from("text_shortcuts").upsert(
-    { key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: true },
+    { key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: isEnabled },
     { onConflict: "key" },
   );
   if (error) {
