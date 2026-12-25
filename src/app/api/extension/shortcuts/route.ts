@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   }
   const { data: admin } = await client
     .from("admin_users")
-    .select("id, is_active, display_name")
+    .select("id, is_active, display_name, role, permissions")
     .eq("id", user.id)
     .maybeSingle();
   if (!admin || !(admin as { is_active: boolean }).is_active) {
@@ -54,12 +54,154 @@ export async function GET(request: Request) {
   if (error) {
     return NextResponse.json({ error: "Could not load" }, { status: 500 });
   }
+  const a = admin as {
+    display_name: string;
+    role?: string;
+    permissions?: Record<string, unknown> | null;
+  };
   return NextResponse.json({
-    agent: (admin as { display_name: string }).display_name,
+    agent: a.display_name,
+    canManage:
+      a.role === "super_admin" || a.permissions?.shortcuts_manage === true,
     shortcuts: (data ?? []).map((r) => ({
       key: r.key,
       expansion: r.expansion,
       triggerMode: r.trigger_mode === "space" ? "space" : "instant",
     })),
   });
+}
+
+/**
+ * Shortcut management from the extension popup (2026-12-25): add,
+ * edit and delete without opening the admin panel. Same permission
+ * rule as the panel: super admin, or an agent granted
+ * "shortcuts_manage". Everyone else can only sync (GET above).
+ */
+const KEY_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+async function requireManager(request: Request) {
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return { error: "Missing token", status: 401 } as const;
+  const client = createServiceClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await client.auth.getUser(token);
+  if (userError || !user) {
+    return { error: "Invalid token", status: 401 } as const;
+  }
+  const { data: admin } = await client
+    .from("admin_users")
+    .select("id, is_active, role, permissions")
+    .eq("id", user.id)
+    .maybeSingle();
+  const a = admin as {
+    is_active: boolean;
+    role?: string;
+    permissions?: Record<string, unknown> | null;
+  } | null;
+  if (!a || !a.is_active) return { error: "Not staff", status: 403 } as const;
+  if (a.role !== "super_admin" && a.permissions?.shortcuts_manage !== true) {
+    return {
+      error: "You do not have permission to manage shortcuts",
+      status: 403,
+    } as const;
+  }
+  return { client } as const;
+}
+
+export async function POST(request: Request) {
+  const gate = await requireManager(request);
+  if ("error" in gate) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    originalKey?: string;
+    key?: string;
+    expansion?: string;
+    triggerMode?: string;
+  } | null;
+  const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
+  const expansion = String(body?.expansion ?? ""); // exact format preserved
+  const triggerMode = body?.triggerMode === "space" ? "space" : "instant";
+  const originalKey = String(body?.originalKey ?? "").trim().toLowerCase();
+  if (!KEY_RE.test(key)) {
+    return NextResponse.json(
+      { error: "Key must be lowercase letters, numbers, - or _ (max 32)" },
+      { status: 400 },
+    );
+  }
+  if (!expansion.trim() || expansion.length > 2000) {
+    return NextResponse.json(
+      { error: "Expansion is required (max 2000 characters)" },
+      { status: 400 },
+    );
+  }
+  const client = gate.client;
+  if (originalKey && originalKey !== key) {
+    // Rename: the new key must be free, then update the old row.
+    const { data: clash } = await client
+      .from("text_shortcuts")
+      .select("key")
+      .eq("key", key)
+      .maybeSingle();
+    if (clash) {
+      return NextResponse.json(
+        { error: `Shortcut "${key}" already exists` },
+        { status: 409 },
+      );
+    }
+    let { error } = await client
+      .from("text_shortcuts")
+      .update({ key, expansion, trigger_mode: triggerMode, is_enabled: true })
+      .eq("key", originalKey);
+    if (error && triggerMode === "instant") {
+      ({ error } = await client
+        .from("text_shortcuts")
+        .update({ key, expansion, is_enabled: true })
+        .eq("key", originalKey));
+    }
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, key });
+  }
+  let { error } = await client.from("text_shortcuts").upsert(
+    { key, expansion, trigger_mode: triggerMode, is_enabled: true },
+    { onConflict: "key" },
+  );
+  if (error && triggerMode === "instant") {
+    // Pre-migration 0035 fallback.
+    ({ error } = await client.from("text_shortcuts").upsert(
+      { key, expansion, is_enabled: true },
+      { onConflict: "key" },
+    ));
+  }
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true, key });
+}
+
+export async function DELETE(request: Request) {
+  const gate = await requireManager(request);
+  if ("error" in gate) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    key?: string;
+  } | null;
+  const key = String(body?.key ?? "").trim().toLowerCase();
+  if (!KEY_RE.test(key)) {
+    return NextResponse.json({ error: "Invalid key" }, { status: 400 });
+  }
+  const { error } = await gate.client
+    .from("text_shortcuts")
+    .delete()
+    .eq("key", key);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true, key });
 }

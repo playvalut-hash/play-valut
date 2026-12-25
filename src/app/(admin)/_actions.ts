@@ -4492,11 +4492,13 @@ const shortcutInputSchema = z.object({
       /^[a-z0-9][a-z0-9_-]{0,31}$/,
       "Shortcut must be 1–32 chars: letters, numbers, - or _ (no spaces)",
     ),
+  // No trim: the user's exact formatting (new lines, blank lines,
+  // leading spaces) is preserved as pasted (2026-12-25).
   expansion: z
     .string()
-    .trim()
     .min(1, "Expansion text can't be empty")
-    .max(2000, "Expansion is too long (2000 chars max)"),
+    .max(2000, "Expansion is too long (2000 chars max)")
+    .refine((v) => v.trim().length > 0, "Expansion text can't be empty"),
   description: z.string().trim().max(120, "Description is too long").optional(),
   triggerMode: z.enum(["instant", "space"]).default("instant"),
 });
