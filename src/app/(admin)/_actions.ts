@@ -2645,9 +2645,8 @@ export async function resendGameAccountCard(
     .eq("id", accountId)
     .single();
   if (!account) return { ok: false, error: "Account not found" };
-  if ((account as { status: string }).status !== "active") {
-    return { ok: false, error: "Only active accounts can be resent" };
-  }
+  // Any account can be resent as-is (user, 2026-12-25): the player
+  // asking for an old account gets the same card again.
   const { error } = await client.from("chat_messages").insert({
     player_id: (account as { player_id: string }).player_id,
     sender: "system",
@@ -2655,7 +2654,7 @@ export async function resendGameAccountCard(
     body: {
       game_id: (account as { game_id: string }).game_id,
       account_id: (account as { id: string }).id,
-      status: "active",
+      status: (account as { status: string }).status,
     },
     is_read_by_player: false,
     is_read_by_admin: true,

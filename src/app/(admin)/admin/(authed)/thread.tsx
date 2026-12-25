@@ -8,6 +8,7 @@ import type { AdminInfo, ChatMessageView, PlayerOverview } from "../../_actions"
 import {
   decryptAccountPassword,
   markAccountActive,
+  resendGameAccountCard,
   sendActivationCard,
   sendAdminMessage,
   adminSendChatImage,
@@ -235,6 +236,22 @@ function AccountCard({
         className="admin-focus mt-2 w-full rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
       >
         {copied ? "Copied ✓" : "Copy card"}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const res = await resendGameAccountCard(admin.id, account.accountId);
+            if (res.ok) void onMutated?.();
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="admin-focus mt-2 w-full rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy transition hover:opacity-90 disabled:opacity-40"
+      >
+        Resend card
       </button>
       {status === "creating" && (
         <ApproveButton
@@ -603,9 +620,15 @@ export default function ThreadView({
   const [chatSearch, setChatSearch] = useState("");
   const [searchIdx, setSearchIdx] = useState(0);
   const searchMatches = chatSearch.trim()
-    ? thread.filter((m) =>
-        `${m.text ?? ""} ${m.account?.username ?? ""} ${m.account?.gameName ?? ""}`.toLowerCase().includes(chatSearch.trim().toLowerCase()),
-      )
+    ? thread.filter((m) => {
+        const haystack =
+          `${m.text ?? ""} ${m.account?.username ?? ""} ${m.account?.gameName ?? ""} ${m.listTitle ?? ""} ${m.pickedName ?? ""}`.toLowerCase();
+        return chatSearch
+          .trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .every((word) => haystack.includes(word));
+      })
     : [];
   const jumpToMessage = (id: string) => {
     const el = document.getElementById(`msg-${id}`);
@@ -1043,7 +1066,8 @@ export default function ThreadView({
           <span className="hidden shrink-0 text-[10px] font-medium uppercase tracking-wide text-text-muted min-[420px]:block">
             Send
           </span>
-          <span className="ml-auto flex shrink-0 items-center gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-surface-border bg-surface-input py-0.5 pl-3 pr-1.5 transition focus-within:border-gold/60">
+            <svg className="h-3.5 w-3.5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input
               value={chatSearch}
               onChange={(e) => { setChatSearch(e.target.value); setSearchIdx(0); }}
@@ -1053,12 +1077,25 @@ export default function ThreadView({
                   jumpToMessage(next.id);
                   setSearchIdx((i) => i + 1);
                 }
+                if (e.key === "Escape") setChatSearch("");
               }}
-              placeholder="Search chat…"
-              className="admin-focus w-28 rounded-full border border-surface-border bg-surface-input px-2.5 py-1 text-[11px] text-text-primary placeholder:text-text-muted"
+              placeholder="Search in chat"
+              className="w-32 bg-transparent text-[12px] text-text-primary outline-none placeholder:text-text-muted"
             />
             {chatSearch.trim() && (
-              <span className="text-[10px] text-text-muted">{searchMatches.length} found · Enter = next</span>
+              <>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${searchMatches.length ? "bg-gold/15 text-gold" : "bg-danger/15 text-danger"}`}>
+                  {searchMatches.length ? `${(searchIdx % searchMatches.length) + 1}/${searchMatches.length}` : "0"}
+                </span>
+                <button type="button" aria-label="Previous match" disabled={!searchMatches.length}
+                  onClick={() => { const i = (searchIdx - 1 + searchMatches.length) % searchMatches.length; setSearchIdx(i); jumpToMessage(searchMatches[i].id); }}
+                  className="rounded-full px-1 text-text-muted transition hover:text-gold disabled:opacity-30">↑</button>
+                <button type="button" aria-label="Next match" disabled={!searchMatches.length}
+                  onClick={() => { const i = searchIdx % searchMatches.length; jumpToMessage(searchMatches[i].id); setSearchIdx(i + 1); }}
+                  className="rounded-full px-1 text-text-muted transition hover:text-gold disabled:opacity-30">↓</button>
+                <button type="button" aria-label="Clear search" onClick={() => setChatSearch("")}
+                  className="rounded-full px-1 text-text-muted transition hover:text-danger">✕</button>
+              </>
             )}
           </span>
           <button

@@ -100,7 +100,7 @@ describe("resendGameAccountCard", () => {
     expect(insertSpy).not.toHaveBeenCalled();
   });
 
-  it("refuses a non-active account", async () => {
+  it("resends a non-active account as-is (user rule 2026-12-25)", async () => {
     adminRow = SUPER;
     queueAccount({
       id: ACCOUNT,
@@ -109,11 +109,8 @@ describe("resendGameAccountCard", () => {
       status: "creating",
     });
     const res = await resendGameAccountCard("admin-1", ACCOUNT);
-    expect(res).toEqual({
-      ok: false,
-      error: "Only active accounts can be resent",
-    });
-    expect(insertSpy).not.toHaveBeenCalled();
+    expect(res.ok).toBe(true);
+    expect(insertSpy).toHaveBeenCalled();
   });
 
   it("sends the same active card form for an active account", async () => {
