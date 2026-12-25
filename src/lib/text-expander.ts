@@ -44,7 +44,15 @@ export function expandShortcut(
 
   const entry = shortcuts.get(word.toLowerCase());
   if (entry === undefined) return null;
-  const expansion = typeof entry === "string" ? entry : entry.expansion;
+  const rawExpansion = typeof entry === "string" ? entry : entry.expansion;
+  // Random reply variants (2026-12-25): replies are stored separated
+  // by a line with only %%% — the panel must pick ONE reply, never
+  // paste the whole bundle into the composer.
+  const variants = rawExpansion.split(/^%%%$/m);
+  const expansion =
+    variants.length > 1
+      ? variants[Math.floor(Math.random() * variants.length)].replace(/^\n|\n$/g, "")
+      : rawExpansion;
   const mode: ShortcutTriggerMode =
     typeof entry === "string" ? "space" : entry.triggerMode;
   // 'space' shortcuts need the space; 'instant' fire on the key alone

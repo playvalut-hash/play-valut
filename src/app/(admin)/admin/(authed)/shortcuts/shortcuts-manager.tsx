@@ -405,9 +405,22 @@ export default function ShortcutsManager({
                     {s.triggerMode === "space" ? "key + space" : "instant"}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text-primary">
-                      {s.expansion}
-                    </p>
+                    {s.expansion.split(/^%%%$/m).length > 1 ? (
+                      <div className="space-y-1.5">
+                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-gold">
+                          {s.expansion.split(/^%%%$/m).length} replies · random
+                        </span>
+                        {s.expansion.split(/^%%%$/m).map((reply, i) => (
+                          <p key={i} className="whitespace-pre-wrap rounded-lg bg-surface-elevated/60 px-2.5 py-1.5 text-[13px] leading-relaxed text-text-primary">
+                            {reply.replace(/^\n|\n$/g, "")}
+                          </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text-primary">
+                        {s.expansion}
+                      </p>
+                    )}
                     {s.description && (
                       <p className="mt-0.5 text-[11.5px] text-text-muted">
                         {s.description}
