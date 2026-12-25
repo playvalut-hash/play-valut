@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   }
   let { data, error } = (await client
     .from("text_shortcuts")
-    .select("key, expansion, trigger_mode, category, pinned")
+    .select("key, expansion, trigger_mode, category, pinned, auto_send")
     .eq("is_enabled", true)
     .order("key", { ascending: true })) as {
     data: Array<{
@@ -42,9 +42,18 @@ export async function GET(request: Request) {
       trigger_mode?: string | null;
       category?: string | null;
       pinned?: boolean | null;
+      auto_send?: boolean | null;
     }> | null;
     error: { message: string } | null;
   };
+  if (error) {
+    // Pre-migration 0037/0036 fallback.
+    ({ data, error } = await client
+      .from("text_shortcuts")
+      .select("key, expansion, trigger_mode, category, pinned")
+      .eq("is_enabled", true)
+      .order("key", { ascending: true }));
+  }
   if (error) {
     // Pre-migration 0036 fallback (no category/pinned yet).
     ({ data, error } = await client
@@ -79,6 +88,7 @@ export async function GET(request: Request) {
       triggerMode: r.trigger_mode === "space" ? "space" : "instant",
       category: r.category ?? "",
       pinned: r.pinned === true,
+      autoSend: r.auto_send === true,
     })),
   });
 }
@@ -135,6 +145,7 @@ export async function POST(request: Request) {
     triggerMode?: string;
     category?: string;
     pinned?: boolean;
+    autoSend?: boolean;
   } | null;
   const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
   const expansion = String(body?.expansion ?? ""); // exact format preserved
@@ -142,6 +153,7 @@ export async function POST(request: Request) {
   const originalKey = String(body?.originalKey ?? "").trim().toLowerCase();
   const category = String(body?.category ?? "").trim().slice(0, 40);
   const pinned = body?.pinned === true;
+  const autoSend = body?.autoSend === true;
   if (!KEY_RE.test(key)) {
     return NextResponse.json(
       { error: "Key must be lowercase letters, numbers, - or _ (max 32)" },
@@ -170,7 +182,7 @@ export async function POST(request: Request) {
     }
     let { error } = await client
       .from("text_shortcuts")
-      .update({ key, expansion, trigger_mode: triggerMode, category, pinned, is_enabled: true })
+      .update({ key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: true })
       .eq("key", originalKey);
     if (error) {
       // Pre-migration 0036 fallback.
@@ -191,7 +203,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, key });
   }
   let { error } = await client.from("text_shortcuts").upsert(
-    { key, expansion, trigger_mode: triggerMode, category, pinned, is_enabled: true },
+    { key, expansion, trigger_mode: triggerMode, category, pinned, auto_send: autoSend, is_enabled: true },
     { onConflict: "key" },
   );
   if (error) {
