@@ -33,16 +33,26 @@ export async function GET(request: Request) {
   }
   let { data, error } = (await client
     .from("text_shortcuts")
-    .select("key, expansion, trigger_mode")
+    .select("key, expansion, trigger_mode, category, pinned")
     .eq("is_enabled", true)
     .order("key", { ascending: true })) as {
     data: Array<{
       key: string;
       expansion: string;
       trigger_mode?: string | null;
+      category?: string | null;
+      pinned?: boolean | null;
     }> | null;
     error: { message: string } | null;
   };
+  if (error) {
+    // Pre-migration 0036 fallback (no category/pinned yet).
+    ({ data, error } = await client
+      .from("text_shortcuts")
+      .select("key, expansion, trigger_mode")
+      .eq("is_enabled", true)
+      .order("key", { ascending: true }));
+  }
   if (error) {
     // Pre-migration 0035 fallback.
     ({ data, error } = await client
@@ -67,6 +77,8 @@ export async function GET(request: Request) {
       key: r.key,
       expansion: r.expansion,
       triggerMode: r.trigger_mode === "space" ? "space" : "instant",
+      category: r.category ?? "",
+      pinned: r.pinned === true,
     })),
   });
 }
@@ -121,20 +133,24 @@ export async function POST(request: Request) {
     key?: string;
     expansion?: string;
     triggerMode?: string;
+    category?: string;
+    pinned?: boolean;
   } | null;
   const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
   const expansion = String(body?.expansion ?? ""); // exact format preserved
   const triggerMode = body?.triggerMode === "space" ? "space" : "instant";
   const originalKey = String(body?.originalKey ?? "").trim().toLowerCase();
+  const category = String(body?.category ?? "").trim().slice(0, 40);
+  const pinned = body?.pinned === true;
   if (!KEY_RE.test(key)) {
     return NextResponse.json(
       { error: "Key must be lowercase letters, numbers, - or _ (max 32)" },
       { status: 400 },
     );
   }
-  if (!expansion.trim() || expansion.length > 2000) {
+  if (!expansion.trim() || expansion.length > 8000) {
     return NextResponse.json(
-      { error: "Expansion is required (max 2000 characters)" },
+      { error: "Expansion is required (max 8000 characters)" },
       { status: 400 },
     );
   }
@@ -154,8 +170,15 @@ export async function POST(request: Request) {
     }
     let { error } = await client
       .from("text_shortcuts")
-      .update({ key, expansion, trigger_mode: triggerMode, is_enabled: true })
+      .update({ key, expansion, trigger_mode: triggerMode, category, pinned, is_enabled: true })
       .eq("key", originalKey);
+    if (error) {
+      // Pre-migration 0036 fallback.
+      ({ error } = await client
+        .from("text_shortcuts")
+        .update({ key, expansion, trigger_mode: triggerMode, is_enabled: true })
+        .eq("key", originalKey));
+    }
     if (error && triggerMode === "instant") {
       ({ error } = await client
         .from("text_shortcuts")
@@ -168,9 +191,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, key });
   }
   let { error } = await client.from("text_shortcuts").upsert(
-    { key, expansion, trigger_mode: triggerMode, is_enabled: true },
+    { key, expansion, trigger_mode: triggerMode, category, pinned, is_enabled: true },
     { onConflict: "key" },
   );
+  if (error) {
+    // Pre-migration 0036 fallback.
+    ({ error } = await client.from("text_shortcuts").upsert(
+      { key, expansion, trigger_mode: triggerMode, is_enabled: true },
+      { onConflict: "key" },
+    ));
+  }
   if (error && triggerMode === "instant") {
     // Pre-migration 0035 fallback.
     ({ error } = await client.from("text_shortcuts").upsert(
