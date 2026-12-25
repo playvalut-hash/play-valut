@@ -33,8 +33,7 @@ export async function GET(request: Request) {
   }
   let { data, error } = (await client
     .from("text_shortcuts")
-    .select("key, expansion, trigger_mode, category, pinned, auto_send")
-    .eq("is_enabled", true)
+    .select("key, expansion, trigger_mode, category, pinned, auto_send, is_enabled")
     .order("key", { ascending: true })) as {
     data: Array<{
       key: string;
