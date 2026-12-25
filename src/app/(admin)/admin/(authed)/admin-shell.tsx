@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { playNotifySound } from "@/lib/notify-sounds";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
 import { getNotifications, getUnreadNotificationCount } from "../../_actions";
@@ -43,6 +45,7 @@ export default function AdminShell({
   session: AdminInfo;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Notifications (v2 Phase 1, audit H3): the bell was hardcoded empty —
   // no loader existed at all. It now fetches on mount, polls every 30s,
@@ -117,6 +120,59 @@ export default function AdminShell({
       clearInterval(iv);
     };
   }, [refreshNotifications]);
+  // New-message alerts (2026-12-25): sound + desktop notification
+  // even when this window is minimized or behind another profile.
+  // Clicking the notification lands straight on that player's chat.
+  const alertedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    let channel: { unsubscribe: () => void } | null = null;
+    async function setup() {
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        channel = supabase
+          .channel("admin-message-alerts")
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "chat_messages" },
+            (payload: { new?: Record<string, unknown> }) => {
+              const rec = payload.new;
+              if (!rec || rec.sender !== "player") return;
+              const msgId = String(rec.id ?? "");
+              if (msgId && alertedRef.current.has(msgId)) return;
+              if (msgId) alertedRef.current.add(msgId);
+              const playerId = String(rec.player_id ?? "");
+              // Already looking at this chat? No alert needed.
+              const here = new URLSearchParams(window.location.search).get("player");
+              if (!document.hidden && document.hasFocus() && here === playerId) return;
+              playNotifySound();
+              void refreshNotifications();
+              if ("Notification" in window && Notification.permission === "granted") {
+                const body =
+                  rec.kind === "text" && typeof rec.body === "string"
+                    ? rec.body.slice(0, 120)
+                    : "New message from a player";
+                const n = new Notification("PlayVault — new message", {
+                  body,
+                  tag: `pv-${playerId}`,
+                });
+                n.onclick = () => {
+                  window.focus();
+                  if (playerId) router.push(`/admin?player=${playerId}`);
+                  n.close();
+                };
+              }
+            },
+          )
+          .subscribe() as unknown as { unsubscribe: () => void };
+      } catch {
+        // realtime unavailable — bell poll still runs
+      }
+    }
+    void setup();
+    return () => channel?.unsubscribe();
+  }, [refreshNotifications, router]);
+
   // Desktop: collapsible icon rail (persisted). Mobile keeps the drawer.
   // Lazy init (same pattern as the inbox snapshot) — no effect needed.
   const [collapsed, setCollapsed] = useState<boolean>(() => {

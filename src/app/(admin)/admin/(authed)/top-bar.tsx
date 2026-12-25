@@ -9,6 +9,12 @@ import {
   markNotificationRead,
 } from "../../_actions";
 import { cn } from "@/lib/utils";
+import {
+  NOTIFY_SOUNDS,
+  getNotifySound,
+  playNotifySound,
+  setNotifySound,
+} from "@/lib/notify-sounds";
 import { BellIcon, LogoutIcon, XIcon } from "@/components/icons";
 import { adminSignOut } from "../../_actions";
 
@@ -217,6 +223,35 @@ export default function TopBar({
                     <XIcon className="h-3.5 w-3.5" />
                   </button>
                 </span>
+              </div>
+              <div className="flex items-center gap-2 border-b border-surface-border px-3 py-2">
+                <span className="text-[11px] text-text-muted">Alert sound</span>
+                <select
+                  aria-label="Alert sound"
+                  defaultValue={typeof window !== "undefined" ? getNotifySound() : "ding"}
+                  onChange={(e) => {
+                    setNotifySound(e.target.value);
+                    playNotifySound(e.target.value);
+                  }}
+                  className="admin-focus rounded-md border border-surface-border bg-surface-card px-1.5 py-1 text-[11px] text-text-primary"
+                >
+                  {NOTIFY_SOUNDS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if ("Notification" in window) {
+                      void Notification.requestPermission();
+                    }
+                  }}
+                  className="admin-focus ml-auto rounded px-1.5 py-1 text-[11px] font-semibold text-gold hover:bg-surface-card"
+                >
+                  Enable desktop alerts
+                </button>
               </div>
               {markAllError && (
                 <p
