@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import {
+  getDashboardAnalytics,
   getSuperAdminDashboard,
   type DashboardWindow,
 } from "../../../_actions";
+import DashboardAnalyticsView from "./analytics";
 
 const WINDOWS: Array<{ key: DashboardWindow; label: string }> = [
   { key: "24h", label: "24 hours" },
@@ -62,8 +64,10 @@ export default async function DashboardPage({
     raw === "5d" || raw === "10d" || raw === "30d" ? raw : "24h";
 
   let data;
+  let analytics = null;
   try {
     data = await getSuperAdminDashboard(key);
+    analytics = await getDashboardAnalytics().catch(() => null);
   } catch {
     return (
       <div className="p-6">
@@ -77,6 +81,7 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
+      {analytics ? <DashboardAnalyticsView data={analytics} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-text-primary">Dashboard</h1>

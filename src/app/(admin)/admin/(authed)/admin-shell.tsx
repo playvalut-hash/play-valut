@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { playNotifySound } from "@/lib/notify-sounds";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
-import { getNotifications, getUnreadNotificationCount } from "../../_actions";
+import { adminHeartbeat, getNotifications, getUnreadNotificationCount } from "../../_actions";
 import { AdminProvider } from "./admin-context";
 import SideNav from "./side-nav";
 import TopBar from "./top-bar";
+import CommandPalette from "./command-palette";
 import { cn } from "@/lib/utils";
 
 function HamburgerIcon({ className }: { className?: string }) {
@@ -164,6 +165,34 @@ export default function AdminShell({
               }
             },
           )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "deposits" },
+            (payload: { new?: Record<string, unknown> }) => {
+              const rec = payload.new;
+              if (!rec) return;
+              // Deposit gets its own sound (Coin by default) so it
+              // is recognisable without looking.
+              let depositSound = "coin";
+              try {
+                depositSound = window.localStorage.getItem("pv-deposit-sound") || "coin";
+              } catch { /* ignore */ }
+              playNotifySound(depositSound);
+              void refreshNotifications();
+              const playerId = String(rec.player_id ?? "");
+              if ("Notification" in window && Notification.permission === "granted") {
+                const n = new Notification("PlayVault — new deposit", {
+                  body: `Deposit request $${String(rec.amount ?? "")} — screenshot waiting`,
+                  tag: `pv-deposit-${playerId}`,
+                });
+                n.onclick = () => {
+                  window.focus();
+                  if (playerId) router.push(`/admin?player=${playerId}`);
+                  n.close();
+                };
+              }
+            },
+          )
           .subscribe() as unknown as { unsubscribe: () => void };
       } catch {
         // realtime unavailable — bell poll still runs
@@ -172,6 +201,21 @@ export default function AdminShell({
     void setup();
     return () => channel?.unsubscribe();
   }, [refreshNotifications, router]);
+
+  // Tab title carries the unread count so a background tab still
+  // shows how many alerts are waiting.
+  useEffect(() => {
+    const base = "PlayVault Admin";
+    document.title = unreadCount > 0 ? `(${unreadCount}) ${base}` : base;
+  }, [unreadCount]);
+
+  // Agent presence heartbeat (migration 0038, fail-soft).
+  useEffect(() => {
+    const beat = () => void adminHeartbeat().catch(() => {});
+    beat();
+    const iv = setInterval(beat, 30_000);
+    return () => clearInterval(iv);
+  }, []);
 
   // Desktop: collapsible icon rail (persisted). Mobile keeps the drawer.
   // Lazy init (same pattern as the inbox snapshot) — no effect needed.
@@ -227,6 +271,7 @@ export default function AdminShell({
   return (
     <AdminProvider value={session}>
       <div className="flex h-dvh flex-col overflow-hidden bg-near-black">
+        <CommandPalette />
         {topBarHidden ? (
           /* Pull-tab: hangs at the top edge, right above the inbox —
              takes zero layout space; click to bring the bar back. */

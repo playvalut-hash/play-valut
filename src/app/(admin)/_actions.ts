@@ -4989,3 +4989,153 @@ export async function setTickerEnabled(
   revalidateSection("/admin/offers");
   return { ok: true };
 }
+
+/* ── Alerts, palette, presence, analytics (2026-12-25) ─────────────── */
+
+/** Admin presence heartbeat (migration 0038). Fail-soft pre-migration. */
+export async function adminHeartbeat(): Promise<void> {
+  const me = await requireSessionAdmin();
+  await svc()
+    .from("admin_users")
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq("id", me.id);
+}
+
+/** Ctrl+K palette: find a player by name/email, jump to their chat. */
+export async function searchPlayersForPalette(
+  q: string,
+): Promise<Array<{ id: string; name: string; email: string | null }>> {
+  await requireSessionAdmin();
+  const needle = q.trim().slice(0, 60);
+  if (!needle) return [];
+  const { data } = await svc()
+    .from("players")
+    .select("id, display_name, email")
+    .or(`display_name.ilike.%${needle}%,email.ilike.%${needle}%`)
+    .order("created_at", { ascending: false })
+    .limit(12);
+  return ((data ?? []) as Array<{ id: string; display_name: string; email: string | null }>).map(
+    (p) => ({ id: p.id, name: p.display_name, email: p.email }),
+  );
+}
+
+export interface DashboardAnalytics {
+  days: Array<{
+    date: string;
+    messages: number;
+    deposits: number;
+    depositTotal: number;
+    newPlayers: number;
+    freeplay: number;
+  }>;
+  today: { messages: number; deposits: number; depositTotal: number; newPlayers: number; freeplay: number };
+  yesterday: { messages: number; deposits: number; depositTotal: number; newPlayers: number; freeplay: number };
+  topPlayers: Array<{ id: string; name: string; messages: number }>;
+  totals: { players: number; guests: number; messages30d: number; deposits30d: number; depositTotal30d: number; freeplay30d: number };
+  agents: Array<{ name: string; role: string; online: boolean; lastSeen: string | null }>;
+  reportLines: string[];
+}
+
+/** Super-admin analytics: 30-day daily series, today vs yesterday,
+ *  most-active players, agent presence, and a chat-style daily report. */
+export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
+  const me = await requireSessionAdmin();
+  if (me.role !== "super_admin") throw new Error("Not authorized");
+  const client = svc();
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const [msgsRes, depsRes, playersRes, totalRes, guestRes, agentsRes] =
+    await Promise.all([
+      client
+        .from("chat_messages")
+        .select("player_id, sender, kind, body, created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(20000),
+      client
+        .from("deposits")
+        .select("amount, status, created_at")
+        .gte("created_at", since)
+        .limit(5000),
+      client
+        .from("players")
+        .select("id, display_name, email, created_at")
+        .gte("created_at", since)
+        .limit(5000),
+      client.from("players").select("id", { count: "exact", head: true }),
+      client.from("players").select("id", { count: "exact", head: true }).is("email", null),
+      client
+        .from("admin_users")
+        .select("display_name, email, role, last_seen_at")
+        .order("created_at", { ascending: true }),
+    ]);
+  const dayKey = (iso: string) => iso.slice(0, 10);
+  const days: DashboardAnalytics["days"] = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+    days.push({ date: d.toISOString().slice(0, 10), messages: 0, deposits: 0, depositTotal: 0, newPlayers: 0, freeplay: 0 });
+  }
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const perPlayer = new Map<string, number>();
+  for (const m of (msgsRes.data ?? []) as Array<{ player_id: string; sender: string; kind: string; body: unknown; created_at: string }>) {
+    const day = byDate.get(dayKey(m.created_at));
+    if (!day) continue;
+    if (m.sender === "player") {
+      day.messages++;
+      perPlayer.set(m.player_id, (perPlayer.get(m.player_id) ?? 0) + 1);
+      const text = (m.body as { text?: string } | null)?.text ?? "";
+      if (/free\s*play/i.test(text)) day.freeplay++;
+    }
+    if (m.kind === "games_list") day.freeplay++;
+  }
+  for (const dep of (depsRes.data ?? []) as Array<{ amount: number; status: string; created_at: string }>) {
+    const day = byDate.get(dayKey(dep.created_at));
+    if (!day) continue;
+    day.deposits++;
+    if (dep.status === "approved") day.depositTotal += Number(dep.amount) || 0;
+  }
+  for (const p of (playersRes.data ?? []) as Array<{ created_at: string }>) {
+    const day = byDate.get(dayKey(p.created_at));
+    if (day) day.newPlayers++;
+  }
+  const topIds = [...perPlayer.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const { data: topRows } = topIds.length
+    ? await client.from("players").select("id, display_name").in("id", topIds.map(([id]) => id))
+    : { data: [] };
+  const nameOf = new Map(((topRows ?? []) as Array<{ id: string; display_name: string }>).map((p) => [p.id, p.display_name]));
+  const today = days[29];
+  const yesterday = days[28];
+  const agents = ((agentsRes.data ?? []) as Array<{ display_name: string | null; email: string; role: string; last_seen_at: string | null }>).map((a) => ({
+    name: a.display_name || a.email,
+    role: a.role,
+    online: !!a.last_seen_at && Date.now() - new Date(a.last_seen_at).getTime() < 90_000,
+    lastSeen: a.last_seen_at,
+  }));
+  const totals = {
+    players: totalRes.count ?? 0,
+    guests: guestRes.count ?? 0,
+    messages30d: days.reduce((s, d) => s + d.messages, 0),
+    deposits30d: days.reduce((s, d) => s + d.deposits, 0),
+    depositTotal30d: days.reduce((s, d) => s + d.depositTotal, 0),
+    freeplay30d: days.reduce((s, d) => s + d.freeplay, 0),
+  };
+  const diff = (a: number, b: number) => (a === b ? "same as yesterday" : a > b ? `up ${a - b} from yesterday` : `down ${b - a} from yesterday`);
+  const reportLines = [
+    `Assalam o Alaikum! Aaj ki report — ${today.date}`,
+    `New messages: ${today.messages} (${diff(today.messages, yesterday.messages)})`,
+    `Deposits: ${today.deposits} requests, $${today.depositTotal.toFixed(0)} approved (${diff(today.deposits, yesterday.deposits)})`,
+    `New players: ${today.newPlayers} (${diff(today.newPlayers, yesterday.newPlayers)})`,
+    `Freeplay interest: ${today.freeplay} (${diff(today.freeplay, yesterday.freeplay)})`,
+    `Total players: ${totals.players} (${totals.guests} guests)`,
+    `Agents online now: ${agents.filter((a) => a.online).map((a) => a.name).join(", ") || "none"}`,
+    topIds.length ? `Most active player (30 days): ${nameOf.get(topIds[0][0]) ?? "—"} with ${topIds[0][1]} messages` : "No player messages in the last 30 days",
+  ];
+  return {
+    days,
+    today,
+    yesterday,
+    topPlayers: topIds.map(([id, messages]) => ({ id, name: nameOf.get(id) ?? "—", messages })),
+    totals,
+    agents,
+    reportLines,
+  };
+}
