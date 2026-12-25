@@ -416,7 +416,38 @@ function AccountCard({
                 accountId={account.id}
                 refreshKey={refreshKey + editNonce}
               />
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("pv:jump-account", { detail: account.id }),
+                    )
+                  }
+                  className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
+                >
+                  Go to in chat
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    let pw = "";
+                    try {
+                      pw = (await decryptAccountPassword(admin.id, account.id)) ?? "";
+                    } catch {
+                      pw = "";
+                    }
+                    const format = `Game: ${account.gameName}\nUsername: ${account.username}\nPassword: ${pw}`;
+                    try {
+                      await navigator.clipboard.writeText(format);
+                    } catch {
+                      // noop
+                    }
+                  }}
+                  className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
+                >
+                  Copy format
+                </button>
                 <button
                   type="button"
                   onClick={() => setEditing(true)}

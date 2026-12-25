@@ -578,6 +578,33 @@ export default function ThreadView({
   const [payOpen, setPayOpen] = useState(false);
   const [viewer, setViewer] = useState<{ src: string; caption: string | null } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [chatSearch, setChatSearch] = useState("");
+  const [searchIdx, setSearchIdx] = useState(0);
+  const searchMatches = chatSearch.trim()
+    ? thread.filter((m) =>
+        `${m.text ?? ""} ${m.account?.username ?? ""} ${m.account?.gameName ?? ""}`.toLowerCase().includes(chatSearch.trim().toLowerCase()),
+      )
+    : [];
+  const jumpToMessage = (id: string) => {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-gold", "rounded-2xl");
+    window.setTimeout(() => el.classList.remove("ring-2", "ring-gold", "rounded-2xl"), 2200);
+  };
+  // Details panel account click -> jump to that account card in chat.
+  useEffect(() => {
+    const onJump = (e: Event) => {
+      const accountId = (e as CustomEvent<string>).detail;
+      const target = [...thread].reverse().find(
+        (m) => m.kind === "account" && m.account?.accountId === accountId,
+      );
+      if (target) jumpToMessage(target.id);
+    };
+    window.addEventListener("pv:jump-account", onJump);
+    return () => window.removeEventListener("pv:jump-account", onJump);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thread]);
   // Older-history paging (audit M3): the button shows while a full
   // window is on screen and the server has not said "no more".
   // Per-player exhaustion flags (audit M3): keyed by player so switching
@@ -994,6 +1021,24 @@ export default function ThreadView({
           <span className="hidden shrink-0 text-[10px] font-medium uppercase tracking-wide text-text-muted min-[420px]:block">
             Send
           </span>
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            <input
+              value={chatSearch}
+              onChange={(e) => { setChatSearch(e.target.value); setSearchIdx(0); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchMatches.length) {
+                  const next = searchMatches[searchIdx % searchMatches.length];
+                  jumpToMessage(next.id);
+                  setSearchIdx((i) => i + 1);
+                }
+              }}
+              placeholder="Search chat…"
+              className="admin-focus w-28 rounded-full border border-surface-border bg-surface-input px-2.5 py-1 text-[11px] text-text-primary placeholder:text-text-muted"
+            />
+            {chatSearch.trim() && (
+              <span className="text-[10px] text-text-muted">{searchMatches.length} found · Enter = next</span>
+            )}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -1107,8 +1152,8 @@ export default function ThreadView({
           </p>
         ) : (
           thread.map((m) => (
+            <div key={m.id} id={`msg-${m.id}`} className="transition-shadow">
             <MessageItem
-              key={m.id}
               admin={admin}
               playerName={player.displayName}
               msg={m}
@@ -1123,6 +1168,7 @@ export default function ThreadView({
                   : undefined
               }
             />
+            </div>
           ))
         )}
       </div>

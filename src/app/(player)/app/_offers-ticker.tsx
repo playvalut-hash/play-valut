@@ -48,6 +48,19 @@ import {
  *  listens for instead. */
 const OFFER_INTEREST_KEY = "pv_offer_interest";
 
+
+/** Countdown label for expiring offers: "· ends in 5h 12m". */
+function countdownLabel(expiresAt: string | null): string {
+  if (!expiresAt) return "";
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  if (ms <= 0) return "";
+  const mins = Math.floor(ms / 60000);
+  if (mins < 60) return ` · ends in ${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 48) return ` · ends in ${hours}h ${mins % 60}m`;
+  return ` · ends in ${Math.floor(hours / 24)}d`;
+}
+
 function handleOfferClick(
   e: ReactMouseEvent<HTMLAnchorElement>,
   text: string,
@@ -177,7 +190,7 @@ function ConveyorSlot({
           : undefined
       }
     >
-      ✦ {slot.offer.text}
+      ✦ {slot.offer.text}{countdownLabel(slot.offer.expiresAt)}
     </Link>
   );
 }
@@ -330,7 +343,7 @@ function DesktopStream({ offers }: { offers: LiveTickerOffer[] }) {
         className="pv-ticker-item-y absolute inset-x-3 rounded-xl border border-gold/30 bg-surface-card px-3 py-2.5 text-[13px] font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
         style={{ animationDuration: `${RAIL_RISE_S}s` }}
       >
-        {current.text}
+        {current.text}{countdownLabel(current.expiresAt)}
       </Link>
     );
   }
@@ -349,7 +362,7 @@ function DesktopStream({ offers }: { offers: LiveTickerOffer[] }) {
             className="pv-ticker-item-y absolute inset-x-3 rounded-xl border border-gold/30 bg-surface-card px-3 py-2.5 text-[13px] font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
             style={{ animationDuration: `${RAIL_RISE_S}s` }}
           >
-            {offer.text}
+            {offer.text}{countdownLabel(offer.expiresAt)}
           </Link>
         );
       })}
