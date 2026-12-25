@@ -8,7 +8,6 @@ import type { AdminInfo, ChatMessageView, PlayerOverview } from "../../_actions"
 import {
   decryptAccountPassword,
   markAccountActive,
-  resendGameAccountCard,
   sendActivationCard,
   sendAdminMessage,
   adminSendChatImage,
@@ -236,22 +235,6 @@ function AccountCard({
         className="admin-focus mt-2 w-full rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
       >
         {copied ? "Copied ✓" : "Copy card"}
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const res = await resendGameAccountCard(admin.id, account.accountId);
-            if (res.ok) void onMutated?.();
-          } finally {
-            setBusy(false);
-          }
-        }}
-        className="admin-focus mt-2 w-full rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy transition hover:opacity-90 disabled:opacity-40"
-      >
-        Resend card
       </button>
       {status === "creating" && (
         <ApproveButton

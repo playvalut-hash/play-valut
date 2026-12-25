@@ -454,9 +454,7 @@ function AccountCard({
                           }
                         },
                       },
-                      ...(displayStatus === "active"
-                        ? [{ label: resending ? "Sending…" : "Resend card", run: doResend }]
-                        : []),
+                      { label: resending ? "Sending…" : "Resend card", run: doResend },
                       { label: "Edit", run: () => setEditing(true) },
                     ].map((item) => (
                       <button
