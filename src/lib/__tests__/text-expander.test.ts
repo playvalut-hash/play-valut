@@ -12,10 +12,12 @@ describe("normalizeShortcutKey", () => {
   it("lowercases and trims", () => {
     expect(normalizeShortcutKey("  TY ")).toBe("ty");
   });
-  it("rejects spaces and symbols", () => {
+  it("rejects spaces, allows symbols/numbers (user rule 2026-12-26)", () => {
     expect(normalizeShortcutKey("t y")).toBeNull();
-    expect(normalizeShortcutKey("ty!")).toBeNull();
     expect(normalizeShortcutKey("")).toBeNull();
+    expect(normalizeShortcutKey("g/")).toBe("g/");
+    expect(normalizeShortcutKey("]")).toBe("]");
+    expect(normalizeShortcutKey("123")).toBe("123");
   });
   it("allows digits, dash and underscore after the first char", () => {
     expect(normalizeShortcutKey("dep-2_ok")).toBe("dep-2_ok");

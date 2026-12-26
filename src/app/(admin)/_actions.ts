@@ -4488,7 +4488,7 @@ const shortcutInputSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(
-      /^[a-z0-9][a-z0-9_-]{0,31}$/,
+      /^[^\s]{1,32}$/,
       "Shortcut must be 1–32 chars: letters, numbers, - or _ (no spaces)",
     ),
   // No trim: the user's exact formatting (new lines, blank lines,
@@ -4658,7 +4658,7 @@ export async function importShortcuts(
   const parsed = z
     .array(
       z.object({
-        key: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+        key: z.string().trim().toLowerCase().regex(/^[^\s]{1,32}$/),
         expansion: z.string().trim().min(1).max(2000),
         description: z.string().trim().max(120).optional(),
       }),

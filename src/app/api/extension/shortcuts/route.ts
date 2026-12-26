@@ -100,7 +100,7 @@ export async function GET(request: Request) {
  * rule as the panel: super admin, or an agent granted
  * "shortcuts_manage". Everyone else can only sync (GET above).
  */
-const KEY_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const KEY_RE = /^[^\s]{1,32}$/;
 
 async function requireManager(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
     overwrite?: boolean;
     isEnabled?: boolean;
   } | null;
-  const key = String(body?.key ?? "").trim().toLowerCase().replace(/^\//, "");
+  const key = String(body?.key ?? "").trim().toLowerCase();
   const expansion = String(body?.expansion ?? ""); // exact format preserved
   const triggerMode = body?.triggerMode === "space" ? "space" : "instant";
   const originalKey = String(body?.originalKey ?? "").trim().toLowerCase();

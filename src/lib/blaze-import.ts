@@ -15,7 +15,7 @@ export interface ImportedShortcut {
   description?: string;
 }
 
-const KEY_OK = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const KEY_OK = /^[^\s]{1,32}$/;
 
 export function sanitizeImportKey(raw: string): string | null {
   const k = raw.trim().toLowerCase().replace(/^\/+/, "");

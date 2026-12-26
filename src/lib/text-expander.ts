@@ -8,7 +8,7 @@
  * word like "ty" inside "party".
  */
 
-export const SHORTCUT_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+export const SHORTCUT_KEY_PATTERN = /^[^\s]{1,32}$/;
 
 export function normalizeShortcutKey(raw: string): string | null {
   const k = raw.trim().toLowerCase();
