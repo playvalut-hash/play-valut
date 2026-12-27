@@ -20,13 +20,16 @@ import { cn } from "@/lib/utils";
 import { CheckIcon, EditIcon, PlusIcon, ShieldIcon, UsersIcon, XIcon } from "@/components/icons";
 import { timeAgo } from "../ui-bits";
 import { AdminPasswordInput } from "../admin-password-input";
+import { useShortcutMap, type ShortcutMap } from "../use-shortcut-map";
 
 function AgentCard({
   admin,
+  shortcutMap,
   agent,
   isSelf,
 }: {
   admin: AdminInfo;
+  shortcutMap: ShortcutMap;
   agent: AgentRow;
   isSelf: boolean;
 }) {
@@ -195,6 +198,7 @@ function AgentCard({
               New password (optional)
             </span>
             <AdminPasswordInput
+              shortcutMap={shortcutMap}
               name="agent-new-password"
               value={newPassword}
               onChange={setNewPassword}
@@ -276,9 +280,11 @@ function AgentCard({
 
 function CreateAgentForm({
   admin,
+  shortcutMap,
   onDone,
 }: {
   admin: AdminInfo;
+  shortcutMap: ShortcutMap;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -351,6 +357,7 @@ function CreateAgentForm({
         <label className="block">
           <span className={labelCls}>Temporary password (8+ chars)</span>
           <AdminPasswordInput
+            shortcutMap={shortcutMap}
             name="agent-temporary-password"
             value={password}
             onChange={setPassword}
@@ -386,6 +393,7 @@ export default function AgentsManager({
   agents: AgentRow[];
 }) {
   const [showCreate, setShowCreate] = useState(false);
+  const shortcutMap = useShortcutMap(admin.id);
   const supers = agents.filter((a) => a.role === "super_admin");
   const regular = agents.filter((a) => a.role === "agent");
 
@@ -410,7 +418,7 @@ export default function AgentsManager({
 
       {showCreate && (
         <div className="mb-4 max-w-3xl">
-          <CreateAgentForm admin={admin} onDone={() => setShowCreate(false)} />
+          <CreateAgentForm admin={admin} shortcutMap={shortcutMap} onDone={() => setShowCreate(false)} />
         </div>
       )}
 
@@ -419,7 +427,7 @@ export default function AgentsManager({
       </h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {regular.map((a) => (
-          <AgentCard key={a.id} admin={admin} agent={a} isSelf={a.id === admin.id} />
+          <AgentCard key={a.id} admin={admin} shortcutMap={shortcutMap} agent={a} isSelf={a.id === admin.id} />
         ))}
         {regular.length === 0 && (
           <p className="col-span-full rounded-lg border border-dashed border-surface-border px-4 py-8 text-center text-xs text-text-muted">
@@ -433,7 +441,7 @@ export default function AgentsManager({
       </h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {supers.map((a) => (
-          <AgentCard key={a.id} admin={admin} agent={a} isSelf={a.id === admin.id} />
+          <AgentCard key={a.id} admin={admin} shortcutMap={shortcutMap} agent={a} isSelf={a.id === admin.id} />
         ))}
       </div>
       <p className="mt-3 flex items-center gap-1 text-[11px] text-text-muted">

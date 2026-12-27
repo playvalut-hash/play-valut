@@ -38,6 +38,8 @@ import {
 } from "../../_promo-actions";
 import type { PlayerNotifyView } from "@/lib/promotions-server";
 import { AdminPasswordInput } from "./admin-password-input";
+import { useShortcutMap, type ShortcutMap } from "./use-shortcut-map";
+import { expandShortcut } from "@/lib/text-expander";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -252,6 +254,7 @@ function PasswordCell({
 
 function AccountCard({
   admin,
+  shortcutMap,
   account,
   accounts,
   playerId,
@@ -262,6 +265,7 @@ function AccountCard({
   refreshKey = 0,
 }: {
   admin: AdminInfo;
+  shortcutMap: ShortcutMap;
   account: PlayerDetailView["accounts"][number];
   accounts: PlayerDetailView["accounts"];
   playerId: string;
@@ -553,7 +557,27 @@ function AccountCard({
             <div className="space-y-2">
               <input
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  const el = e.target;
+                  const res =
+                    shortcutMap.size > 0
+                      ? expandShortcut(
+                          el.value,
+                          el.selectionStart ?? el.value.length,
+                          shortcutMap,
+                          { trailingSpace: false },
+                        )
+                      : null;
+                  if (res) {
+                    setUsername(res.value);
+                    requestAnimationFrame(() => {
+                      el.focus();
+                      el.setSelectionRange(res.cursor, res.cursor);
+                    });
+                  } else {
+                    setUsername(el.value);
+                  }
+                }}
                 placeholder="Username"
                 className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-sm text-text-primary"
               />
@@ -562,6 +586,7 @@ function AccountCard({
                   name="account-new-password"
                   value={newPassword}
                   onChange={setNewPassword}
+                  shortcutMap={shortcutMap}
                   placeholder="New password (optional)"
                   show={showNewPassword}
                   className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-sm text-text-primary"
@@ -569,6 +594,8 @@ function AccountCard({
                 <button
                   type="button"
                   onClick={() => setShowNewPassword((v) => !v)}
+                  aria-pressed={showNewPassword}
+                  title={showNewPassword ? "Hide password" : "Show password"}
                   aria-label={showNewPassword ? "Hide password" : "Show password"}
                   className="rounded-lg border border-surface-border px-2.5 text-text-muted hover:border-gold/50 hover:text-gold"
                 >
@@ -960,6 +987,9 @@ export default function DetailsPanel({
   const [newTag, setNewTag] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [busy, setBusy] = useState(false);
+  // Shortcut expansion in password/username fields too, not only
+  // chat (user rule 2026-12-26: "mm" in the password box).
+  const shortcutMap = useShortcutMap(admin.id);
   const [viewer, setViewer] = useState<{ src: string; caption: string } | null>(null);
   const [pending, setPending] = useState<null | "block" | "clear" | "delete">(null);
   const [clearMode, setClearMode] = useState<"all" | "5" | "10" | "custom">("all");
@@ -1488,6 +1518,7 @@ export default function DetailsPanel({
               <AccountCard
                 key={a.id}
                 admin={admin}
+                shortcutMap={shortcutMap}
                 account={a}
                 accounts={detail.accounts}
                 playerId={detail.player.id}
@@ -1814,6 +1845,7 @@ export default function DetailsPanel({
                 : `Set a new password for the ${effectiveResetAccount?.gameName ?? "game"} account. The username stays the same, and the player sees the new password on their account card.`}
             </p>
             <AdminPasswordInput
+              shortcutMap={shortcutMap}
               name="reset-new-password"
               value={resetPassword}
               onChange={(v) => {
@@ -1826,6 +1858,7 @@ export default function DetailsPanel({
               className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted"
             />
             <AdminPasswordInput
+              shortcutMap={shortcutMap}
               name="reset-confirm-password"
               value={resetConfirm}
               onChange={(v) => {

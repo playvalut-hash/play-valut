@@ -31,6 +31,7 @@ export function expandShortcut(
   value: string,
   cursor: number,
   shortcuts: ReadonlyMap<string, string | ShortcutEntry>,
+  options?: { trailingSpace?: boolean },
 ): ExpansionResult | null {
   if (cursor < 1) return null;
   const withSpace = value[cursor - 1] === " ";
@@ -61,8 +62,15 @@ export function expandShortcut(
 
   // Continue-typing space, unless the expansion already ends with one
   // (or with a newline — a paragraph usually ends the thought).
+  // Password/username fields pass trailingSpace:false — a stray space
+  // would silently become part of the credential (user report
+  // 2026-12-26: "mm" must expand in the password box exactly).
   const tail =
-    expansion.endsWith(" ") || expansion.endsWith("\n") ? "" : " ";
+    options?.trailingSpace === false ||
+    expansion.endsWith(" ") ||
+    expansion.endsWith("\n")
+      ? ""
+      : " ";
   const replacement = expansion + tail;
   return {
     value: value.slice(0, start) + replacement + value.slice(cursor),

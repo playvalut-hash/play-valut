@@ -46,6 +46,22 @@ describe("expandShortcut", () => {
     expect(expandShortcut("ty", 2, MAP)).toBeNull();
     expect(expandShortcut("ty.", 3, MAP)).toBeNull();
   });
+  it("expands an instant key with no trailing space for password fields", () => {
+    const map = new Map([
+      ["mm", { expansion: "FixedPass1", triggerMode: "instant" as const }],
+    ]);
+    const r = expandShortcut("mm", 2, map, { trailingSpace: false });
+    expect(r?.value).toBe("FixedPass1");
+    expect(r?.cursor).toBe(10);
+  });
+  it("expands a space-trigger key in a password field without keeping the space", () => {
+    const map = new Map([
+      ["mm", { expansion: "FixedPass1", triggerMode: "space" as const }],
+    ]);
+    expect(expandShortcut("mm ", 3, map, { trailingSpace: false })?.value).toBe(
+      "FixedPass1",
+    );
+  });
   it("supports multiline expansions and keeps the cursor after them", () => {
     const r = expandShortcut("resolved ", 9, MAP);
     expect(r?.value).toBe(

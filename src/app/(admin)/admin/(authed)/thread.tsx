@@ -11,7 +11,6 @@ import {
   sendActivationCard,
   sendAdminMessage,
   adminSendChatImage,
-  getShortcutsForChat,
   sendGamesList,
   sendPayList,
   sendSingleGame,
@@ -29,6 +28,7 @@ import {
   ImageIcon,
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
+import { useShortcutMap } from "./use-shortcut-map";
 import ScreenshotViewer from "./screenshot-viewer";
 import {
   ApproveButton,
@@ -812,29 +812,8 @@ export default function ThreadView({
 
   // Text shortcuts (Build 59): enabled shortcuts load once per admin and
   // expand inline while typing (key + space). Fails soft to none.
-  const [shortcutMap, setShortcutMap] = useState<
-    ReadonlyMap<string, { expansion: string; triggerMode: "instant" | "space" }>
-  >(new Map());
+  const shortcutMap = useShortcutMap(admin.id);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    let alive = true;
-    getShortcutsForChat(admin.id)
-      .then((list) => {
-        if (alive)
-          setShortcutMap(
-            new Map(
-              list.map((s) => [
-                s.key,
-                { expansion: s.expansion, triggerMode: s.triggerMode },
-              ]),
-            ),
-          );
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [admin.id]);
 
   // Auto-growing composer (Build 59): grows with the text up to a cap,
   // then scrolls — like a professional chat system. The cap is also
