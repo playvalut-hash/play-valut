@@ -3353,13 +3353,16 @@ export async function updateChatBubbleColor(
       if (error.message.includes("chat_bubble_color")) {
         return {
           ok: false,
-          error: "Migration 0042 hasn't been run yet — run it in the SQL Editor, then try again.",
+          error:
+            "Migration 0042 hasn't been run yet. Run this in the Supabase SQL Editor, then try again: alter table public.branding add column if not exists chat_bubble_color text not null default 'gold';",
         };
       }
       return { ok: false, error: "Could not save bubble colour" };
     }
     await audit(adminId, "branding.chat_bubble_color", colorId);
     revalidateSection("/admin/branding");
+    revalidatePath("/admin");
+    revalidatePath("/app/chat");
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only an admin can change the bubble colour" };

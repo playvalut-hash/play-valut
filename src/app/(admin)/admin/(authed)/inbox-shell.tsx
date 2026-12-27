@@ -16,6 +16,7 @@ import {
   markThreadRead,
 } from "../../_actions";
 import { cn } from "@/lib/utils";
+import { useBubbleColor } from "@/lib/use-bubble-color";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import { compareInboxPlayers } from "@/lib/inbox-order";
 import {
@@ -194,7 +195,7 @@ export default function InboxShell({
   methods,
   methodsCount,
   tagOptions,
-  bubbleColorId = "gold",
+  bubbleColorId: initialBubbleColorId = "gold",
 }: {
   admin: AdminInfo;
   overview: PlayerOverview[];
@@ -216,6 +217,7 @@ export default function InboxShell({
   tagOptions: string[];
   bubbleColorId?: string;
 }) {
+  const bubbleColorId = useBubbleColor(initialBubbleColorId);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [tag, setTag] = useState<string>("");

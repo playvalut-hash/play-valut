@@ -15,6 +15,7 @@ import {
 } from "@/components/icons";
 import { validateDepositAmount } from "@/lib/utils";
 import { bubbleColor } from "@/lib/bubble-colors";
+import { useBubbleColor } from "@/lib/use-bubble-color";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import {
   chatPick,
@@ -1107,7 +1108,7 @@ export default function ChatClient({
   initialMessages,
   initialCards,
   initialShotUrls,
-  bubbleColorId = "gold",
+  bubbleColorId: initialBubbleColorId = "gold",
 }: {
   playerId: string;
   initialMessages: ChatMessage[];
@@ -1117,6 +1118,8 @@ export default function ChatClient({
 }) {
   // Thread arrives server-rendered (see page.tsx) — no loading spinner.
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
+  // Live colour: admin Branding change applies without refresh.
+  const bubbleColorId = useBubbleColor(initialBubbleColorId);
   // Older-history paging (audit M3): the button shows while a full
   // window is on screen and the server has not said "no more".
   const [olderExhausted, setOlderExhausted] = useState(false);
