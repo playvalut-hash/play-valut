@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
+import LoginBackground from "@/components/login-background";
 import {
   friendlyAuthError,
   fullName,
@@ -252,10 +253,11 @@ export default function LoginForm({
   return (
     <div
       className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10 sm:px-6"
-      style={{ background: "radial-gradient(900px 520px at 50% -10%, rgba(212,175,55,0.16), transparent 60%), #0c1424" }}
+      style={{ background: "#070b1e" }}
     >
-      <main className="w-full max-w-[440px] rounded-[28px] border px-5 py-8 shadow-2xl sm:px-8 sm:py-10"
-        style={{ background: "rgba(21,26,38,0.92)", borderColor: "#232c3e" }}>
+      <LoginBackground />
+      <main className="relative z-10 w-full max-w-[440px] rounded-[28px] border px-5 py-8 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-8 sm:py-10"
+        style={{ background: "rgba(10,14,26,0.84)", borderColor: "rgba(212,175,55,0.35)" }}>
         <div className="mx-auto grid h-[68px] w-[68px] place-items-center rounded-[20px] text-gold"
           style={{ background: "linear-gradient(145deg,#123524,#0a2317)", border: "1px solid rgba(212,175,55,0.45)" }} aria-hidden>
           <svg width="38" height="38" viewBox="0 0 24 24" fill="none">

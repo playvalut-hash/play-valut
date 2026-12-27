@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { adminSignIn } from "../../_actions";
 import { EyeIcon, EyeOffIcon, ShieldIcon } from "@/components/icons";
+import LoginBackground from "@/components/login-background";
 
 /** Admin sign-in form. Posts to the adminSignIn server action. */
 export default function LoginForm() {
@@ -36,10 +37,18 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-near-black px-4">
+    <div
+      className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10"
+      style={{ background: "#070b1e" }}
+    >
+      <LoginBackground />
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-sm rounded-xl border border-surface-border bg-surface-card p-8 shadow-[0_12px_48px_rgba(0,0,0,0.55)]"
+        className="relative z-10 w-full max-w-sm rounded-[24px] border p-8 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-md"
+        style={{
+          background: "rgba(10,14,26,0.84)",
+          borderColor: "rgba(212,175,55,0.35)",
+        }}
       >
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-gold">
