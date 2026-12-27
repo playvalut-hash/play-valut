@@ -28,6 +28,9 @@ import {
 } from "../_actions";
 import type { AccountCard, ChatMessage } from "../_types";
 import { safeHref } from "@/lib/urls";
+import { parseChip, type ChipKind } from "@/lib/promotions";
+import { promptInstall, requestNotifyPermission } from "../_notify-setup";
+import { markPromotionOpened } from "../_notify-actions";
 import { setDrawerOpen } from "../_nav-drawer-store";
 
 /* ── body helpers ─────────────────────────────────────────────────────────── */
@@ -883,6 +886,82 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
   );
 }
 
+/* ── Permission card (PVCHIP marker, 2026-12-26) ───────────────────────
+ * An agent sent this from the details panel. The button is the player
+ * gesture browsers require: tap → real permission / install prompt. */
+function PermissionCardMessage({ kind }: { kind: ChipKind }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const isNotify = kind === "notify";
+  return (
+    <div className="flex flex-col items-start">
+      <p className="mb-1 pl-1 text-[10px] font-semibold tracking-wide text-gold/80">
+        Support
+      </p>
+      <div className="w-[400px] max-w-full overflow-hidden rounded-2xl border border-gold/30 bg-card-2 shadow-sm shadow-black/20">
+        <div
+          className="flex items-center gap-2.5 px-3 py-2.5"
+          style={{
+            background: "linear-gradient(135deg, #f0cd6a, #d4af37)",
+            color: "#241a02",
+          }}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
+            {isNotify ? "🔔" : "📱"}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[9px] font-bold uppercase tracking-widest opacity-80">
+              {isNotify ? "Notifications" : "Home screen app"}
+            </span>
+            <span className="block truncate text-[14px] font-extrabold leading-tight">
+              {isNotify ? "Turn on notifications" : "Add to home screen"}
+            </span>
+          </span>
+        </div>
+        <div className="space-y-2 px-3 py-2.5">
+          <p className="text-xs leading-relaxed text-text-secondary">
+            {isNotify
+              ? "Get bonuses, offers and support replies the moment they arrive — even when PlayVault is closed."
+              : "Keep PlayVault one tap away, like a real app on your phone."}
+          </p>
+          {note && <p className="text-xs font-medium text-gold">{note}</p>}
+          <button
+            type="button"
+            disabled={busy || done}
+            onClick={async () => {
+              setBusy(true);
+              const res = isNotify
+                ? await requestNotifyPermission()
+                : await promptInstall();
+              setBusy(false);
+              if (res.ok) {
+                setDone(true);
+                setNote(
+                  isNotify
+                    ? "Notifications are on. Thank you!"
+                    : "Added. Open PlayVault from your home screen any time.",
+                );
+              } else {
+                setNote(res.error ?? "That did not work. Try again.");
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-50"
+          >
+            {done
+              ? "Done ✓"
+              : busy
+                ? "Please wait…"
+                : isNotify
+                  ? "Turn on notifications"
+                  : "Add to home screen"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MessageView({
   message,
   onPicked,
@@ -914,6 +993,8 @@ function MessageView({
   if (message.kind === "account")
     return <AccountCardMessage message={message} resolvedCard={resolvedCard} />;
   if (message.kind === "system") {
+    const chip = parseChip(str(message.body["text"]));
+    if (chip) return <PermissionCardMessage kind={chip} />;
     return (
       <div className="flex justify-center">
         <p className="max-w-[85%] rounded-full bg-surface-card px-4 py-1.5 text-center text-xs italic text-text-secondary">
@@ -1050,6 +1131,17 @@ export default function ChatClient({
   );
   // Own sends + server thread, in order. Everything below renders this.
   const visibleMessages = [...messages, ...echoes];
+
+  // Landed here from a promotion push/email (?promo=ID): mark opened
+  // once, then clean the URL so a refresh does not re-mark.
+  useEffect(() => {
+    const promo = new URLSearchParams(window.location.search).get("promo");
+    if (!promo) return;
+    void markPromotionOpened(promo).catch(() => {});
+    const url = new URL(window.location.href);
+    url.searchParams.delete("promo");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
 
   function makeEcho(
     kind: ChatMessage["kind"],

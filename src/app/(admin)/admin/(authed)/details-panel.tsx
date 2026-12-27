@@ -28,6 +28,11 @@ import {
   setPlayerBlocked,
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
+import {
+  getPlayerNotifyState,
+  sendPermissionChip,
+} from "../../_promo-actions";
+import type { PlayerNotifyView } from "@/lib/promotions-server";
 import { AdminPasswordInput } from "./admin-password-input";
 import {
   CheckIcon,
@@ -690,6 +695,196 @@ function PendingDepositCard({
   );
 }
 
+/* ── Notifications section (2026-12-26) ────────────────────────────────
+ * Per-player permission status, home-screen install state, on/off
+ * counts and the full event history, plus the two cards an agent can
+ * drop into the chat ("Turn on notifications" / "Add to home screen").
+ * Fetched when the player opens; fails soft before migration 0039. */
+
+const NOTIFY_STATUS_LABEL: Record<string, { label: string; cls: string }> = {
+  granted: { label: "On", cls: "border-emerald-500/50 bg-emerald-500/10 text-emerald-400" },
+  off: { label: "Turned off", cls: "border-red-500/50 bg-red-500/10 text-red-400" },
+  denied: { label: "Blocked in browser", cls: "border-red-500/50 bg-red-500/10 text-red-400" },
+  default: { label: "Not asked yet", cls: "border-surface-border bg-surface-elevated text-text-secondary" },
+  unknown: { label: "Unknown", cls: "border-surface-border bg-surface-elevated text-text-secondary" },
+};
+
+const NOTIFY_EVENT_LABEL: Record<string, string> = {
+  granted: "Allowed notifications",
+  on: "Turned notifications on",
+  off: "Turned notifications off",
+  denied: "Denied the permission prompt",
+  installed: "Added to home screen",
+  install_dismissed: "Dismissed install prompt",
+};
+
+function NotifySection({
+  admin,
+  playerId,
+  onMutated,
+}: {
+  admin: AdminInfo;
+  playerId: string;
+  onMutated?: () => Promise<void>;
+}) {
+  const [state, setState] = useState<PlayerNotifyView | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getPlayerNotifyState(admin.id, playerId)
+      .then((v) => {
+        if (!cancelled) setState(v);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [admin.id, playerId]);
+
+  async function sendChip(kind: "notify" | "install") {
+    setSending(kind);
+    setNote(null);
+    const res = await sendPermissionChip(admin.id, playerId, kind).catch(
+      () => ({ ok: false as const, error: "Could not send the card." }),
+    );
+    setSending(null);
+    if (res.ok) {
+      setNote(
+        kind === "notify"
+          ? "“Turn on notifications” card sent to the chat."
+          : "“Add to home screen” card sent to the chat.",
+      );
+      void onMutated?.();
+    } else {
+      setNote(res.error);
+    }
+  }
+
+  const status = state ? NOTIFY_STATUS_LABEL[state.status] : null;
+  return (
+    <Collapsible title="Notifications">
+      {!state ? (
+        <p className="text-[12px] text-text-muted">Loading…</p>
+      ) : (
+        <div className="space-y-3">
+          {state.needsMigration && (
+            <p className="text-[12px] leading-relaxed text-gold">
+              Run migration 0039 to start recording notification state.
+              The cards below already work.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {status && (
+              <span
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[11px] font-bold",
+                  status.cls,
+                )}
+              >
+                🔔 {status.label}
+              </span>
+            )}
+            <span
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[11px] font-bold",
+                state.installed
+                  ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400"
+                  : "border-surface-border bg-surface-elevated text-text-secondary",
+              )}
+            >
+              📱 {state.installed ? "Home-screen app installed" : "Not installed"}
+            </span>
+            {state.emailUnsubscribed && (
+              <span className="rounded-full border border-red-500/50 bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-400">
+                Email unsubscribed
+              </span>
+            )}
+          </div>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
+            <dt className="text-text-muted">Turned on</dt>
+            <dd className="text-right font-semibold text-text-primary">
+              {state.onCount}×
+              {state.summary.lastOnAt
+                ? ` · ${new Date(state.summary.lastOnAt).toLocaleDateString()}`
+                : ""}
+            </dd>
+            <dt className="text-text-muted">Turned off</dt>
+            <dd className="text-right font-semibold text-text-primary">
+              {state.offCount}×
+              {state.summary.lastOffAt
+                ? ` · ${new Date(state.summary.lastOffAt).toLocaleDateString()}`
+                : ""}
+            </dd>
+            <dt className="text-text-muted">Denied prompt</dt>
+            <dd className="text-right font-semibold text-text-primary">
+              {state.summary.deniedCount}×
+            </dd>
+            <dt className="text-text-muted">Push devices</dt>
+            <dd className="text-right font-semibold text-text-primary">
+              {state.subscriptionCount}
+            </dd>
+            <dt className="text-text-muted">Last change</dt>
+            <dd className="text-right font-semibold text-text-primary">
+              {state.lastChangeAt
+                ? `${timeAgo(state.lastChangeAt)} ago`
+                : "—"}
+            </dd>
+          </dl>
+
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              disabled={sending !== null}
+              onClick={() => void sendChip("notify")}
+              className="rounded-lg bg-gold px-3 py-2 text-[13px] font-bold text-navy hover:opacity-90 disabled:opacity-50"
+            >
+              {sending === "notify"
+                ? "Sending…"
+                : "Send “Turn on notifications” card"}
+            </button>
+            <button
+              type="button"
+              disabled={sending !== null}
+              onClick={() => void sendChip("install")}
+              className="rounded-lg border border-gold/50 px-3 py-2 text-[13px] font-bold text-gold hover:bg-gold/10 disabled:opacity-50"
+            >
+              {sending === "install"
+                ? "Sending…"
+                : "Send “Add to home screen” card"}
+            </button>
+            {note && <p className="text-[12px] text-text-secondary">{note}</p>}
+          </div>
+
+          {state.history.length > 0 && (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                History ({state.history.length})
+              </p>
+              <ul className="mt-1.5 max-h-44 space-y-1 overflow-y-auto">
+                {state.history.map((h, i) => (
+                  <li
+                    key={`${h.createdAt}-${i}`}
+                    className="flex items-baseline justify-between gap-2 text-[12px]"
+                  >
+                    <span className="text-text-primary">
+                      {NOTIFY_EVENT_LABEL[h.type] ?? h.type}
+                    </span>
+                    <span className="shrink-0 text-text-muted">
+                      {fullDateTime(h.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </Collapsible>
+  );
+}
+
 export default function DetailsPanel({
   admin,
   detail,
@@ -979,6 +1174,13 @@ export default function DetailsPanel({
           </p>
         )}
       </div>
+
+      <NotifySection
+        key={detail.player.id}
+        admin={admin}
+        playerId={detail.player.id}
+        onMutated={onMutated}
+      />
 
       {/* Pending deposits — action needed (Build 45) */}
       {detail.pendingDeposits.length > 0 && (

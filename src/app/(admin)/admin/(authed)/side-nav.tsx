@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { AdminRole } from "../../_actions";
 import { cn } from "@/lib/utils";
 import {
+  BellIcon,
   CardIcon,
   ChatIcon,
   GamepadIcon,
@@ -29,6 +30,7 @@ const ITEMS: NavItem[] = [
   { href: "/admin/games", label: "Games Library", icon: GamepadIcon },
   { href: "/admin/methods", label: "Payment Methods", icon: CardIcon },
   { href: "/admin/offers", label: "Offers", icon: TagIcon },
+  { href: "/admin/promotions", label: "Promotions", icon: BellIcon },
   { href: "/admin/branding", label: "Branding", icon: SparklesIcon },
 ];
 

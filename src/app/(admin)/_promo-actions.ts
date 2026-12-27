@@ -1,0 +1,204 @@
+/**
+ * Admin actions for promotions + notifications (2026-12-26).
+ * Same contract as _actions.ts: session-bound admin check on every
+ * call, service-role DB access, {ok, error} results for anything the
+ * UI shows the agent (never a thrown raw error).
+ */
+"use server";
+
+import { z } from "zod";
+
+import { createServiceClient } from "@/lib/supabase/service";
+import { chipText, type Audience, type ChipKind } from "@/lib/promotions";
+import {
+  getPlayerNotify,
+  getPromoTotals,
+  listPromotions,
+  previewAudience,
+  processEmailBatch,
+  sendPromotionCore,
+  type EmailBatchResult,
+  type PlayerNotifyView,
+  type PromoTotals,
+  type PromotionView,
+} from "@/lib/promotions-server";
+import { assertSessionMatches } from "./_auth";
+import type { AdminRole } from "./_actions";
+
+async function requireAdmin(adminId: string): Promise<{ id: string; role: AdminRole }> {
+  await assertSessionMatches(adminId);
+  const { data, error } = await createServiceClient()
+    .from("admin_users")
+    .select("id, role, is_active")
+    .eq("id", adminId)
+    .single();
+  if (error || !data || data.is_active !== true) {
+    throw new Error("Not authorized");
+  }
+  return { id: data.id as string, role: data.role as AdminRole };
+}
+
+export interface PromotionsOverview {
+  totals: PromoTotals;
+  promotions: PromotionView[];
+  needsMigration: boolean;
+  emailQueueRemaining: number;
+  pushConfigured: boolean;
+  emailConfigured: boolean;
+}
+
+export async function getPromotionsOverview(
+  adminId: string,
+): Promise<PromotionsOverview> {
+  await requireAdmin(adminId);
+  const svc = createServiceClient();
+  const [totals, list, queue] = await Promise.all([
+    getPromoTotals(svc),
+    listPromotions(svc),
+    svc
+      .from("promotion_recipients")
+      .select("id", { count: "exact", head: true })
+      .eq("email_status", "queued"),
+  ]);
+  return {
+    totals,
+    promotions: list.promotions,
+    needsMigration: totals.needsMigration || list.needsMigration,
+    emailQueueRemaining: queue.count ?? 0,
+    pushConfigured: Boolean(
+      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY,
+    ),
+    emailConfigured: Boolean(
+      process.env.RESEND_API_KEY || process.env.SMTP_HOST,
+    ),
+  };
+}
+
+const audienceSchema = z.enum([
+  "all_registered",
+  "regulars",
+  "inactive_7d",
+  "notify_on",
+]);
+
+export async function previewPromotionAudience(
+  adminId: string,
+  audience: Audience,
+): Promise<{
+  total: number;
+  emailEligibleCount: number;
+  notifyOnCount: number;
+  needsMigration: boolean;
+}> {
+  await requireAdmin(adminId);
+  return previewAudience(
+    createServiceClient(),
+    audienceSchema.parse(audience),
+  );
+}
+
+const sendSchema = z.object({
+  title: z.string().trim().max(120),
+  body: z.string().trim().min(1, "Write the promotion message first").max(2000),
+  audience: audienceSchema,
+  channels: z.object({
+    inbox: z.boolean(),
+    push: z.boolean(),
+    email: z.boolean(),
+  }),
+  overrideDailyLimit: z.boolean(),
+});
+
+export async function sendPromotion(
+  adminId: string,
+  input: z.input<typeof sendSchema>,
+): Promise<
+  | {
+      ok: true;
+      promotionId: string;
+      recipients: number;
+      inboxSent: number;
+      pushSent: number;
+      pushFailed: number;
+      pushNote: string | null;
+      emailQueued: number;
+    }
+  | { ok: false; error: string }
+> {
+  const me = await requireAdmin(adminId);
+  const parsed = sendSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid promotion" };
+  }
+  // Daily-limit override is super-admin only, whatever the client sent.
+  const override =
+    parsed.data.overrideDailyLimit && me.role === "super_admin";
+  const result = await sendPromotionCore(createServiceClient(), {
+    adminId: me.id,
+    title: parsed.data.title,
+    body: parsed.data.body,
+    audience: parsed.data.audience,
+    channels: parsed.data.channels,
+    overrideDailyLimit: override,
+  });
+  if (result.ok) {
+    console.info(
+      JSON.stringify({
+        scope: "admin",
+        adminId: me.id,
+        action: "promotion.send",
+        detail: `${result.promotionId} recipients=${result.recipients}`,
+        at: new Date().toISOString(),
+      }),
+    );
+  }
+  return result;
+}
+
+/** One throttled email batch (the page loops until the queue drains). */
+export async function processPromotionEmailQueue(
+  adminId: string,
+): Promise<EmailBatchResult> {
+  await requireAdmin(adminId);
+  return processEmailBatch(createServiceClient(), 50);
+}
+
+/**
+ * Send a permission-request card into one player's chat. Stored as a
+ * plain system row with a PVCHIP marker — no new chat kind needed, so
+ * this works even before migration 0039/0033.
+ */
+export async function sendPermissionChip(
+  adminId: string,
+  playerId: string,
+  kind: ChipKind,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin(adminId);
+  if (!z.string().uuid().safeParse(playerId).success) {
+    return { ok: false, error: "Invalid player" };
+  }
+  if (kind !== "notify" && kind !== "install") {
+    return { ok: false, error: "Invalid card" };
+  }
+  const { error } = await createServiceClient()
+    .from("chat_messages")
+    .insert({
+      player_id: playerId,
+      sender: "admin",
+      kind: "system",
+      body: { text: chipText(kind) },
+      is_read_by_player: false,
+      is_read_by_admin: true,
+    });
+  if (error) return { ok: false, error: "Could not send the card. Try again." };
+  return { ok: true };
+}
+
+export async function getPlayerNotifyState(
+  adminId: string,
+  playerId: string,
+): Promise<PlayerNotifyView> {
+  await requireAdmin(adminId);
+  z.string().uuid().parse(playerId);
+  return getPlayerNotify(createServiceClient(), playerId);
+}

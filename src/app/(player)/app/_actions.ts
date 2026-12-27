@@ -16,6 +16,7 @@ import {
 } from "@/lib/utils";
 import { logAccountEvent } from "@/lib/account-events";
 import { background } from "@/lib/background";
+import { markPromoChatted } from "@/lib/promotions-server";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
 import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
@@ -596,6 +597,8 @@ export async function sendChatMessage(
 
   const greetedNow = intent === "greeting" && !sessionGreeted;
   await background(async () => {
+  // Promotion stats: this reply credits the latest promotion (fail-soft).
+  await markPromoChatted(createServiceClient(), user.id);
   await notifyAdmin("message", user.id, text);
   switch (intent) {
     case "games_list": {

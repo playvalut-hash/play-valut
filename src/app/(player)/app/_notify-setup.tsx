@@ -1,0 +1,331 @@
+"use client";
+
+/**
+ * Player notification setup (2026-12-26).
+ *
+ * Registers the service worker, captures the install prompt, reports
+ * permission/installed state to the server on app open (this is how
+ * "turned off in browser settings" gets detected), subscribes to
+ * push when permission is granted, and shows one gentle, dismissible
+ * banner. The exported helpers power the chat permission cards an
+ * agent can send — a player tap there triggers the real browser
+ * prompt. Browsers never allow forcing permission; every path here
+ * starts from a player gesture except state reporting.
+ */
+
+import { useEffect, useState } from "react";
+
+import {
+  reportNotifyState,
+  savePushSubscriptionAction,
+} from "./_notify-actions";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+declare global {
+  interface Window {
+    __pvInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
+const DISMISS_KEY = "pv-notify-banner-dismissed-at";
+const DISMISS_DAYS = 3;
+
+function isInstalled(): boolean {
+  if (typeof window === "undefined") return false;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches;
+  const iosStandalone =
+    (window.navigator as { standalone?: boolean }).standalone === true;
+  return standalone || iosStandalone;
+}
+
+function permissionNow(): NotificationPermission | null {
+  if (typeof window === "undefined" || !("Notification" in window)) return null;
+  return Notification.permission;
+}
+
+function urlBase64ToUint8Array(base64: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/** Subscribe to push (needs granted permission + VAPID key). Fail-soft. */
+export async function subscribePush(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!vapidKey) return { ok: false, error: "Push is not configured yet." };
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      return { ok: false, error: "Push is not supported in this browser." };
+    }
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
+      });
+    }
+    const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+      return { ok: false, error: "Could not create the push subscription." };
+    }
+    const saved = await savePushSubscriptionAction({
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+    });
+    return saved.ok ? { ok: true } : { ok: false, error: saved.error };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Push subscription failed.",
+    };
+  }
+}
+
+/**
+ * Ask for notification permission (player gesture only). Reports the
+ * outcome either way so the admin panel history stays truthful.
+ */
+export async function requestNotifyPermission(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return {
+      ok: false,
+      error:
+        "Notifications are not supported in this browser. On iPhone, add PlayVault to your home screen first, then open it from there.",
+    };
+  }
+  try {
+    const result = await Notification.requestPermission();
+    await reportNotifyState({
+      permission: result,
+      installed: isInstalled(),
+      event: result === "granted" ? "granted" : result === "denied" ? "denied" : undefined,
+    }).catch(() => {});
+    if (result === "granted") {
+      await subscribePush();
+      return { ok: true };
+    }
+    if (result === "denied") {
+      return {
+        ok: false,
+        error:
+          "Notifications are blocked in your browser settings. Allow them for this site in Settings, then tap again.",
+      };
+    }
+    return { ok: false, error: "Permission was not granted." };
+  } catch {
+    return { ok: false, error: "Could not request permission. Try again." };
+  }
+}
+
+/** Trigger the captured install prompt, or explain the manual path. */
+export async function promptInstall(): Promise<{ ok: boolean; error?: string }> {
+  if (isInstalled()) return { ok: true };
+  const deferred = typeof window !== "undefined" ? window.__pvInstallPrompt : null;
+  if (deferred) {
+    try {
+      await deferred.prompt();
+      const choice = await deferred.userChoice;
+      window.__pvInstallPrompt = null;
+      if (choice.outcome === "accepted") {
+        await reportNotifyState({ installed: true, event: "installed" }).catch(
+          () => {},
+        );
+        return { ok: true };
+      }
+      await reportNotifyState({ event: "install_dismissed" }).catch(() => {});
+      return { ok: false, error: "Install dismissed. You can add it any time." };
+    } catch {
+      return { ok: false, error: "Install prompt failed. Try the browser menu." };
+    }
+  }
+  const ua = navigator.userAgent;
+  if (/iphone|ipad|ipod/i.test(ua)) {
+    return {
+      ok: false,
+      error:
+        "On iPhone: tap the Share button in Safari, then “Add to Home Screen”.",
+    };
+  }
+  return {
+    ok: false,
+    error:
+      "Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.",
+  };
+}
+
+export default function NotifySetup() {
+  const [showBanner, setShowBanner] = useState(false);
+  const [canInstall, setCanInstall] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      window.__pvInstallPrompt = e as BeforeInstallPromptEvent;
+      if (cancelled) return;
+      setCanInstall(true);
+      // Install prompt often arrives after first paint — surface the
+      // banner then too, unless recently dismissed or installed.
+      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
+      if (
+        !isInstalled() &&
+        Date.now() - dismissedAt >= DISMISS_DAYS * 24 * 60 * 60 * 1000
+      ) {
+        setShowBanner(true);
+      }
+    };
+    const onInstalled = () => {
+      window.__pvInstallPrompt = null;
+      void reportNotifyState({ installed: true, event: "installed" }).catch(
+        () => {},
+      );
+      if (!cancelled) {
+        setCanInstall(false);
+        setShowBanner(false);
+      }
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+
+    void (async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        }
+      } catch {
+        /* push simply stays unavailable */
+      }
+      const permission = permissionNow();
+      const installed = isInstalled();
+      // Report current state on every app open (server dedupes).
+      void reportNotifyState({
+        permission: permission ?? undefined,
+        installed,
+      }).catch(() => {});
+      if (permission === "granted") void subscribePush();
+
+      // Watch for the player flipping permission in browser settings
+      // while the app is open.
+      try {
+        const status = await navigator.permissions.query({
+          name: "notifications" as PermissionName,
+        });
+        status.onchange = () => {
+          const p = permissionNow();
+          if (p) {
+            void reportNotifyState({ permission: p, installed: isInstalled() }).catch(
+              () => {},
+            );
+            if (p === "granted") void subscribePush();
+          }
+        };
+      } catch {
+        /* Permissions API not everywhere — app-open reporting covers it */
+      }
+
+      if (cancelled) return;
+      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
+      const recentlyDismissed =
+        Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000;
+      const wantsNotify = permission === "default";
+      if (!recentlyDismissed && (wantsNotify || (!installed && canInstall))) {
+        setShowBanner(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+    // canInstall is read once for the initial banner decision; the
+    // install button also appears via the chat card / menu paths.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+
+  if (!showBanner) return null;
+
+  const dismiss = () => {
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    setShowBanner(false);
+  };
+
+  return (
+    <div className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-gold/40 bg-card-2 p-4 shadow-xl shadow-black/40 md:bottom-6">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-lg">
+          🔔
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-text-primary">
+            Never miss a bonus
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+            Turn on notifications and add PlayVault to your home screen so
+            offers and support replies reach you instantly.
+          </p>
+          {note && <p className="mt-1.5 text-xs text-gold">{note}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const res = await requestNotifyPermission();
+                setBusy(false);
+                if (res.ok) {
+                  setNote("Notifications are on. Thank you!");
+                  setTimeout(() => setShowBanner(false), 1600);
+                } else {
+                  setNote(res.error ?? "Could not turn on notifications.");
+                }
+              }}
+              className="rounded-full bg-gold px-4 py-2 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-50"
+            >
+              Turn on notifications
+            </button>
+            {(!isInstalled() || canInstall) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const res = await promptInstall();
+                  setBusy(false);
+                  if (res.ok) setShowBanner(false);
+                  else setNote(res.error ?? "Install is not available here.");
+                }}
+                className="rounded-full border border-gold/50 px-4 py-2 text-xs font-bold text-gold hover:bg-gold/10 disabled:opacity-50"
+              >
+                Add to home screen
+              </button>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss"
+          className="shrink-0 rounded-full px-2 py-1 text-text-muted hover:text-text-primary"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+}

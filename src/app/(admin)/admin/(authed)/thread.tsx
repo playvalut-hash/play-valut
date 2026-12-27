@@ -38,6 +38,7 @@ import {
   fullDateTime,
 } from "./ui-bits";
 import { safeHref } from "@/lib/urls";
+import { chipAdminLabel, parseChip } from "@/lib/promotions";
 
 /* ── Account card (fixed 400px, never stretches — PRD Change 21a) ──────── */
 
@@ -321,10 +322,11 @@ const MessageItem = memo(function MessageItem({
   accountsLiveNonce?: number;
 }) {
   if (msg.kind === "system") {
+    const chip = parseChip(msg.text);
     return (
       <div className="admin-msg-in flex justify-center py-1">
         <span className="max-w-[80%] rounded-full border border-surface-border bg-surface-elevated px-3 py-1 text-center text-[11px] text-text-secondary">
-          {msg.text}
+          {chip ? chipAdminLabel(chip) : msg.text}
         </span>
       </div>
     );

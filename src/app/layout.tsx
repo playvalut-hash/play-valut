@@ -41,6 +41,17 @@ const jetbrains = localFont({
 export const metadata: Metadata = {
   title: "PlayVault",
   description: "PlayVault — your sweepstakes game lobby. Accounts, deposits and support in one place.",
+  // PWA (2026-12-26): installable home-screen app + push notifications.
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "PlayVault",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export const viewport = {
