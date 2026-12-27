@@ -400,37 +400,73 @@ export default function InboxShell({
   const dropOptimistic = useCallback((id: string) => {
     setOptimisticMsgs((prev) => prev.filter((m) => m.id !== id));
   }, []);
-  /* Optimistic clear: the thread blanks the instant the admin confirms
-     — even though the server delete (rows + storage objects) takes
-     seconds. The cache entry is filtered too, so reopening the player
-     cannot resurrect cleared rows while the delete is still running.
-     On failure the caller refetches (server truth restores the view;
-     in-flight echoes reappear when their own sends land). */
+  /* Optimistic clear (2026-12-27 rule): history blanks the instant
+     the admin confirms — thread, game accounts, pending deposits,
+     notes/tags and the inbox row — even though the server delete
+     (rows + storage objects) takes seconds. The cache entry is
+     filtered too, so reopening the player cannot resurrect cleared
+     rows while the delete is still running. Full clear keeps
+     nothing; a scoped clear keeps rows newer than the cutoff. On
+     failure the caller refetches (server truth restores the view). */
   const clearThreadOptimistic = useCallback(
     (playerId: string, olderThanDays?: number) => {
       const cutoff =
         olderThanDays === undefined
           ? null
           : Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
-      // Scoped clear keeps the recent days; full clear keeps nothing.
-      const keep = (m: ChatMessageView) =>
-        cutoff !== null && Date.parse(m.createdAt) >= cutoff;
+      const keepAt = (createdAt: string) =>
+        cutoff !== null && Date.parse(createdAt) >= cutoff;
+      const keep = (m: ChatMessageView) => keepAt(m.createdAt);
+      const clearDetail = (
+        detail: PlayerDetailView | null,
+      ): PlayerDetailView | null =>
+        detail
+          ? {
+              ...detail,
+              tags: cutoff === null ? [] : detail.tags,
+              notes: detail.notes.filter((n) => keepAt(n.createdAt)),
+              accounts: detail.accounts.filter((a) => keepAt(a.createdAt)),
+              pendingDeposits: detail.pendingDeposits.filter((d) =>
+                keepAt(d.createdAt),
+              ),
+            }
+          : detail;
       const entry = cache.get(playerId);
       if (entry) {
         cache.set(playerId, {
           thread: entry.thread.filter(keep),
-          detail: entry.detail,
+          detail: clearDetail(entry.detail),
         });
       }
       if (selectedIdRef.current === playerId) {
         const next = threadRef.current.filter(keep);
         threadRef.current = next;
         setThread(next);
+        setDetail((prev) =>
+          prev && prev.player.id === playerId ? clearDetail(prev) : prev,
+        );
         if (cutoff === null) hasOlderRef.current = false;
       }
       setOptimisticMsgs((prev) =>
         prev.filter((m) => m.playerId !== playerId || keep(m)),
       );
+      if (cutoff === null) {
+        setOverview((prev) =>
+          prev.map((p) =>
+            p.id === playerId
+              ? {
+                  ...p,
+                  tags: [],
+                  unreadCount: 0,
+                  pendingDeposits: 0,
+                  creatingAccounts: 0,
+                  lastMessageAt: null,
+                  lastPreview: null,
+                }
+              : p,
+          ),
+        );
+      }
     },
     [cache],
   );

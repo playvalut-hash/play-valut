@@ -1351,7 +1351,25 @@ export default function ChatClient({
           table: "chat_messages",
           filter: `player_id=eq.${playerId}`,
         },
-        () => {
+        (payload) => {
+          // Clear-history DELETEs land one row at a time: drop each
+          // message locally the instant its event arrives so the
+          // player chat empties live, then reconcile with the server.
+          if (payload.eventType === "DELETE") {
+            const deletedId = (payload.old as { id?: string } | null)?.id;
+            if (deletedId) {
+              const next = messagesRef.current.filter(
+                (m) => m.id !== deletedId,
+              );
+              messagesRef.current = next;
+              setMessages(next);
+              if (next.length === 0) {
+                hasOlderRef.current = false;
+                setOlderExhausted(false);
+                setEchoes([]);
+              }
+            }
+          }
           void refresh();
         },
       )

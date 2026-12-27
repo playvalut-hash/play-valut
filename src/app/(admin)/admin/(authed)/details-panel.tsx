@@ -1783,7 +1783,7 @@ export default function DetailsPanel({
                 }}
                 className="w-full rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-[13px] font-bold text-amber-400 hover:bg-amber-500/20 disabled:opacity-40"
               >
-                Clear chat history
+                Clear history (everything)
               </button>
             )}
             {admin.permissions.player_delete && (
@@ -1802,8 +1802,9 @@ export default function DetailsPanel({
               </p>
             )}
             <p className="px-1 text-[11px] leading-relaxed text-text-muted">
-              Clear chat removes messages only. Delete removes the player, their game
-              accounts, deposits and chat — it cannot be undone.
+              Clear history removes everything — chat, game accounts, deposits,
+              screenshots, tags and notes. Only the player account itself stays.
+              Delete removes the player account too — it cannot be undone.
             </p>
           </div>
         </Collapsible>
@@ -1924,7 +1925,7 @@ export default function DetailsPanel({
               {pending === "block"
                 ? "Block this player?"
                 : pending === "clear"
-                  ? "Clear chat history?"
+                  ? "Clear all history?"
                   : "Delete this player forever?"}
             </h3>
             <p className="mt-2 text-[13px] leading-relaxed text-text-muted">
@@ -1932,12 +1933,12 @@ export default function DetailsPanel({
                 ? `${detail.player.displayName} will be locked out of the app until you unblock them.`
                 : pending === "clear"
                   ? clearMode === "all"
-                    ? `ALL messages with ${detail.player.displayName} will be permanently deleted from the database. Game accounts and deposits stay.`
-                    : `Messages older than ${clearMode === "custom" ? customDays || "…" : clearMode} days will be permanently deleted from the database — the recent days stay. Game accounts and deposits stay.`
+                    ? `EVERYTHING for ${detail.player.displayName} will be permanently deleted: all chat messages, game accounts, deposits and screenshots, tags and notes — on the admin side and the player side. Only the player account itself stays. This cannot be undone.`
+                    : `History older than ${clearMode === "custom" ? customDays || "…" : clearMode} days will be permanently deleted: chat, game accounts, deposits and screenshots from before that date. The recent days stay. This cannot be undone.`
                   : `${detail.player.displayName}'s account, game logins, deposits and chat will be permanently deleted from the database. This cannot be undone.`}
             </p>
             {pending === "clear" && (
-              <div className="mt-3 space-y-1.5" role="radiogroup" aria-label="How much chat to clear">
+              <div className="mt-3 space-y-1.5" role="radiogroup" aria-label="How much history to clear">
                 {(
                   [
                     { key: "all", label: "Clear all — everything" },
@@ -2029,7 +2030,7 @@ export default function DetailsPanel({
                       // Rows are still in the DB — refetch restores them.
                       void onMutated?.();
                       setClearError(
-                        "Clear failed — the chat was not deleted. Please try again.",
+                        "Clear failed — history was not fully deleted. Please try again.",
                       );
                     } finally {
                       setBusy(false);

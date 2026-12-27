@@ -35,25 +35,33 @@ export async function logAccountEvent(
 }
 
 /**
- * Log 'deleted' events for every game account a player currently has.
- * Call BEFORE deleting the player (auth delete cascades the rows).
+ * Log 'deleted' events for the game accounts a player currently has.
+ * Call BEFORE deleting those rows (or the player, whose auth delete
+ * cascades them). `createdBefore` scopes the log to a partial clear —
+ * only accounts older than the cutoff are about to be deleted, so only
+ * those get a deleted event. Returns how many accounts were in scope
+ * (0 on a logging failure, which never breaks the caller).
  */
 export async function logPlayerAccountsDeleted(
   client: SupabaseClient,
   playerId: string,
-  opts: { markerIfEmpty?: boolean } = {},
-): Promise<void> {
+  opts: { markerIfEmpty?: boolean; createdBefore?: string } = {},
+): Promise<number> {
   try {
+    let accountsQuery = client
+      .from("game_accounts")
+      .select("username, game_id")
+      .eq("player_id", playerId);
+    if (opts.createdBefore) {
+      accountsQuery = accountsQuery.lt("created_at", opts.createdBefore);
+    }
     const [{ data: player }, { data: accounts }] = await Promise.all([
       client
         .from("players")
         .select("display_name, email")
         .eq("id", playerId)
         .maybeSingle(),
-      client
-        .from("game_accounts")
-        .select("username, game_id")
-        .eq("player_id", playerId),
+      accountsQuery,
     ]);
     const rows = (accounts ?? []) as Array<{
       username: string;
@@ -79,7 +87,7 @@ export async function logPlayerAccountsDeleted(
           event: "deleted",
         });
       }
-      return;
+      return 0;
     }
     const gameIds = [...new Set(rows.map((r) => r.game_id))];
     const { data: games } = await client
@@ -106,7 +114,9 @@ export async function logPlayerAccountsDeleted(
         event: "deleted",
       })),
     );
+    return rows.length;
   } catch {
     // Best-effort, same as logAccountEvent.
+    return 0;
   }
 }

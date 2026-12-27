@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Audit H7: clearing a chat deletes its screenshots from storage
- * immediately (both deposit proofs and chat images) and nulls the matching
- * deposit references; the 30-day sweeps delete decided-deposit screenshots
- * and old chat images but never a path still owned by a deposit row. The
- * service stub serves per-table result queues so each query in a flow gets
- * its own canned answer, and records storage removals and deposit updates.
+ * Audit H7 + clear-history rule (2026-12-27): clearing history deletes
+ * EVERYTHING except the player account — chat, game accounts, deposits
+ * and their screenshots immediately, notifications, promotion history,
+ * tags and notes. The 30-day sweeps delete decided-deposit screenshots
+ * and old chat images but never a path still owned by a deposit row.
+ * The service stub serves per-table result queues so each query in a
+ * flow gets its own canned answer, and records deletes + storage
+ * removals.
  */
 
 import { ADMIN_ROW, getUser, session } from "./mocks";
@@ -34,11 +36,13 @@ const METHODS = [
 function recording(
   result: unknown,
   calls: Record<string, unknown[][]>,
+  table?: string,
 ) {
   const q: Record<string, unknown> = {};
   for (const m of METHODS) {
     q[m] = (...args: unknown[]) => {
       (calls[m] ??= []).push(args);
+      if (table) tableCalls.push({ table, method: m, args });
       return q;
     };
   }
@@ -51,6 +55,8 @@ function recording(
 let chatQueue: unknown[] = [];
 let depositsQueue: unknown[] = [];
 let notifQueue: unknown[] = [];
+let gameQueue: unknown[] = [];
+const tableCalls: { table: string; method: string; args: unknown[] }[] = [];
 const removedPaths: string[][] = [];
 const depositsUpdates: { update: unknown[][]; in: unknown[][] }[] = [];
 let listPages: { name: string }[][] = [];
@@ -68,14 +74,14 @@ vi.mock("@/lib/supabase/service", () => ({
     auth: { admin: { deleteUser: async () => ({ error: null }) } },
     from: (table: string) => {
       if (table === "admin_users") {
-        return recording({ data: ADMIN_ROW, error: null }, {});
+        return recording({ data: ADMIN_ROW, error: null }, {}, table);
       }
       if (table === "chat_messages") {
-        return recording(pop(chatQueue), {});
+        return recording(pop(chatQueue), {}, table);
       }
       if (table === "deposits") {
         const calls: Record<string, unknown[][]> = {};
-        const q = recording(pop(depositsQueue), calls);
+        const q = recording(pop(depositsQueue), calls, table);
         // Deposit updates (nulling references) are observed, not queued.
         const origUpdate = q["update"] as (...a: unknown[]) => unknown;
         q["update"] = (...args: unknown[]) => {
@@ -91,9 +97,12 @@ vi.mock("@/lib/supabase/service", () => ({
         return q;
       }
       if (table === "notifications") {
-        return recording(pop(notifQueue), {});
+        return recording(pop(notifQueue), {}, table);
       }
-      return recording({ data: [], error: null }, {});
+      if (table === "game_accounts") {
+        return recording(pop(gameQueue), {}, table);
+      }
+      return recording({ data: [], error: null }, {}, table);
     },
     storage: {
       from: () => ({
@@ -118,19 +127,21 @@ import {
 
 const PLAYER = "11111111-1111-4111-8111-111111111111";
 
-describe("clearPlayerChat storage cleanup (audit H7)", () => {
+describe("clearPlayerChat — clear everything except the player account", () => {
   beforeEach(() => {
     getUser.mockReset();
     session("admin-1");
     chatQueue = [];
     depositsQueue = [];
     notifQueue = [];
+    gameQueue = [];
+    tableCalls.length = 0;
     removedPaths.length = 0;
     depositsUpdates.length = 0;
     listPages = [];
   });
 
-  it("deletes both deposit and chat screenshots immediately, and nulls deposit references", async () => {
+  it("full clear deletes chat, game accounts, deposits, screenshots, tags, notes", async () => {
     chatQueue = [
       {
         data: [
@@ -139,15 +150,86 @@ describe("clearPlayerChat storage cleanup (audit H7)", () => {
         ],
         error: null,
       },
-      { data: [], error: null }, // row delete
+      { data: [], error: null }, // chat row delete
+    ];
+    depositsQueue = [
+      // deposit screenshot paths (one only on the deposit row)
+      {
+        data: [
+          { screenshot_path: "p1/dep.png" },
+          { screenshot_path: "p1/deposit-only.png" },
+        ],
+        error: null,
+      },
+      { data: [], error: null }, // deposit row delete
     ];
     await clearPlayerChat("admin-1", PLAYER);
-    expect(removedPaths).toEqual([["p1/dep.png", "p1/chat.png"]]);
-    expect(depositsUpdates).toHaveLength(1);
-    expect(depositsUpdates[0].update).toEqual([[{ screenshot_path: null }]]);
-    expect(depositsUpdates[0].in).toEqual([
-      ["screenshot_path", ["p1/dep.png", "p1/chat.png"]],
+    const deletedTables = tableCalls
+      .filter((c) => c.method === "delete")
+      .map((c) => c.table);
+    expect(deletedTables).toEqual([
+      "chat_messages",
+      "game_accounts",
+      "deposits",
+      "notifications",
+      "player_tags",
+      "player_notes",
+      "promotion_recipients",
     ]);
+    // Every delete is scoped to this player; the player row itself
+    // is never deleted.
+    for (const table of deletedTables) {
+      expect(
+        tableCalls.some(
+          (c) =>
+            c.table === table &&
+            c.method === "eq" &&
+            c.args[0] === "player_id" &&
+            c.args[1] === PLAYER,
+        ),
+      ).toBe(true);
+    }
+    expect(deletedTables).not.toContain("players");
+    // Screenshots from BOTH sources go immediately; no reference
+    // nulling — the deposit rows themselves are deleted.
+    expect(removedPaths).toEqual([
+      ["p1/dep.png", "p1/chat.png", "p1/deposit-only.png"],
+    ]);
+    expect(depositsUpdates).toHaveLength(0);
+  });
+
+  it("partial clear only deletes rows older than the cutoff", async () => {
+    await clearPlayerChat("admin-1", PLAYER, 5);
+    for (const table of [
+      "chat_messages",
+      "game_accounts",
+      "deposits",
+      "notifications",
+      "player_tags",
+      "player_notes",
+      "promotion_recipients",
+    ]) {
+      expect(
+        tableCalls.some((c) => c.table === table && c.method === "delete"),
+      ).toBe(true);
+      const lt = tableCalls.find(
+        (c) => c.table === table && c.method === "lt",
+      );
+      expect(lt?.args[0]).toBe("created_at");
+      const cutoffMs = Date.parse(lt?.args[1] as string);
+      const expected = Date.now() - 5 * 24 * 60 * 60 * 1000;
+      expect(Math.abs(cutoffMs - expected)).toBeLessThan(60_000);
+    }
+  });
+
+  it("a failed core delete throws a plain error, never silent", async () => {
+    gameQueue = [
+      { data: [], error: null }, // deleted-events lookup
+      { data: null, error: { message: "boom" } }, // game_accounts delete
+    ];
+    await expect(clearPlayerChat("admin-1", PLAYER)).rejects.toThrow(
+      "Could not clear history",
+    );
   });
 });
 
@@ -158,6 +240,8 @@ describe("runStorageCleanup retention sweeps (audit H7)", () => {
     chatQueue = [];
     depositsQueue = [];
     notifQueue = [];
+    gameQueue = [];
+    tableCalls.length = 0;
     removedPaths.length = 0;
     depositsUpdates.length = 0;
     listPages = [];
@@ -212,6 +296,8 @@ describe("deletePlayer prefix cleanup (audit H7)", () => {
     chatQueue = [];
     depositsQueue = [];
     notifQueue = [];
+    gameQueue = [];
+    tableCalls.length = 0;
     removedPaths.length = 0;
     depositsUpdates.length = 0;
     listPages = [[{ name: "a.png" }, { name: "b.png" }], []];

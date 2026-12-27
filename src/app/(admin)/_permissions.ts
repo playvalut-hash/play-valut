@@ -16,8 +16,8 @@ export const STAFF_PERMISSION_META: Array<{
   },
   {
     key: "chat_clear",
-    label: "Clear player chat",
-    hint: "Deletes a player's whole chat history. Cannot be undone.",
+    label: "Clear player history",
+    hint: "Deletes everything for a player — chat, game accounts, deposits, screenshots, tags and notes. Only the player account stays. Cannot be undone.",
   },
   {
     key: "shortcuts_manage",

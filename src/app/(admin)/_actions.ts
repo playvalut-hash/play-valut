@@ -833,7 +833,7 @@ export interface SuperAdminDashboard {
 const MODERATION_LABELS: Record<string, string> = {
   "player.block": "Blocked player",
   "player.unblock": "Unblocked player",
-  "player.clear_chat": "Cleared chat",
+  "player.clear_chat": "Cleared history",
   "player.delete": "Deleted player",
 };
 
@@ -3924,9 +3924,10 @@ export async function resetPlayerPassword(
  * decision / message share). Clearing a chat deletes its screenshots
  * IMMEDIATELY, both kinds, from storage and from the database references.
  * Sharp edge, recorded deliberately: clearing a player who has a PENDING
- * deposit deletes that deposit's proof too (the row stays, the screenshot
- * is gone, the player must resend). That is the user's explicit
- * instruction, not an oversight — do not "fix" it back.
+ * deposit deletes that deposit AND its proof too (2026-12-27: clear
+ * history removes everything except the player account itself). That
+ * is the user's explicit instruction, not an oversight — do not "fix"
+ * it back.
  */
 const SCREENSHOT_RETENTION_DAYS = 30;
 const STORAGE_REMOVE_CHUNK = 100;
@@ -4156,7 +4157,23 @@ export async function runStorageCleanup(adminId: string): Promise<{
   return { decided, chat, orphans: removed.length, capped };
 }
 
-/** Delete a player's ENTIRE chat history (accounts/deposits are kept). */
+/**
+ * Clear a player's history (user rule, 2026-12-27): EVERYTHING goes —
+ * chat messages (incl. account cards), game accounts, deposits and
+ * their screenshots, notifications, promotion history, tags and notes.
+ * Only the player account itself remains (login, profile, device /
+ * notification setup), plus the audit trail: the audit_log entry, the
+ * super-admin alert and the Sheet Log account_events deleted rows.
+ *
+ * Full clear (no olderThanDays) wipes all of it. A partial clear only
+ * deletes rows OLDER than the cutoff — recent chat, accounts and
+ * deposits stay, exactly as the confirmation wording promises.
+ *
+ * The deletes are separate statements (no cross-table transaction via
+ * PostgREST), so each one is checked and a failure throws a plain
+ * error the panel shows; re-running clear finishes whatever is left
+ * because every delete is scoped to this player and idempotent.
+ */
 export async function clearPlayerChat(
   adminId: string,
   playerId: string,
@@ -4168,6 +4185,10 @@ export async function clearPlayerChat(
     olderThanDays === undefined
       ? undefined
       : z.number().int().min(1).max(3650).parse(olderThanDays);
+  const cutoff =
+    days === undefined
+      ? null
+      : new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   const client = svc();
   const { data: target } = await client
     .from("players")
@@ -4178,70 +4199,90 @@ export async function clearPlayerChat(
     (target as { display_name: string | null } | null)?.display_name ??
     "Player";
 
-  // Shot paths in scope FIRST (audit H7, user decision 2026-10-24): the
-  // rows are about to disappear, and with them the only record of which
-  // objects to delete. Clearing deletes the screenshots IMMEDIATELY, both
-  // deposit proofs and chat images — not after 30 days.
+  // Screenshot paths in scope FIRST (audit H7, user decision
+  // 2026-10-24): the rows are about to disappear, and with them the
+  // only record of which objects to delete. Both sources: chat shot
+  // messages AND deposit rows (a deposit proof may have no chat shot,
+  // and the deposit row itself is deleted by this clear now).
   let shotQuery = client
     .from("chat_messages")
     .select("body")
     .eq("player_id", playerId)
     .eq("kind", "shot");
-  if (days !== undefined) {
-    shotQuery = shotQuery.lt(
-      "created_at",
-      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
-    );
+  let depositShotQuery = client
+    .from("deposits")
+    .select("screenshot_path")
+    .eq("player_id", playerId)
+    .not("screenshot_path", "is", null);
+  if (cutoff) {
+    shotQuery = shotQuery.lt("created_at", cutoff);
+    depositShotQuery = depositShotQuery.lt("created_at", cutoff);
   }
-  const { data: shots } = await shotQuery;
-  const paths = shotPaths((shots ?? []) as Array<{ body: unknown }>);
+  const [{ data: shots }, { data: depositShots }] = await Promise.all([
+    shotQuery,
+    depositShotQuery,
+  ]);
+  const paths = [
+    ...shotPaths((shots ?? []) as Array<{ body: unknown }>),
+    ...((depositShots ?? []) as Array<{ screenshot_path: string | null }>)
+      .map((d) => d.screenshot_path)
+      .filter((p): p is string => typeof p === "string" && p.length > 0),
+  ];
 
-  // Clear EVERYTHING (deposit/game-account ROWS are kept either way).
-  if (days === undefined) {
-    const { error } = await client
-      .from("chat_messages")
+  // Sheet Log deleted events BEFORE the game-account rows go — the
+  // log is the permanent record that these accounts existed.
+  const accountsCleared = await logPlayerAccountsDeleted(client, playerId, {
+    createdBefore: cutoff ?? undefined,
+  });
+
+  // Every history table, scoped to this player (+ cutoff on partial).
+  // promotion_recipients may not exist pre-migration 0039 — that one
+  // delete fails soft, the rest are core schema and must succeed.
+  const historyTables = [
+    "chat_messages",
+    "game_accounts",
+    "deposits",
+    "notifications",
+    "player_tags",
+    "player_notes",
+  ] as const;
+  for (const table of historyTables) {
+    let query = client.from(table).delete().eq("player_id", playerId);
+    if (cutoff) query = query.lt("created_at", cutoff);
+    const { error } = await query;
+    if (error) throw new Error("Could not clear history");
+  }
+  try {
+    let promoQuery = client
+      .from("promotion_recipients")
       .delete()
       .eq("player_id", playerId);
-    if (error) throw new Error("Could not clear chat");
-    await client.from("notifications").delete().eq("player_id", playerId);
-    await audit(adminId, "player.clear_chat", `${playerId}:all`);
-  } else {
-    // Partial clear (Build 55): only rows OLDER than the cutoff are deleted
-    // from the database — the recent days stay in chat and in the DB.
-    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-    const { error } = await client
-      .from("chat_messages")
-      .delete()
-      .eq("player_id", playerId)
-      .lt("created_at", cutoff);
-    if (error) throw new Error("Could not clear chat");
-    await client
-      .from("notifications")
-      .delete()
-      .eq("player_id", playerId)
-      .lt("created_at", cutoff);
-    await audit(adminId, "player.clear_chat", `${playerId}:older_than_${days}d`);
+    if (cutoff) promoQuery = promoQuery.lt("created_at", cutoff);
+    await promoQuery;
+  } catch {
+    // Pre-0039: no promotion history exists to clear.
   }
 
-  // Storage, best-effort after the rows are gone: delete the objects and
-  // null the deposit references that pointed at them (a cleared pending
-  // deposit keeps its row but loses its proof — see the H7 decision note).
+  // Storage objects last, best-effort: rows are already gone, and any
+  // leftover object is caught by the orphan sweep. No deposit
+  // reference nulling — the deposit rows themselves were deleted.
   if (paths.length > 0) {
-    const removed = await removeScreenshotObjects(paths);
-    if (removed.length > 0) {
-      await client
-        .from("deposits")
-        .update({ screenshot_path: null })
-        .eq("player_id", playerId)
-        .in("screenshot_path", removed);
-    }
+    await removeScreenshotObjects(paths);
   }
+
+  await audit(
+    adminId,
+    "player.clear_chat",
+    `${playerId}:${cutoff ? `older_than_${days}d` : "all"} accounts=${accountsCleared}`,
+  );
   await alertSuperAdmin({
     actorId: adminId,
     kind: "chat_cleared",
     playerId,
     playerName: targetName,
-    verb: "cleared the chat of",
+    verb: cutoff
+      ? `cleared history older than ${days} days of`
+      : "cleared all history of",
   });
 }
 

@@ -5,6 +5,7 @@ import { getBranding } from "../../_branding-server";
 import { getTickerState, signOut } from "./_actions";
 import GuestBanner from "./_guest-banner";
 import PresenceHeartbeat from "./_presence";
+import HistoryLiveSync from "./_history-live-sync";
 import NotifySetup from "./_notify-setup";
 import Tabs from "./_tabs";
 import { DesktopOffersRail, MobileOffersTicker } from "./_offers-ticker";
@@ -121,6 +122,7 @@ export default async function PlayerLayout({
         </main>
         <DesktopOffersRail initial={initialTicker} />
         <PresenceHeartbeat />
+        <HistoryLiveSync playerId={blockedInfo.playerId} />
         <NotifySetup playerId={blockedInfo.playerId} />
       </div>
     </div>
