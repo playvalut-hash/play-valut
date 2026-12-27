@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { playNotifySound } from "@/lib/notify-sounds";
+import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
 import { adminHeartbeat, getNotifications, getUnreadNotificationCount } from "../../_actions";
@@ -37,6 +38,39 @@ async function fetchFirstNotificationPage() {
     getUnreadNotificationCount(),
   ]);
   return { rows, count };
+}
+
+
+/** Desktop alert via the service worker when available — it shows
+ *  reliably while minimized/behind, and renotify re-alerts on repeat
+ *  messages. Falls back to the Notification constructor. */
+async function showDesktopAlert(
+  title: string,
+  body: string,
+  tag: string,
+  playerId: string,
+  router: { push: (href: string) => void },
+) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration("/");
+    if (reg) {
+      await reg.showNotification(title, {
+        body,
+        tag,
+        renotify: true,
+        icon: "/icons/icon-192.png",
+        data: { url: playerId ? `/admin?player=${playerId}` : "/admin" },
+      } as NotificationOptions);
+      return;
+    }
+  } catch { /* fall through */ }
+  const n = new Notification(title, { body, tag, icon: "/icons/icon-192.png" });
+  n.onclick = () => {
+    window.focus();
+    if (playerId) router.push(`/admin?player=${playerId}`);
+    n.close();
+  };
 }
 
 export default function AdminShell({
@@ -115,7 +149,7 @@ export default function AdminShell({
       }
     }
     void initial();
-    const iv = setInterval(() => void refreshNotifications(), 30_000);
+    const iv = setInterval(() => void refreshNotifications(), 10_000);
     return () => {
       cancelled = true;
       clearInterval(iv);
@@ -125,6 +159,12 @@ export default function AdminShell({
   // even when this window is minimized or behind another profile.
   // Clicking the notification lands straight on that player's chat.
   const alertedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    // SW registration for reliable minimized desktop alerts.
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }
+  }, []);
   useEffect(() => {
     let channel: { unsubscribe: () => void } | null = null;
     async function setup() {
@@ -145,7 +185,7 @@ export default function AdminShell({
               const playerId = String(rec.player_id ?? "");
               // Already looking at this chat? No alert needed.
               const here = new URLSearchParams(window.location.search).get("player");
-              if (!document.hidden && document.hasFocus() && here === playerId) return;
+              if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === playerId })) return;
               playNotifySound();
               void refreshNotifications();
               if ("Notification" in window && Notification.permission === "granted") {
@@ -153,15 +193,7 @@ export default function AdminShell({
                   rec.kind === "text" && typeof rec.body === "string"
                     ? rec.body.slice(0, 120)
                     : "New message from a player";
-                const n = new Notification("PlayVault — new message", {
-                  body,
-                  tag: `pv-${playerId}`,
-                });
-                n.onclick = () => {
-                  window.focus();
-                  if (playerId) router.push(`/admin?player=${playerId}`);
-                  n.close();
-                };
+                void showDesktopAlert("PlayVault — new message", body, chatAlertTag(playerId), playerId, router);
               }
             },
           )
@@ -181,15 +213,7 @@ export default function AdminShell({
               void refreshNotifications();
               const playerId = String(rec.player_id ?? "");
               if ("Notification" in window && Notification.permission === "granted") {
-                const n = new Notification("PlayVault — new deposit", {
-                  body: `Deposit request $${String(rec.amount ?? "")} — screenshot waiting`,
-                  tag: `pv-deposit-${playerId}`,
-                });
-                n.onclick = () => {
-                  window.focus();
-                  if (playerId) router.push(`/admin?player=${playerId}`);
-                  n.close();
-                };
+                void showDesktopAlert("PlayVault — new deposit", `Deposit request $${String(rec.amount ?? "")} — screenshot waiting`, `pv-deposit-${playerId}`, playerId, router);
               }
             },
           )

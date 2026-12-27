@@ -29,29 +29,29 @@ export default async function PlayerLayout({
   // Blocked check, ticker and branding are independent — fetch in
   // parallel so the shell paints after one round trip, not three
   // (speed rule 2026-12-24).
-  const [blocked, ticker, branding] = await Promise.all([
+  const [blockedInfo, ticker, branding] = await Promise.all([
     (async () => {
       try {
         const supabase = await createClient();
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (!user) return false;
+        if (!user) return { blocked: false, playerId: null as string | null };
         const { data } = await createServiceClient()
           .from("players")
           .select("is_blocked")
           .eq("id", user.id)
           .single();
-        return data?.is_blocked === true;
+        return { blocked: data?.is_blocked === true, playerId: user.id };
       } catch {
-        return false; // never lock everyone out on a lookup hiccup
+        return { blocked: false, playerId: null as string | null }; // never lock everyone out on a lookup hiccup
       }
     })(),
     getTickerState(),
     getBranding(),
   ]);
 
-  if (blocked) {
+  if (blockedInfo.blocked) {
     return (
       <div className="flex min-h-dvh justify-center bg-near-black">
         <div className="flex w-full max-w-[440px] flex-col items-center justify-center bg-bg px-8 text-center md:max-w-none">
@@ -121,7 +121,7 @@ export default async function PlayerLayout({
         </main>
         <DesktopOffersRail initial={initialTicker} />
         <PresenceHeartbeat />
-        <NotifySetup />
+        <NotifySetup playerId={blockedInfo.playerId} />
       </div>
     </div>
   );

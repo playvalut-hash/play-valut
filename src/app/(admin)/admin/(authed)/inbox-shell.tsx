@@ -662,7 +662,7 @@ export default function InboxShell({
     overviewTimerRef.current = setTimeout(() => {
       overviewTimerRef.current = null;
       void refreshOverview();
-    }, 1500);
+    }, 400);
   }, [refreshOverview]);
 
   const scheduleSelected = useCallback(() => {
@@ -681,7 +681,8 @@ export default function InboxShell({
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
         const onEvent = (table: string) => (payload: { new?: unknown; old?: unknown }) => {
-          if (document.hidden) return;
+          // NEVER drop hidden-tab events (2026-12-26 bug): minimized /
+          // other-tab admin missed messages until manual return.
           const rec = (payload.new ?? payload.old) as
             | { player_id?: string }
             | undefined;
@@ -717,12 +718,12 @@ export default function InboxShell({
       }
     }
     void setup();
+    // Fallback poll runs even hidden (Chrome throttles it anyway);
+    // realtime above is the fast path.
     const poll = setInterval(() => {
-      if (!document.hidden) {
-        void refreshOverview();
-        void refreshSelected();
-      }
-    }, 10000);
+      void refreshOverview();
+      void refreshSelected();
+    }, 5000);
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         void refreshOverview();

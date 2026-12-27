@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 
 import { shouldShowNotifyBanner } from "@/lib/notify-banner";
+import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
 
 import {
   reportNotifyState,
@@ -202,7 +203,7 @@ export async function promptInstall(): Promise<{ ok: boolean; error?: string }> 
   };
 }
 
-export default function NotifySetup() {
+export default function NotifySetup({ playerId }: { playerId?: string | null }) {
   const [showBanner, setShowBanner] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -285,6 +286,58 @@ export default function NotifySetup() {
     };
   }, []);
 
+
+  // Admin-reply desktop alert (2026-12-26): realtime INSERT from
+  // support alerts sound-free via SW notification in every state
+  // except looking at the chat in foreground. Same tag as the web
+  // push, so the two replace instead of duplicating.
+  useEffect(() => {
+    if (!playerId) return;
+    let channel: { unsubscribe: () => void } | null = null;
+    const seen = new Set<string>();
+    void (async () => {
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        channel = supabase
+          .channel(`player-alerts:${playerId}`)
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "chat_messages", filter: `player_id=eq.${playerId}` },
+            (payload: { new?: Record<string, unknown> }) => {
+              const rec = payload.new;
+              if (!rec || rec.sender !== "admin") return;
+              const id = String(rec.id ?? "");
+              if (id && seen.has(id)) return;
+              if (id) seen.add(id);
+              const viewingChat = window.location.pathname.startsWith("/app/chat");
+              if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: viewingChat })) return;
+              if (!("Notification" in window) || Notification.permission !== "granted") return;
+              const bodyObj = (rec.body ?? {}) as { text?: unknown };
+              const body = rec.kind === "text" && typeof bodyObj.text === "string"
+                ? bodyObj.text.slice(0, 140)
+                : "You have a new message from PlayVault support.";
+              void (async () => {
+                try {
+                  const reg = await navigator.serviceWorker?.getRegistration("/");
+                  if (reg) {
+                    await reg.showNotification("PlayVault support", {
+                      body, tag: chatAlertTag(playerId), renotify: true,
+                      icon: "/icons/icon-192.png", data: { url: "/app/chat" },
+                    } as NotificationOptions);
+                    return;
+                  }
+                } catch { /* fall through */ }
+                const n = new Notification("PlayVault support", { body, tag: chatAlertTag(playerId) });
+                n.onclick = () => { window.focus(); window.location.href = "/app/chat"; n.close(); };
+              })();
+            },
+          )
+          .subscribe() as unknown as { unsubscribe: () => void };
+      } catch { /* push still covers closed tabs */ }
+    })();
+    return () => channel?.unsubscribe();
+  }, [playerId]);
 
   if (!showBanner) return null;
 

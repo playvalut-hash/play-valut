@@ -24,7 +24,7 @@ self.addEventListener("push", (event) => {
     body: data.body || "You have a new message from PlayVault support.",
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
-    tag: data.promoId ? "promo-" + data.promoId : "playvault",
+    tag: data.tag || (data.promoId ? "promo-" + data.promoId : "playvault"),
     renotify: true,
     data: {
       url: data.url || "/app/chat",
@@ -57,7 +57,7 @@ self.addEventListener("notificationclick", (event) => {
       .then((clients) => {
         for (const client of clients) {
           const clientUrl = new URL(client.url);
-          if (clientUrl.pathname.startsWith("/app")) {
+          if (clientUrl.pathname.startsWith("/app") || clientUrl.pathname.startsWith("/admin")) {
             if ("navigate" in client) client.navigate(url);
             return client.focus();
           }

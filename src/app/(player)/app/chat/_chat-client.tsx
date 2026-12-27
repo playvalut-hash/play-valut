@@ -1325,8 +1325,8 @@ export default function ChatClient({
   // window/tab cover anything it might miss (Build 54).
   useEffect(() => {
     const poll = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 15000);
+      void refresh();
+    }, 5000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };

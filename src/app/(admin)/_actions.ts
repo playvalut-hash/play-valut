@@ -24,6 +24,7 @@ import { maskEmail } from "@/lib/email";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { validateImageFile } from "@/lib/uploads";
 import { background } from "@/lib/background";
+import { pushToPlayer } from "@/lib/push-to-player";
 import { compareInboxPlayers } from "@/lib/inbox-order";
 import {
   logAccountEvent,
@@ -1915,6 +1916,15 @@ async function insertAdminText(
     is_read_by_admin: true,
   });
   if (error) throw new Error("Could not send message");
+  // Player push (2026-12-26): admin replies must reach a minimized /
+  // closed player tab, not just promotions. Background, fail-soft.
+  void background(async () => {
+    await pushToPlayer(svc() as never, playerId, {
+      title: "PlayVault support",
+      body: text,
+      url: "/app/chat",
+    });
+  });
 }
 
 /** Admin sends a free-text message in the thread. */
@@ -1977,6 +1987,7 @@ export async function sendGamesList(
   });
   if (error) throw new Error("Could not send game list");
   await audit(adminId, "chat.send_games_list", playerId);
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Choose your game — support sent you the games list.", url: "/app/chat" }); });
 }
 
 /** SEND bar: push the full active payment-methods list to the player's chat.
@@ -2011,6 +2022,7 @@ export async function sendPayList(
   });
   if (error) throw new Error("Could not send payment list");
   await audit(adminId, "chat.send_pay_list", playerId);
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Support sent you payment methods.", url: "/app/chat" }); });
 }
 
 /**
@@ -2049,6 +2061,7 @@ export async function sendActivationCard(
   });
   if (error) throw new Error("Could not send activation card");
   await audit(adminId, "chat.send_activation_card", playerId);
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Activate your PlayVault account.", url: "/app/chat" }); });
 }
 
 /** SEND bar: push ONE payment method's detail card straight to the chat —
