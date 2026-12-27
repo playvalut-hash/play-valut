@@ -37,15 +37,37 @@ export default async function PlayerLayout({
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (!user) return { blocked: false, playerId: null as string | null };
+        if (!user)
+          return {
+            blocked: false,
+            playerId: null as string | null,
+            isGuest: true,
+          };
         const { data } = await createServiceClient()
           .from("players")
-          .select("is_blocked")
+          .select("is_blocked, email")
           .eq("id", user.id)
           .single();
-        return { blocked: data?.is_blocked === true, playerId: user.id };
+        return {
+          blocked: data?.is_blocked === true,
+          playerId: user.id,
+          // Guest marker is player.email === null (anonymous auth
+          // user has no email either). Guests never get the
+          // notification banner — Activate account is their only
+          // prompt (2026-12-27).
+          isGuest:
+            user.is_anonymous === true ||
+            !user.email ||
+            data?.email === null,
+        };
       } catch {
-        return { blocked: false, playerId: null as string | null }; // never lock everyone out on a lookup hiccup
+        // Never lock everyone out on a lookup hiccup; hide the
+        // notification banner until we know who this is.
+        return {
+          blocked: false,
+          playerId: null as string | null,
+          isGuest: true,
+        };
       }
     })(),
     getTickerState(),
@@ -123,7 +145,10 @@ export default async function PlayerLayout({
         <DesktopOffersRail initial={initialTicker} />
         <PresenceHeartbeat />
         <HistoryLiveSync playerId={blockedInfo.playerId} />
-        <NotifySetup playerId={blockedInfo.playerId} />
+        <NotifySetup
+          playerId={blockedInfo.playerId}
+          isGuest={blockedInfo.isGuest}
+        />
       </div>
     </div>
   );

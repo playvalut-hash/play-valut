@@ -8,13 +8,19 @@
  * it, because the browser will not prompt again anyway; if the
  * player later allows notifications in browser settings the live
  * permission check takes over.
+ *
+ * Guests (player.email === null, 2026-12-27) never see this banner:
+ * their only prompt is Activate account. It appears once they have
+ * registered, like every other player.
  */
 export function shouldShowNotifyBanner(state: {
   permission: NotificationPermission | null;
   installed: boolean;
   dismissed: boolean;
   grantedSeen: boolean;
+  isGuest?: boolean;
 }): boolean {
+  if (state.isGuest) return false;
   if (state.grantedSeen) return false;
   if (state.permission === "granted") return false;
   if (state.permission === "denied") return false;

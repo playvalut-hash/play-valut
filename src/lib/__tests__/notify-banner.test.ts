@@ -7,11 +7,19 @@ const base = {
   installed: false,
   dismissed: false,
   grantedSeen: false,
+  isGuest: false,
 };
 
 describe("shouldShowNotifyBanner", () => {
   it("shows while permission is undecided", () => {
     expect(shouldShowNotifyBanner(base)).toBe(true);
+  });
+
+  it("never shows for guests, only Activate account does", () => {
+    expect(shouldShowNotifyBanner({ ...base, isGuest: true })).toBe(false);
+    expect(
+      shouldShowNotifyBanner({ ...base, isGuest: true, permission: null }),
+    ).toBe(false);
   });
 
   it("never shows again once granted, even if not installed", () => {

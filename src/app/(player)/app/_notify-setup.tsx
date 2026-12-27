@@ -63,12 +63,13 @@ function markGranted() {
   }
 }
 
-function bannerAllowed(): boolean {
+function bannerAllowed(isGuest: boolean): boolean {
   return shouldShowNotifyBanner({
     permission: permissionNow(),
     installed: isInstalled(),
     dismissed: bannerDismissed(),
     grantedSeen: grantSeen(),
+    isGuest,
   });
 }
 
@@ -203,7 +204,15 @@ export async function promptInstall(): Promise<{ ok: boolean; error?: string }> 
   };
 }
 
-export default function NotifySetup({ playerId }: { playerId?: string | null }) {
+export default function NotifySetup({
+  playerId,
+  isGuest = false,
+}: {
+  playerId?: string | null;
+  /** Guests (player.email === null) never see the banner — only
+   *  Activate account. Registered players only (2026-12-27). */
+  isGuest?: boolean;
+}) {
   const [showBanner, setShowBanner] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -219,7 +228,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
       // Install prompt often arrives after first paint — surface the
       // banner then too, but never after a grant or a dismissal.
       // (This event re-firing on every screen was the repeat bug.)
-      if (bannerAllowed()) setShowBanner(true);
+      if (bannerAllowed(isGuest)) setShowBanner(true);
     };
     const onInstalled = () => {
       window.__pvInstallPrompt = null;
@@ -276,7 +285,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
       }
 
       if (cancelled) return;
-      if (bannerAllowed()) setShowBanner(true);
+      if (bannerAllowed(isGuest)) setShowBanner(true);
     })();
 
     return () => {
@@ -284,7 +293,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [isGuest]);
 
 
   // Admin-reply desktop alert (2026-12-26): NO notification while
@@ -341,7 +350,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
     return () => channel?.unsubscribe();
   }, [playerId]);
 
-  if (!showBanner) return null;
+  if (isGuest || !showBanner) return null;
 
   const dismiss = () => {
     try {
