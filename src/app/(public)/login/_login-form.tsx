@@ -53,10 +53,8 @@ export default function LoginForm({
   const [showConfirm, setShowConfirm] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SignupErrors>({});
   const [busy, setBusy] = useState<null | "email" | "google" | "guest" | "resend">(null);
-  // Confirmation-link flow for now: the email code returns later,
-  // after custom SMTP (Resend) lets the template show a code. Until
-  // then the player must never be asked for a code that the default
-  // Supabase email does not contain — link only.
+  // Confirmation-link flow: the default Supabase email carries a
+  // confirmation link, so that is the only verification step shown.
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const loading = busy !== null;
   const [error, setError] = useState<string | null>(null);
@@ -154,8 +152,7 @@ export default function LoginForm({
         router.refresh();
         return;
       }
-      // Confirmation is on: the default Supabase email carries a
-      // confirmation LINK (a code needs custom SMTP — later).
+      // Confirmation is on: the email carries a confirmation link.
       setMode("signin");
       setConfirmEmail(email.trim());
       setNotice(

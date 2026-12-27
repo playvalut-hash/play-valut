@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyAuthError, friendlyOtpError, fullName, normalizeOtpCode, validateOtpCode, validateSignup } from "../auth-form";
+import { friendlyAuthError, fullName, validateSignup } from "../auth-form";
 
 const good = {
   firstName: "Ali",
@@ -64,21 +64,10 @@ describe("friendlyAuthError", () => {
   });
 });
 
-describe("email OTP code", () => {
-  it("keeps only 6 digits", () => {
-    expect(normalizeOtpCode("12 34-56 78")).toBe("123456");
-    expect(normalizeOtpCode("abc")).toBe("");
-  });
-  it("validates code plainly", () => {
-    expect(validateOtpCode("")).toContain("6-digit");
-    expect(validateOtpCode("123")).toContain("6 digits");
-    expect(validateOtpCode("123456")).toBeNull();
-  });
-  it("explains wrong and expired codes", () => {
-    expect(friendlyOtpError("Token has expired")).toContain("expired");
-    expect(friendlyOtpError("Invalid token")).toContain("not correct");
-  });
-  it("email-not-confirmed points to the confirmation link (code dormant until Resend)", () => {
-    expect(friendlyAuthError("Email not confirmed", "signin")).toContain("confirmation link");
+describe("confirmation link flow", () => {
+  it("email-not-confirmed points to the confirmation link, never a code", () => {
+    const msg = friendlyAuthError("Email not confirmed", "signin");
+    expect(msg).toContain("confirmation link");
+    expect(msg.toLowerCase()).not.toContain("code");
   });
 });
