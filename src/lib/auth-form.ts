@@ -44,7 +44,7 @@ export function friendlyAuthError(message: string, mode: AuthMode): string {
   if (m.includes("invalid login credentials"))
     return "Invalid email or password. Please try again.";
   if (m.includes("email not confirmed"))
-    return "Please verify your email first — enter the 6-digit code we sent you.";
+    return "Please verify your email first — tap the confirmation link we emailed you, then sign in.";
   if (m.includes("password") && (m.includes("weak") || m.includes("short") || m.includes("least")))
     return "Password is too weak. Use at least 6 characters.";
   if (m.includes("invalid email") || m.includes("unable to validate email"))
@@ -56,7 +56,9 @@ export function friendlyAuthError(message: string, mode: AuthMode): string {
     : "Could not sign you in. Please try again.";
 }
 
-/** Keep only digits, max 6 — the email verification code. */
+/** Dormant for now: email-code verification returns after custom SMTP
+ *  (Resend) is set up — until then signup uses the confirmation link.
+ *  Keep only digits, max 6 — the email verification code. */
 export function normalizeOtpCode(value: string): string {
   return value.replace(/\D/g, "").slice(0, 6);
 }

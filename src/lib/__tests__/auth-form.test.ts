@@ -78,7 +78,7 @@ describe("email OTP code", () => {
     expect(friendlyOtpError("Token has expired")).toContain("expired");
     expect(friendlyOtpError("Invalid token")).toContain("not correct");
   });
-  it("email-not-confirmed points to the code, not a link", () => {
-    expect(friendlyAuthError("Email not confirmed", "signin")).toContain("6-digit code");
+  it("email-not-confirmed points to the confirmation link (code dormant until Resend)", () => {
+    expect(friendlyAuthError("Email not confirmed", "signin")).toContain("confirmation link");
   });
 });
