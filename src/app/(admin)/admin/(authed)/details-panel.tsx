@@ -70,18 +70,27 @@ function Collapsible({
   count,
   defaultOpen = false,
   attention = false,
+  openEvent,
   children,
 }: {
   title: string;
   count?: number;
   defaultOpen?: boolean;
   attention?: boolean;
+  /** Window event that force-opens this section (e.g. View existing account). */
+  openEvent?: string;
   children: React.ReactNode;
 }) {
   // null = user ne abhi toggle nahi kiya → default/attention decide karega.
   // Ek dafa toggle karne ke baad user ki choice hi chalegi.
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? (defaultOpen || attention);
+  useEffect(() => {
+    if (!openEvent) return;
+    const onOpen = () => setUserOpen(true);
+    window.addEventListener(openEvent, onOpen);
+    return () => window.removeEventListener(openEvent, onOpen);
+  }, [openEvent]);
 
   return (
     <div
@@ -287,6 +296,21 @@ function AccountCard({
   // Optimistic status: flips to "active" the moment Approve is tapped.
   const [optimisticActive, setOptimisticActive] = useState(false);
   const displayStatus = optimisticActive ? "active" : account.status;
+  // View existing account (2026-12-26): expand this card and scroll it
+  // into view so the agent lands on the account, Resend included.
+  useEffect(() => {
+    const onView = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== account.id) return;
+      setExpanded(true);
+      requestAnimationFrame(() => {
+        document
+          .getElementById(`account-card-${account.id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    };
+    window.addEventListener("pv:view-account", onView);
+    return () => window.removeEventListener("pv:view-account", onView);
+  }, [account.id]);
 
   async function approve() {
     if (approving) return;
@@ -374,7 +398,10 @@ function AccountCard({
   }
 
   return (
-    <div className="rounded-xl border border-surface-border bg-navy p-3">
+    <div
+      id={`account-card-${account.id}`}
+      className="rounded-xl border border-surface-border bg-navy p-3"
+    >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
@@ -440,24 +467,6 @@ function AccountCard({
                           window.dispatchEvent(
                             new CustomEvent("pv:jump-account", { detail: account.id }),
                           ),
-                      },
-                      {
-                        label: "Copy format",
-                        run: async () => {
-                          let pw = "";
-                          try {
-                            pw = (await decryptAccountPassword(admin.id, account.id)) ?? "";
-                          } catch {
-                            pw = "";
-                          }
-                          try {
-                            await navigator.clipboard.writeText(
-                              `${account.gameName}\nUsername: ${account.username}\nPassword: ${pw}`,
-                            );
-                          } catch {
-                            // noop
-                          }
-                        },
                       },
                       { label: resending ? "Sending…" : "Resend card", run: doResend },
                       { label: "Edit", run: () => setEditing(true) },
@@ -949,6 +958,8 @@ export default function DetailsPanel({
   const [selectedGame, setSelectedGame] = useState(games[0]?.id ?? "");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [existingBusy, setExistingBusy] = useState<string | null>(null);
+  const [existingNotice, setExistingNotice] = useState<string | null>(null);
   // Only games the player does NOT already have can be created (Build 62).
   const creatableGames = games.filter(
     (g) => !detail.accounts.some((a) => a.gameId === g.id),
@@ -1364,6 +1375,7 @@ export default function DetailsPanel({
           account request (status "creating") is waiting for approval. */}
       <Collapsible
         title="Game accounts"
+        openEvent="pv:open-accounts"
         count={detail.accounts.length}
         attention={detail.accounts.some((a) => a.status === "creating")}
       >
@@ -1410,9 +1422,40 @@ export default function DetailsPanel({
       {/* Create game account — minimized by default */}
       <Collapsible title="Create game account">
         {creatableGames.length === 0 ? (
-          <p className="text-[12px] leading-relaxed text-text-muted">
-            This player already has an account for every game.
-          </p>
+          <>
+            <p className="text-[12px] leading-relaxed text-text-muted">
+              This player already has an account for every game.
+            </p>
+            <div className="mt-2 space-y-1.5">
+              {detail.accounts
+                .filter((a) => !a.id.startsWith("optimistic-"))
+                .map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center gap-2 rounded-lg border border-surface-border bg-navy px-3 py-2"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
+                      {a.gameName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent("pv:open-accounts"));
+                        window.dispatchEvent(
+                          new CustomEvent("pv:view-account", { detail: a.id }),
+                        );
+                        window.dispatchEvent(
+                          new CustomEvent("pv:jump-account", { detail: a.id }),
+                        );
+                      }}
+                      className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
+                    >
+                      View
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </>
         ) : (
           <>
             <div className="flex gap-2">
@@ -1501,6 +1544,76 @@ export default function DetailsPanel({
                 {creating ? "…" : "Create"}
               </button>
             </div>
+
+            {/* Already-owned games (2026-12-26): View jumps straight to
+                the existing account card (section opens, card expands,
+                chat card highlights) and Resend sends that same card
+                again — no closing Create and hunting in Accounts. */}
+            {detail.accounts.filter((a) => !a.id.startsWith("optimistic-")).length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                  Already has account
+                </p>
+                {detail.accounts
+                  .filter((a) => !a.id.startsWith("optimistic-"))
+                  .map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex items-center gap-2 rounded-lg border border-surface-border bg-navy px-3 py-2"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
+                        {a.gameName}
+                        <span className="ml-2 font-mono text-[12px] font-normal text-text-muted">
+                          {a.username}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.dispatchEvent(new CustomEvent("pv:open-accounts"));
+                          window.dispatchEvent(
+                            new CustomEvent("pv:view-account", { detail: a.id }),
+                          );
+                          window.dispatchEvent(
+                            new CustomEvent("pv:jump-account", { detail: a.id }),
+                          );
+                        }}
+                        className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        disabled={existingBusy === a.id}
+                        onClick={async () => {
+                          setExistingBusy(a.id);
+                          setExistingNotice(null);
+                          setCreateError(null);
+                          try {
+                            const res = await resendGameAccountCard(admin.id, a.id);
+                            if (res.ok) {
+                              setExistingNotice(`${a.gameName} account card sent again.`);
+                              void onMutated?.();
+                            } else {
+                              setCreateError(res.error ?? "Could not send account card");
+                            }
+                          } finally {
+                            setExistingBusy(null);
+                          }
+                        }}
+                        className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-40"
+                      >
+                        {existingBusy === a.id ? "Sending…" : "Resend"}
+                      </button>
+                    </div>
+                  ))}
+                {existingNotice && (
+                  <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[12px] text-emerald-300">
+                    {existingNotice}
+                  </p>
+                )}
+              </div>
+            )}
             {createError && (
               <p role="alert" className="mt-2 text-[12px] font-medium text-red-400">
                 {createError}

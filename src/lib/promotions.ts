@@ -43,6 +43,15 @@ export interface PromoChannels {
   email: boolean;
 }
 
+/**
+ * Bulk promotion MUST land in every recipient's chat, visible on both
+ * admin and customer side (user rule 2026-12-26) — inbox is not an
+ * optional channel, whatever the client sent.
+ */
+export function normalizeChannels(channels: PromoChannels): PromoChannels {
+  return { ...channels, inbox: true };
+}
+
 export type NotifyStatus =
   | "unknown"
   | "granted"

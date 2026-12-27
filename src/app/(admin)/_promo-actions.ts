@@ -118,6 +118,7 @@ export async function sendPromotion(
       promotionId: string;
       recipients: number;
       inboxSent: number;
+      inboxFailed: number;
       pushSent: number;
       pushFailed: number;
       pushNote: string | null;

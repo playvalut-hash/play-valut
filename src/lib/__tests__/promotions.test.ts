@@ -7,6 +7,7 @@ import {
   emailEligible,
   eventForObservation,
   filterAudience,
+  normalizeChannels,
   firstName,
   parseChip,
   personalize,
@@ -208,5 +209,14 @@ describe("summarizeRecipients", () => {
       chatted: 1,
       unsubscribed: 1,
     });
+  });
+});
+
+describe("normalizeChannels", () => {
+  it("forces inbox on so promotion shows in every chat, both sides", () => {
+    expect(normalizeChannels({ inbox: false, push: true, email: false })).toEqual({
+      inbox: true, push: true, email: false,
+    });
+    expect(normalizeChannels({ inbox: false, push: false, email: false }).inbox).toBe(true);
   });
 });

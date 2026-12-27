@@ -130,7 +130,7 @@ export default function PromotionsManager({
       }
       const parts = [
         `Promotion sent to ${result.recipients} players.`,
-        channels.inbox ? `Inbox: ${result.inboxSent}.` : null,
+        `Inbox: ${result.inboxSent} chat messages${result.inboxFailed ? ` (${result.inboxFailed} failed)` : ""}.`,
         channels.push
           ? `Push: ${result.pushSent} delivered${result.pushFailed ? `, ${result.pushFailed} failed` : ""}.`
           : null,
@@ -270,7 +270,7 @@ export default function PromotionsManager({
               <div className="mt-2 space-y-2">
                 {(
                   [
-                    ["inbox", "Chat inbox message", "lands at the bottom of their thread"],
+                    ["inbox", "Chat inbox message (always on)", "shows in every customer chat, admin and customer side"],
                     ["push", "Push notification", "only players who allowed notifications"],
                     ["email", "Email", "registered + chatted before, throttled batches, unsubscribe link"],
                   ] as const
@@ -278,7 +278,8 @@ export default function PromotionsManager({
                   <label key={key} className="flex cursor-pointer items-start gap-2.5 text-sm text-text-primary">
                     <input
                       type="checkbox"
-                      checked={channels[key]}
+                      checked={key === "inbox" ? true : channels[key]}
+                      disabled={key === "inbox"}
                       onChange={(e) =>
                         setChannels((c) => ({ ...c, [key]: e.target.checked }))
                       }

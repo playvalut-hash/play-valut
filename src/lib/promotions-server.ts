@@ -17,6 +17,7 @@ import {
   escapeHtml,
   eventForObservation,
   filterAudience,
+  normalizeChannels,
   personalize,
   promoDayGuard,
   reducePermissionEvents,
@@ -311,6 +312,7 @@ export type SendPromotionResult =
       promotionId: string;
       recipients: number;
       inboxSent: number;
+      inboxFailed: number;
       pushSent: number;
       pushFailed: number;
       pushNote: string | null;
@@ -322,10 +324,9 @@ export async function sendPromotionCore(
   svc: Svc,
   input: SendPromotionInput,
 ): Promise<SendPromotionResult> {
-  const { channels } = input;
-  if (!channels.inbox && !channels.push && !channels.email) {
-    return { ok: false, error: "Choose at least one channel (inbox, push or email)." };
-  }
+  // Inbox is mandatory: the promotion must show in every recipient's
+  // chat on BOTH admin and customer side (user rule 2026-12-26).
+  const channels = normalizeChannels(input.channels);
 
   // Once-a-day guard.
   const { data: last, error: lastErr } = await svc
@@ -406,7 +407,8 @@ export async function sendPromotionCore(
   // Inbox: one personalised chat message per player, landing at the
   // bottom of their thread like any support message.
   let inboxSent = 0;
-  if (channels.inbox) {
+  let inboxFailed = 0;
+  {
     const messages = audience.map((p) => ({
       player_id: p.id,
       sender: "admin",
@@ -417,7 +419,17 @@ export async function sendPromotionCore(
     }));
     for (const part of chunk(messages, 500)) {
       const { error } = await svc.from("chat_messages").insert(part);
-      if (!error) inboxSent += part.length;
+      if (!error) {
+        inboxSent += part.length;
+      } else {
+        // One bad row must not lose the whole batch: retry row by row
+        // and count failures plainly instead of silently dropping.
+        for (const row of part) {
+          const { error: rowErr } = await svc.from("chat_messages").insert(row);
+          if (!rowErr) inboxSent++;
+          else inboxFailed++;
+        }
+      }
     }
   }
 
@@ -530,6 +542,7 @@ export async function sendPromotionCore(
     promotionId,
     recipients: audience.length,
     inboxSent,
+    inboxFailed,
     pushSent,
     pushFailed,
     pushNote,
