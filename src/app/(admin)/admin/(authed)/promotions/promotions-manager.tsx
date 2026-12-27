@@ -32,6 +32,42 @@ function StatCard({ label, value, hint }: { label: string; value: number; hint?:
   );
 }
 
+/** Insert a placeholder at the cursor (or append) and refocus the field. */
+function insertAtCursor(
+  el: HTMLInputElement | HTMLTextAreaElement | null,
+  value: string,
+  setValue: (v: string) => void,
+  token: string,
+  maxLength: number,
+) {
+  const start = el?.selectionStart ?? value.length;
+  const end = el?.selectionEnd ?? value.length;
+  const next = (value.slice(0, start) + token + value.slice(end)).slice(0, maxLength);
+  setValue(next);
+  requestAnimationFrame(() => {
+    if (!el) return;
+    el.focus();
+    const pos = Math.min(start + token.length, next.length);
+    el.setSelectionRange(pos, pos);
+  });
+}
+
+function InsertNameChip({ onInsert }: { onInsert: () => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] font-semibold text-text-muted">Insert:</span>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onInsert}
+        className="rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-[12px] font-bold text-gold hover:bg-gold/20"
+      >
+        {"{name}"} · player name
+      </button>
+    </div>
+  );
+}
+
 export default function PromotionsManager({
   admin,
   initial,
@@ -55,6 +91,8 @@ export default function PromotionsManager({
   const [error, setError] = useState<string | null>(null);
   const [emailProgress, setEmailProgress] = useState<string | null>(null);
   const draining = useRef(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -213,6 +251,7 @@ export default function PromotionsManager({
               Title (push + email subject)
             </label>
             <input
+              ref={titleRef}
               id="promo-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -220,12 +259,16 @@ export default function PromotionsManager({
               maxLength={120}
               className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted"
             />
+            <InsertNameChip
+              onInsert={() => insertAtCursor(titleRef.current, title, setTitle, "{name}", 120)}
+            />
           </div>
           <div>
             <label className="text-xs font-semibold text-text-secondary" htmlFor="promo-body">
               Message — use {"{name}"} for each player&apos;s first name
             </label>
             <textarea
+              ref={bodyRef}
               id="promo-body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -233,6 +276,9 @@ export default function PromotionsManager({
               rows={4}
               maxLength={2000}
               className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted"
+            />
+            <InsertNameChip
+              onInsert={() => insertAtCursor(bodyRef.current, body, setBody, "{name}", 2000)}
             />
             {body.trim() && (
               <p className="mt-2 rounded-xl bg-navy px-3 py-2 text-[13px] text-text-secondary">
