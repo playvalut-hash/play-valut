@@ -11,18 +11,6 @@ function pick(options: readonly string[]): string {
   return options[Math.floor(Math.random() * options.length)];
 }
 
-/* Cashout: short holding reply only. No card, no rules, no amounts.
-   An agent follows up personally. */
-export const CASHOUT_REPLIES = [
-  "Got it, one moment 👍",
-  "Okay, give me a minute 👍",
-  "Sure, one moment 👍",
-] as const;
-
-export function cashoutReply(): string {
-  return pick(CASHOUT_REPLIES);
-}
-
 export const GREETING_REPLY = "Hey! Which game do you want? 🎮";
 
 export const THANKS_REPLIES = [
@@ -116,7 +104,6 @@ export const INSTALL_DONE_TEXT = "Added 👍 Open it from your home screen.";
 
 /** All fixed strings, for the style test. */
 export const ALL_AUTO_MESSAGES: readonly string[] = [
-  ...CASHOUT_REPLIES,
   GREETING_REPLY,
   ...THANKS_REPLIES,
   ...CLOSING_REPLIES,

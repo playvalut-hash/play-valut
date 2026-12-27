@@ -5,16 +5,15 @@
  * (e.g. "Game Vault") is ALWAYS an account request — never the games list.
  *
  * R5: unmatched messages → 'silent' (admin is still notified server-side).
- * R6 (user rule 2026-12-27, revised same day): ANY cashout mention
- * gets only a short human holding reply ("Got it, one moment").
- * Never a payment card, never rules, never amounts. An agent deals
- * with it personally. The cashout check runs before every other
- * intent, so "how much cashout rules" or "deposit cashout" can
- * never trigger a pay list / payment card either.
+ * R6 (user rule 2026-12-27, final): ANY cashout mention gets NO
+ * auto reply at all. Nothing. No holding line, no payment card,
+ * no rules, no amounts. The agent sees the admin notification and
+ * replies himself. The cashout check runs before every other
+ * intent and returns 'silent', so "how much cashout rules" or
+ * "deposit cashout" can never trigger any auto message either.
  */
 
 export type ChatIntent =
-  | "cashout"
   | "games_list"
   | "account_request"
   | "deposit"
@@ -144,8 +143,8 @@ const GREETING_PATTERNS: RegExp[] = [
 ];
 
 /**
- * Cashout patterns. A match wins before any other intent and gets
- * only the short holding reply (see R6 above).
+ * Cashout patterns. A match wins before any other intent and stays
+ * completely silent (see R6 above).
  */
 const CASHOUT_PATTERNS: RegExp[] = [
   /cash\s?out/,
@@ -214,10 +213,11 @@ export function matchChatIntent(
   const text = normalize(message);
   if (!text) return "silent";
 
-  // Cashout FIRST: short holding reply only, even when the same
-  // message also says deposit / thanks / a game name. No pay list,
-  // no card, no rules. Admin is notified and an agent follows up.
-  if (matchesAny(text, CASHOUT_PATTERNS)) return "cashout";
+  // Cashout FIRST: completely silent, even when the same message
+  // also says deposit / thanks / a game name. No auto reply, no
+  // pay list, no card, no rules. Admin is notified and an agent
+  // replies himself.
+  if (matchesAny(text, CASHOUT_PATTERNS)) return "silent";
 
   // IMPORTANT guard: exact game name → account request (never the games list).
   const loweredNames = gameNames.map((n) => normalize(n));

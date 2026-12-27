@@ -133,22 +133,23 @@ describe("chat intent matcher", () => {
     expect(matchChatIntent("shukriya, game chahiye", GAMES)).toBe("silent");
   });
 
-  it("cashout gets only a short holding reply, never a card or rules", () => {
-    // User rule 2026-12-27 (revised same day): cashout / rules /
-    // how much gets a short human reply only. No payment card, no
-    // rules, no amounts. An agent follows up personally.
-    expect(matchChatIntent("how much cashout rules", GAMES)).toBe("cashout");
-    expect(matchChatIntent("cashout", GAMES)).toBe("cashout");
-    expect(matchChatIntent("cash out rules?", GAMES)).toBe("cashout");
-    expect(matchChatIntent("paisa nikalna hai", GAMES)).toBe("cashout");
-    expect(matchChatIntent("I want to withdraw", GAMES)).toBe("cashout");
-    expect(matchChatIntent("redeem karna hai", GAMES)).toBe("cashout");
-    // Even mixed with other triggers, cashout wins, no pay list.
+  it("cashout stays completely silent, no auto reply at all", () => {
+    // User rule 2026-12-27 (final): cashout / rules / how much
+    // gets NO auto reply at all. No holding line, no payment
+    // card, no rules, no amounts. The agent sees the admin
+    // notification and replies himself.
+    expect(matchChatIntent("how much cashout rules", GAMES)).toBe("silent");
+    expect(matchChatIntent("cashout", GAMES)).toBe("silent");
+    expect(matchChatIntent("cash out rules?", GAMES)).toBe("silent");
+    expect(matchChatIntent("paisa nikalna hai", GAMES)).toBe("silent");
+    expect(matchChatIntent("I want to withdraw", GAMES)).toBe("silent");
+    expect(matchChatIntent("redeem karna hai", GAMES)).toBe("silent");
+    // Even mixed with other triggers, cashout wins and stays silent.
     expect(matchChatIntent("deposit ke baad cashout kaise hoga", GAMES)).toBe(
-      "cashout",
+      "silent",
     );
-    expect(matchChatIntent("hi, cashout rules batao", GAMES)).toBe("cashout");
-    expect(matchChatIntent("thank you, cashout?", GAMES)).toBe("cashout");
+    expect(matchChatIntent("hi, cashout rules batao", GAMES)).toBe("silent");
+    expect(matchChatIntent("thank you, cashout?", GAMES)).toBe("silent");
     // Explicit deposit intent still works on its own.
     expect(matchChatIntent("deposit karna hai", GAMES)).toBe("deposit");
     expect(matchChatIntent("how much deposit?", GAMES)).toBe("deposit");

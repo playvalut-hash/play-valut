@@ -28,7 +28,6 @@ import {
   WHICH_GAME_TITLE,
   accountCreating,
   alreadyActiveAdminNote,
-  cashoutReply,
   closingReply,
   depositCaption,
   depositSubmitted,
@@ -689,11 +688,6 @@ export async function sendChatMessage(
   await markPromoChatted(createServiceClient(), user.id);
   await notifyAdmin("message", user.id, text);
   switch (intent) {
-    case "cashout": {
-      // Short human holding reply only. No card, no rules.
-      await insertSystemMessage(user.id, "text", { text: cashoutReply() });
-      break;
-    }
     case "games_list": {
       // Cooldown: chip already in thread recently → no auto re-send,
       // an agent deals with the player manually.
