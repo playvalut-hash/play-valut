@@ -19,7 +19,6 @@ export default async function LoginPage({
 
   return (
     <LoginForm
-      branding={branding}
       oauthError={oauthError}
       guestModeEnabled={branding.guest_mode_enabled}
       emailSignupEnabled={branding.email_signup_enabled}

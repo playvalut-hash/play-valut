@@ -38,60 +38,49 @@ export default function LoginForm() {
 
   return (
     <div
-      className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10"
+      className="relative flex min-h-dvh items-center justify-center overflow-hidden px-3 py-4"
       style={{ background: "#070b1e" }}
     >
       <LoginBackground />
       <form
         onSubmit={onSubmit}
-        className="relative z-10 w-full max-w-sm rounded-[24px] border p-8 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-md"
+        className="relative z-10 w-full max-w-[320px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
         style={{
-          background: "rgba(10,14,26,0.84)",
-          borderColor: "rgba(212,175,55,0.35)",
+          background: "rgba(10,14,26,0.78)",
+          borderColor: "rgba(212,175,55,0.28)",
         }}
       >
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-gold">
-            <ShieldIcon className="h-6 w-6" />
+        <div className="mb-4 flex items-center justify-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-gold/40 bg-gold/10 text-gold">
+            <ShieldIcon className="h-5 w-5" />
           </span>
-          <div>
-            <h1 className="text-lg font-semibold text-text-primary">
-              PlayVault Admin
-            </h1>
-            <p className="mt-1 text-xs text-text-secondary">
-              Sign in with your agent account
-            </p>
-          </div>
+          <h1 className="text-[16px] font-bold text-text-primary">PlayVault Admin</h1>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
+            className="mb-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
           >
             {error}
           </div>
         )}
 
-        <label className="mb-4 block">
-          <span className="mb-1 block text-xs font-medium text-text-secondary">
-            Email
-          </span>
+        <label className="mb-2.5 block">
+          <span className="sr-only">Email</span>
           <input
             type="email"
             autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="admin-focus w-full rounded-md border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted"
-            placeholder="agent@example.com"
+            className="admin-focus w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-base text-text-primary placeholder:text-text-muted sm:text-sm"
+            placeholder="Email"
           />
         </label>
 
-        <label className="mb-6 block">
-          <span className="mb-1 block text-xs font-medium text-text-secondary">
-            Password
-          </span>
+        <label className="mb-3 block">
+          <span className="sr-only">Password</span>
           <div className="relative">
             <input
               type={showPassword ? "text" : "password"}
@@ -99,8 +88,8 @@ export default function LoginForm() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="admin-focus w-full rounded-md border border-surface-border bg-surface-input px-3 py-2.5 pr-10 text-sm text-text-primary placeholder:text-text-muted"
-              placeholder="••••••••"
+              className="admin-focus w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 pr-10 text-base text-text-primary placeholder:text-text-muted sm:text-sm"
+              placeholder="Password"
             />
             <button
               type="button"
@@ -120,7 +109,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={busy}
-          className="admin-focus w-full rounded-md bg-gold px-4 py-2.5 text-sm font-semibold text-navy transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="admin-focus w-full rounded-xl bg-gold px-4 py-2.5 text-sm font-bold text-navy transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>
