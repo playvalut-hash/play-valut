@@ -53,7 +53,7 @@ export default async function PlayerLayout({
 
   if (blockedInfo.blocked) {
     return (
-      <div className="flex min-h-dvh justify-center bg-near-black">
+      <div className="pv-player-app flex min-h-dvh justify-center bg-near-black">
         <div className="flex w-full max-w-[440px] flex-col items-center justify-center bg-bg px-8 text-center md:max-w-none">
           <span className="flex h-16 w-16 items-center justify-center rounded-full border border-red-500/40 bg-red-500/10 text-3xl">
             🚫
@@ -94,7 +94,7 @@ export default async function PlayerLayout({
   const showTicker = ticker.enabled && ticker.offers.length > 0;
 
   return (
-    <div className="min-h-dvh bg-near-black flex justify-center">
+    <div className="pv-player-app min-h-dvh bg-near-black flex justify-center">
       {/* Full-width on desktop like the admin app; the phone frame
           applies on mobile only. Navigation is a left sidebar on
           desktop (like the admin's player-list column) and a slim

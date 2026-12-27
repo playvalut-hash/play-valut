@@ -99,6 +99,30 @@ textarea {
 .mono {
   font-family: var(--font-mono);
 }
+
+/* Player app only (2026-12-26): tapping or long-pressing text on
+   mobile must not select it or open the copy callout — it reads as a
+   broken app, not a document. Scoped to .pv-player-app so the admin
+   site keeps normal text selection. Form fields stay fully editable
+   and selectable, and copy buttons are unaffected (they write to the
+   clipboard programmatically, never via a text selection). */
+.pv-player-app,
+.pv-player-app * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pv-player-app input,
+.pv-player-app textarea,
+.pv-player-app select,
+.pv-player-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.pv-player-app img {
+  -webkit-user-drag: none;
+}
 :focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
