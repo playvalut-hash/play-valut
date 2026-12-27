@@ -31,6 +31,18 @@ import {
   logPlayerAccountsDeleted,
 } from "@/lib/account-events";
 import { QUICK_REPLIES } from "./_quick-replies";
+import {
+  GAMES_LIST_TITLE,
+  PAY_LIST_TITLE,
+  PUSH_ACTIVATE,
+  PUSH_GAMES_LIST,
+  PUSH_PAY_LIST,
+  accountCreating,
+  accountReady,
+  depositApproved,
+  depositRejected,
+  singleGameTitle,
+} from "@/lib/auto-messages";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -1993,7 +2005,7 @@ export async function sendGamesList(
     sender: "admin",
     kind: "games_list",
     body: {
-      title: "Choose your game",
+      title: GAMES_LIST_TITLE,
       games: (games ?? []).map((g) => ({
         id: g.id as string,
         name: g.name as string,
@@ -2005,7 +2017,7 @@ export async function sendGamesList(
   });
   if (error) throw new Error("Could not send game list");
   await audit(adminId, "chat.send_games_list", playerId);
-  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Choose your game — support sent you the games list.", url: "/app/chat" }); });
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: PUSH_GAMES_LIST, url: "/app/chat" }); });
 }
 
 /** SEND bar: push the full active payment-methods list to the player's chat.
@@ -2026,7 +2038,7 @@ export async function sendPayList(
     sender: "admin",
     kind: "pay_list",
     body: {
-      title: "Choose a payment method",
+      title: PAY_LIST_TITLE,
       methods: (methods ?? []).map((m) => ({
         id: m.id as string,
         name: m.name as string,
@@ -2040,7 +2052,7 @@ export async function sendPayList(
   });
   if (error) throw new Error("Could not send payment list");
   await audit(adminId, "chat.send_pay_list", playerId);
-  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Support sent you payment methods.", url: "/app/chat" }); });
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: PUSH_PAY_LIST, url: "/app/chat" }); });
 }
 
 /**
@@ -2079,7 +2091,7 @@ export async function sendActivationCard(
   });
   if (error) throw new Error("Could not send activation card");
   await audit(adminId, "chat.send_activation_card", playerId);
-  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: "Activate your PlayVault account.", url: "/app/chat" }); });
+  void background(async () => { await pushToPlayer(svc() as never, playerId, { title: "PlayVault support", body: PUSH_ACTIVATE, url: "/app/chat" }); });
 }
 
 /** SEND bar: push ONE payment method's detail card straight to the chat —
@@ -2634,7 +2646,7 @@ export async function markAccountActive(
     sender: "system",
     kind: "text",
     body: {
-      text: `Great news — your ${gameName} account is ready to go! 🎉 Your username and password are in the card above. Have fun, and good luck! 🍀`,
+      text: accountReady(gameName),
     },
     is_read_by_player: false,
     is_read_by_admin: true,
@@ -2766,7 +2778,7 @@ export async function approveDeposit(
       sender: "admin",
       kind: "text",
       body: {
-        text: `Great news — your deposit of $${deposit.amount} is approved! 🎉 Give me a moment, I'm adding the credits to your account with the bonus right now 🍀`,
+        text: depositApproved(deposit.amount as number),
       },
       is_read_by_player: false,
       is_read_by_admin: true,
@@ -2822,9 +2834,7 @@ export async function rejectDeposit(
       sender: "admin",
       kind: "text",
       body: {
-        text: note
-          ? `Deposit rejected: ${note}`
-          : "Deposit rejected. Please contact support for details.",
+text: depositRejected(note),
       },
       is_read_by_player: false,
       is_read_by_admin: true,
@@ -4498,7 +4508,7 @@ export async function createGameAccountForPlayer(
         player_id: playerId,
         sender: "system",
         kind: "text",
-        body: { text: `Setting up your ${gameName} account — give me just a sec 👍` },
+        body: { text: accountCreating(gameName) },
         is_read_by_player: false,
         is_read_by_admin: true,
       })
@@ -4558,7 +4568,7 @@ export async function sendSingleGame(
     sender: "admin",
     kind: "games_list",
     body: {
-      title: `How about ${(game as { name: string }).name}? Tap to get your account`,
+      title: singleGameTitle((game as { name: string }).name),
       games: [{ id: (game as { id: string }).id, name: (game as { name: string }).name }],
       picked: null,
     },

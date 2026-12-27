@@ -39,6 +39,12 @@ import {
 } from "./ui-bits";
 import { safeHref } from "@/lib/urls";
 import { chipAdminLabel, parseChip } from "@/lib/promotions";
+import {
+  GAMES_LIST_TITLE,
+  PAY_LIST_TITLE,
+  paymentDetailsLead,
+  singleGameTitle,
+} from "@/lib/auto-messages";
 
 /* ── Account card (fixed 400px, never stretches — PRD Change 21a) ──────── */
 
@@ -881,7 +887,7 @@ export default function ThreadView({
     setSendListBusy(kind);
     // Optimistic: the list card shows on click, not after the round trip.
     const echo = makeEcho(kind === "games" ? "games_list" : "pay_list", {
-      listTitle: kind === "games" ? "Choose your game" : "Choose a payment method",
+      listTitle: kind === "games" ? GAMES_LIST_TITLE : PAY_LIST_TITLE,
       picked: null,
     });
     onAppendOptimistic?.(echo);
@@ -906,7 +912,7 @@ export default function ThreadView({
     // it promised the admin was creating the account while the card
     // waited for the player to tap. One clean card, no mixed message.
     const cardEcho = makeEcho("games_list", {
-      listTitle: `How about ${gameName}? Tap to get your account`,
+      listTitle: singleGameTitle(gameName),
       picked: null,
     });
     onAppendOptimistic?.(cardEcho);
@@ -929,7 +935,7 @@ export default function ThreadView({
     // "Loading…" handle flickers while the server round trip runs.
     const method = methods.find((m) => m.id === methodId);
     const textEcho = makeEcho("text", {
-      text: `Here are the ${methodName} payment details 👇`,
+      text: paymentDetailsLead(methodName),
     });
     const cardEcho = makeEcho("payment_card", {
       paymentCard: {
@@ -947,7 +953,7 @@ export default function ThreadView({
       // 1. Short lead-in so the card doesn't land without context
       await sendAdminMessage(admin.id, {
         playerId: player.id,
-        text: `Here are the ${methodName} payment details 👇`,
+        text: paymentDetailsLead(methodName),
       });
       // 2. Send that method's payment card
       await sendSingleMethod(admin.id, player.id, methodId);

@@ -32,6 +32,22 @@ import { parseChip, type ChipKind } from "@/lib/promotions";
 import { promptInstall, requestNotifyPermission } from "../_notify-setup";
 import { markPromotionOpened } from "../_notify-actions";
 import { setDrawerOpen } from "../_nav-drawer-store";
+import {
+  ACCOUNT_CARD_CREATING,
+  ACCOUNT_CARD_READY,
+  ACTIVATE_CARD_TEXT,
+  GAMES_LIST_TITLE,
+  INSTALL_CARD_TEXT,
+  INSTALL_DONE_TEXT,
+  IVE_PAID_BUTTON,
+  NOTIFY_CARD_TEXT,
+  NOTIFY_DONE_TEXT,
+  PAY_LIST_TITLE,
+  PAYMENT_CARD_TEXT,
+  PAYMENT_NO_LINK_TEXT,
+  SCREENSHOT_RECEIVED_TEXT,
+  depositCaption,
+} from "@/lib/auto-messages";
 
 /* ── body helpers ─────────────────────────────────────────────────────────── */
 
@@ -396,9 +412,7 @@ function AccountCardMessage({
           </div>
           <div className="flex items-center justify-between pt-1">
             <span className="text-[11px] text-text-muted">
-              {active
-                ? "Your login is ready"
-                : "Support is setting up your login…"}
+              {active ? ACCOUNT_CARD_READY : ACCOUNT_CARD_CREATING}
             </span>
             <span className="text-[10px] text-text-muted">
               {formatTime(message.created_at)}
@@ -468,11 +482,11 @@ function PickerMessage({
         onPicked();
       } else {
         setOptimisticPicked(null);
-        setPickError(res.error || "Couldn't select — tap again.");
+        setPickError(res.error || "Couldn't select, tap again.");
       }
     } catch {
       setOptimisticPicked(null);
-      setPickError("Couldn't select — tap again.");
+      setPickError("Couldn't select, tap again.");
     } finally {
       setPicking(false);
       onPickSettled?.();
@@ -620,14 +634,14 @@ function PaymentCardMessage({
         setUploadOpen(true);
         setError(
           result.error ??
-            "Upload failed — check your connection and try again.",
+            "Upload failed, try again.",
         );
       }
     } catch {
       setDone(false);
       setUploadOpen(true);
       // Never fail silently — the player must always see what happened.
-      setError("Upload failed — check your connection and try again.");
+      setError("Upload failed, try again.");
     } finally {
       setSubmitting(false);
     }
@@ -666,9 +680,7 @@ function PaymentCardMessage({
         {/* Body — labelled rows */}
         <div className="p-4">
           <p className="text-[13px] leading-relaxed text-text-secondary">
-            Here are the {methodName} details — tap Pay to send your payment,
-            then tap “I’ve paid” to upload your screenshot and we’ll load your
-            credits as soon as it’s verified.
+{PAYMENT_CARD_TEXT}
           </p>
           <dl className="mt-3 space-y-2.5">
             {snapshot.account_name ? (
@@ -726,14 +738,13 @@ function PaymentCardMessage({
             </a>
           ) : (
             <p className="mt-4 rounded-xl bg-gold/10 px-3 py-2.5 text-xs font-semibold text-gold-light">
-              No pay link — send manually to the handle above, then upload your
-              screenshot.
+{PAYMENT_NO_LINK_TEXT}
             </p>
           )}
         {done ? (
           <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-success/10 px-3 py-2.5 text-xs font-bold text-success">
             <CheckIcon className="h-4 w-4" />
-            Screenshot received — an agent will verify it shortly.
+            {SCREENSHOT_RECEIVED_TEXT}
           </p>
         ) : uploadOpen ? (
           <div className="mt-3 space-y-2.5 rounded-xl border border-surface-border p-3">
@@ -794,7 +805,7 @@ function PaymentCardMessage({
             className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-gold/60 text-sm font-bold text-gold transition hover:bg-gold/10"
           >
             <UploadIcon className="h-4 w-4" />
-            I’ve paid — upload screenshot
+            {IVE_PAID_BUTTON}
           </button>
         )}
         </div>
@@ -871,8 +882,7 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
         </div>
         <div className="space-y-2 px-3 py-2.5">
           <p className="text-xs leading-relaxed text-text-secondary">
-            Keep your chat, games and deposits — tap the button, then
-            Continue with Google.
+{ACTIVATE_CARD_TEXT}
           </p>
           <a
             href={url}
@@ -921,9 +931,7 @@ function PermissionCardMessage({ kind }: { kind: ChipKind }) {
         </div>
         <div className="space-y-2 px-3 py-2.5">
           <p className="text-xs leading-relaxed text-text-secondary">
-            {isNotify
-              ? "Get bonuses, offers and support replies the moment they arrive — even when PlayVault is closed."
-              : "Keep PlayVault one tap away, like a real app on your phone."}
+{isNotify ? NOTIFY_CARD_TEXT : INSTALL_CARD_TEXT}
           </p>
           {note && <p className="text-xs font-medium text-gold">{note}</p>}
           <button
@@ -938,9 +946,7 @@ function PermissionCardMessage({ kind }: { kind: ChipKind }) {
               if (res.ok) {
                 setDone(true);
                 setNote(
-                  isNotify
-                    ? "Notifications are on. Thank you!"
-                    : "Added. Open PlayVault from your home screen any time.",
+isNotify ? NOTIFY_DONE_TEXT : INSTALL_DONE_TEXT,
                 );
               } else {
                 setNote(res.error ?? "That did not work. Try again.");
@@ -1011,7 +1017,7 @@ function MessageView({
       <PickerMessage
         message={message}
         items={items}
-        title={str(message.body["title"]) || "Pick a game"}
+        title={str(message.body["title"]) || GAMES_LIST_TITLE}
         onPicked={() => onPicked(message.kind)}
         onPickStart={() => onPickStart(message.kind)}
         onPickSettled={() => onPickSettled?.(message.kind)}
@@ -1031,7 +1037,7 @@ function MessageView({
       <PickerMessage
         message={message}
         items={items}
-        title={str(message.body["title"]) || "Choose how to pay"}
+        title={str(message.body["title"]) || PAY_LIST_TITLE}
         onPicked={() => onPicked(message.kind)}
         onPickStart={() => onPickStart(message.kind)}
         onPickSettled={() => onPickSettled?.(message.kind)}
@@ -1622,7 +1628,7 @@ export default function ChatClient({
   }): Promise<{ ok: boolean; error?: string }> {
     const url = URL.createObjectURL(args.file);
     const echo = makeEcho("shot", {
-      caption: `Deposit $${args.amount} via ${args.methodName} — screenshot attached`,
+      caption: depositCaption(args.amount, args.methodName),
     });
     setEchoShotUrls((prev) => ({ ...prev, [echo.id]: url }));
     setEchoes((prev) => [...prev, echo]);
@@ -1654,7 +1660,7 @@ export default function ChatClient({
         URL.revokeObjectURL(url);
         return {
           ok: false,
-          error: "Upload failed — check your connection and try again.",
+          error: "Upload failed, try again.",
         };
       } finally {
         void refresh();

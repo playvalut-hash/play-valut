@@ -20,6 +20,20 @@ import { markPromoChatted } from "@/lib/promotions-server";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
 import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
+import {
+  ACCOUNT_ALREADY_ACTIVE,
+  GAMES_LIST_TITLE,
+  GREETING_REPLY,
+  PAY_LIST_TITLE,
+  WHICH_GAME_TITLE,
+  accountCreating,
+  alreadyActiveAdminNote,
+  cashoutReply,
+  closingReply,
+  depositCaption,
+  depositSubmitted,
+  thanksReply,
+} from "@/lib/auto-messages";
 import type {
   AccountCard,
   ChatMessage,
@@ -393,7 +407,7 @@ async function deliverAccount(
       status,
     });
     await insertSystemMessage(playerId, "player_note", {
-      text: "Your account is already active.",
+      text: ACCOUNT_ALREADY_ACTIVE,
     });
     // Already-created AND active: the admin must be told, not just shown
     // a card. This path used to ring no bell at all — unlike a new
@@ -414,11 +428,11 @@ async function deliverAccount(
       await notifyAdmin(
         "account_request",
         playerId,
-        `${name} picked ${game.name} (already active) — needs discussion`,
+        `${name} picked ${game.name} (already active), needs discussion`,
         accountId,
       );
       await insertSystemMessage(playerId, "admin_note", {
-        text: `${name} want to play this game that already created and active please further discuss them!`,
+        text: alreadyActiveAdminNote(name, game.name),
       });
     }
     return;
@@ -444,7 +458,7 @@ async function deliverAccount(
       requestId = request.id;
     }
     const note = await insertSystemMessage(playerId, "text", {
-      text: `On it! Getting your ${game.name} account ready — give me just a sec 👍`,
+      text: accountCreating(game.name),
     });
     if (note.error || !note.id) throw new Error("Could not send setup note");
     noteId = note.id;
@@ -604,26 +618,6 @@ async function isPlayerBlocked(userId: string): Promise<boolean> {
 
 /* ── chat ────────────────────────────────────────────────────────────────── */
 
-const WARM_THANKS = [
-  "You're very welcome! Anything else I can help with? 😊",
-  "Anytime! Happy to help 🎮",
-  "Of course! Let me know if you need anything else 👍",
-];
-
-function pickWarmThanks(): string {
-  return WARM_THANKS[Math.floor(Math.random() * WARM_THANKS.length)];
-}
-
-const WARM_CLOSINGS = [
-  "No problem at all! We're right here whenever you need a top-up or a new game 🎮",
-  "Anytime! Just drop a message here when you need anything — good luck! 🍀",
-  "Sounds good — we'll be here when you need us. Have fun! 🎉",
-];
-
-function pickWarmClosing(): string {
-  return WARM_CLOSINGS[Math.floor(Math.random() * WARM_CLOSINGS.length)];
-}
-
 /**
  * Send a player chat message, notify the admin (every player message, R5),
  * and run the intent engine for the auto-reply.
@@ -695,12 +689,17 @@ export async function sendChatMessage(
   await markPromoChatted(createServiceClient(), user.id);
   await notifyAdmin("message", user.id, text);
   switch (intent) {
+    case "cashout": {
+      // Short human holding reply only. No card, no rules.
+      await insertSystemMessage(user.id, "text", { text: cashoutReply() });
+      break;
+    }
     case "games_list": {
       // Cooldown: chip already in thread recently → no auto re-send,
       // an agent deals with the player manually.
       if (await gamesListChipDue(user.id)) {
         await insertSystemMessage(user.id, "games_list", {
-          title: "Pick a game to get your account",
+          title: GAMES_LIST_TITLE,
           games: games.map((g) => ({ id: g.id, name: g.name })),
           picked: null,
         });
@@ -712,7 +711,7 @@ export async function sendChatMessage(
       if (!game) {
         if (await gamesListChipDue(user.id)) {
           await insertSystemMessage(user.id, "games_list", {
-            title: "Which game would you like an account for?",
+            title: WHICH_GAME_TITLE,
             games: games.map((g) => ({ id: g.id, name: g.name })),
             picked: null,
           });
@@ -725,7 +724,7 @@ export async function sendChatMessage(
     case "deposit": {
       const methods = await fetchActiveMethods();
       await insertSystemMessage(user.id, "pay_list", {
-        title: "Choose how you'd like to pay",
+        title: PAY_LIST_TITLE,
         methods: methods.map((m) => ({
           id: m.id,
           name: m.name,
@@ -738,24 +737,24 @@ export async function sendChatMessage(
     }
     case "thanks": {
       // R5: warm text only — no game list.
-      await insertSystemMessage(user.id, "text", { text: pickWarmThanks() });
+      await insertSystemMessage(user.id, "text", { text: thanksReply() });
       break;
     }
     case "closing": {
       // Player is wrapping up ("no thank you", "that's all", "bye"):
       // a warm sign-off — never another "you're welcome" loop.
-      await insertSystemMessage(user.id, "text", { text: pickWarmClosing() });
+      await insertSystemMessage(user.id, "text", { text: closingReply() });
       break;
     }
     case "greeting": {
       // Warm reply + game chips once per session, then silent.
       if (!sessionGreeted) {
         await insertSystemMessage(user.id, "text", {
-          text: "Hey! Welcome to PlayVault 🎮 What game are you looking to play today?",
+          text: GREETING_REPLY,
         });
         if (await gamesListChipDue(user.id)) {
           await insertSystemMessage(user.id, "games_list", {
-            title: "Tap a game to get your account",
+            title: GAMES_LIST_TITLE,
             games: games.map((g) => ({ id: g.id, name: g.name })),
             picked: null,
           });
@@ -1090,7 +1089,7 @@ export async function submitDeposit(formData: FormData): Promise<ActionResult> {
   await background(async () => {
     await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
     await insertSystemMessage(user.id, "system", {
-      text: `Deposit of $${amount} via ${method.name} submitted. Screenshot received — an agent will verify it shortly.`,
+      text: depositSubmitted(amount),
     });
   });
 
@@ -1153,7 +1152,7 @@ export async function submitChatDeposit(formData: FormData): Promise<ActionResul
     kind: "shot",
     body: {
       screenshot_path: screenshotPath,
-      caption: `Deposit $${amount} via ${method.name} — screenshot attached`,
+      caption: depositCaption(amount, method.name),
     },
     is_read_by_admin: false,
     is_read_by_player: true,
@@ -1162,7 +1161,7 @@ export async function submitChatDeposit(formData: FormData): Promise<ActionResul
   // still goes out for the message so the admin sees it instantly.
   await background(async () => {
     await notifyAdmin("deposit", user.id, `Deposit $${amount} via ${method.name}`);
-    await notifyAdmin("message", user.id, `Deposit $${amount} via ${method.name} — screenshot attached`);
+    await notifyAdmin("message", user.id, depositCaption(amount, method.name));
   });
 
   return { ok: true };

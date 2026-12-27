@@ -1,32 +1,28 @@
-/* Quick-reply presets (client-safe — not a server action). */
+/* Quick-reply presets (client-safe, not a server action).
+   Same style as auto messages: short, human, no em dash. */
 export const QUICK_REPLIES: Record<string, { label: string; message: string }> = {
   greeting: {
     label: "Greeting",
-    message:
-      "Hi there! Welcome to PlayVault support. How can I help you today?",
+    message: "Hi! How can I help? 😊",
   },
   bonus_info: {
     label: "Bonus info",
-    message:
-      "We offer a signup bonus on your first load and a reload bonus on every load after that. Bonuses are applied automatically when your account is loaded.",
+    message: "First load gets a signup bonus. Reloads get a bonus too 👍",
   },
   deposit_help: {
     label: "Deposit help",
-    message:
-      "To deposit: open Wallet, tap Deposit, choose a payment method, complete the payment, then upload your screenshot here. I will verify it as soon as it arrives.",
+    message: "Tap Wallet, then Deposit. Pay and send the screenshot here 👍",
   },
   wait_moment: {
     label: "One moment",
-    message: "One moment please — I'm checking that for you right now.",
+    message: "One moment, checking 👍",
   },
   thanks: {
     label: "Thanks",
-    message: "You're very welcome! Good luck and enjoy the games.",
+    message: "Anytime, good luck 🍀",
   },
   support_hours: {
     label: "Support hours",
-    message:
-      "Support is available daily. If I'm away, leave your message here and I'll reply as soon as I'm back.",
+    message: "Message here anytime. I'll reply soon 👍",
   },
 };
-

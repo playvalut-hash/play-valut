@@ -5,14 +5,16 @@
  * (e.g. "Game Vault") is ALWAYS an account request — never the games list.
  *
  * R5: unmatched messages → 'silent' (admin is still notified server-side).
- * R6 (user rule 2026-12-27): ANY cashout mention → 'silent'. No auto
- * reply, no payment card, no rules — an agent deals with it personally.
- * The cashout guard runs before every other intent, so a message like
- * "how much cashout rules" or "deposit cashout" can never trigger a
- * pay list / payment card either.
+ * R6 (user rule 2026-12-27, revised same day): ANY cashout mention
+ * gets only a short human holding reply ("Got it, one moment").
+ * Never a payment card, never rules, never amounts. An agent deals
+ * with it personally. The cashout check runs before every other
+ * intent, so "how much cashout rules" or "deposit cashout" can
+ * never trigger a pay list / payment card either.
  */
 
 export type ChatIntent =
+  | "cashout"
   | "games_list"
   | "account_request"
   | "deposit"
@@ -142,10 +144,10 @@ const GREETING_PATTERNS: RegExp[] = [
 ];
 
 /**
- * Cashout guard — NOT an intent. A match forces 'silent' before any
- * auto-reply / pay-list logic runs (see R6 above).
+ * Cashout patterns. A match wins before any other intent and gets
+ * only the short holding reply (see R6 above).
  */
-const CASHOUT_GUARD_PATTERNS: RegExp[] = [
+const CASHOUT_PATTERNS: RegExp[] = [
   /cash\s?out/,
   /withdraw(al)?/,
   /cash\s?back\s+(rules?|kaise|how)/,
@@ -212,10 +214,10 @@ export function matchChatIntent(
   const text = normalize(message);
   if (!text) return "silent";
 
-  // Cashout guard FIRST: nothing automatic, ever — not even when the
-  // same message also says deposit / thanks / a game name. The admin
-  // is still notified server-side and an agent replies personally.
-  if (matchesAny(text, CASHOUT_GUARD_PATTERNS)) return "silent";
+  // Cashout FIRST: short holding reply only, even when the same
+  // message also says deposit / thanks / a game name. No pay list,
+  // no card, no rules. Admin is notified and an agent follows up.
+  if (matchesAny(text, CASHOUT_PATTERNS)) return "cashout";
 
   // IMPORTANT guard: exact game name → account request (never the games list).
   const loweredNames = gameNames.map((n) => normalize(n));

@@ -41,6 +41,11 @@ import { AdminPasswordInput } from "./admin-password-input";
 import { useShortcutMap, type ShortcutMap } from "./use-shortcut-map";
 import { expandShortcut } from "@/lib/text-expander";
 import {
+  accountCreating,
+  depositApproved,
+  depositRejected,
+} from "@/lib/auto-messages";
+import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
@@ -1336,7 +1341,7 @@ export default function DetailsPanel({
                   void decideDeposit(
                     d,
                     () => approveDeposit(admin.id, d.id),
-                    `Great news — your deposit of $${d.amount} is approved! 🎉 Give me a moment, I'm adding the credits to your account with the bonus right now 🍀`,
+                    depositApproved(d.amount),
                   )
                 }
                 onReject={(note) =>
@@ -1347,9 +1352,7 @@ export default function DetailsPanel({
                         depositId: d.id,
                         note,
                       }),
-                    note
-                      ? `Deposit rejected: ${note}`
-                      : "Deposit rejected. Please contact support for details.",
+depositRejected(note),
                   )
                 }
                 onView={(src, caption) => setViewer({ src, caption })}
@@ -1666,7 +1669,7 @@ export default function DetailsPanel({
                     sender: "system",
                     kind: "text",
                     createdAt: new Date().toISOString(),
-                    text: `Setting up your ${game.name} account — give me just a sec 👍`,
+                    text: accountCreating(game.name),
                     account: null,
                     listTitle: null,
                     picked: null,
