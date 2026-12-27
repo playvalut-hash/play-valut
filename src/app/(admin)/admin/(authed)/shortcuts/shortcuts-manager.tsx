@@ -177,7 +177,7 @@ export default function ShortcutsManager({
   return (
     <div ref={scrollRef} className="admin-thin-scroll h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex items-start justify-between gap-3 flex-wrap gap-3">
         <div>
           <h1 className="font-display text-xl font-extrabold text-text-primary">
             Text Shortcuts

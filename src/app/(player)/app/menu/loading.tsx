@@ -1,3 +1,3 @@
-import PlayerLoading from "../loading";
+import PageSkeleton from "../_page-skeleton";
 
-export default PlayerLoading;
+export default PageSkeleton;

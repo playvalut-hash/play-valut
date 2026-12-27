@@ -125,7 +125,7 @@ export default async function GameDetailPage({
           No artwork = game gradient with a big initial, never a flat
           empty banner. */}
       <section
-        className="relative mt-2 overflow-hidden rounded-3xl border border-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+        className="relative mt-2 overflow-hidden rounded-3xl border border-line shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
         style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
       >
         <div className="relative aspect-[16/10] w-full sm:aspect-[21/9]">
@@ -178,7 +178,7 @@ export default async function GameDetailPage({
             key={s.label}
             className="rounded-2xl border border-surface-border bg-surface-card px-4 py-4"
           >
-            <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            <p className="text-xs font-semibold text-text-muted">
               {s.label}
             </p>
             <p
@@ -244,7 +244,7 @@ export default async function GameDetailPage({
             <form action={generateAction}>
               <GenerateButton />
               <p className="mt-2.5 text-center text-xs text-text-muted">
-                Free to create — we will take you straight to support chat,
+                Free to create. We will take you straight to support chat,
                 where your login lands within a few minutes.
               </p>
             </form>

@@ -28,7 +28,7 @@ export default function ContactForm() {
         setSent(true);
       }
     } catch {
-      setError("Couldn't send your message — try again.");
+      setError("Couldn't send your message. Try again.");
     } finally {
       setBusy(false);
     }
@@ -37,7 +37,7 @@ export default function ContactForm() {
   if (sent) {
     return (
       <div className="rounded-2xl border border-gold/40 bg-gold/10 px-5 py-4 text-sm leading-relaxed text-gold">
-        Message sent — thank you. Support will get back to you at the
+        Message sent. Thank you. Support will get back to you at the
         email you gave.
       </div>
     );
@@ -46,7 +46,7 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       {error && (
-        <div className="rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">
+        <div className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
       )}
@@ -57,8 +57,8 @@ export default function ContactForm() {
         placeholder="Your name"
         aria-label="Your name"
         autoComplete="name"
-        className="w-full rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-[#6d7a8f]"
-        style={{ background: "#151a26", borderColor: "#232c3e", color: "#eef2f7" }}
+        className="w-full rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-ink-3"
+        style={{ background: "var(--color-card)", borderColor: "var(--color-line)", color: "var(--color-ink)" }}
       />
       <input
         type="email"
@@ -67,8 +67,8 @@ export default function ContactForm() {
         placeholder="Your email"
         aria-label="Your email"
         autoComplete="email"
-        className="w-full rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-[#6d7a8f]"
-        style={{ background: "#151a26", borderColor: "#232c3e", color: "#eef2f7" }}
+        className="w-full rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-ink-3"
+        style={{ background: "var(--color-card)", borderColor: "var(--color-line)", color: "var(--color-ink)" }}
       />
       <textarea
         value={message}
@@ -76,8 +76,8 @@ export default function ContactForm() {
         placeholder="How can we help? (10–1000 characters)"
         aria-label="Message"
         rows={4}
-        className="w-full resize-y rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-[#6d7a8f]"
-        style={{ background: "#151a26", borderColor: "#232c3e", color: "#eef2f7" }}
+        className="w-full resize-y rounded-xl border px-4 py-3 text-[15px] outline-none placeholder:text-ink-3"
+        style={{ background: "var(--color-card)", borderColor: "var(--color-line)", color: "var(--color-ink)" }}
       />
       <button
         type="submit"

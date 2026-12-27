@@ -86,7 +86,7 @@ export const FOREST_SURFACE_VARS: Record<string, string> = {
   "--color-bg": "#062b20",
   "--color-bg-2": "#083829",
   "--color-card": "rgba(11, 61, 46, 0.78)",
-  "--color-card-2": "rgba(8, 56, 41, 0.88)",
+  "--color-card-2": "#0c4534",
   "--color-line": "rgba(53, 183, 121, 0.16)",
   "--color-line-2": "rgba(53, 183, 121, 0.3)",
   "--color-ink": "#eef7f1",
@@ -99,7 +99,7 @@ export const FOREST_SURFACE_VARS: Record<string, string> = {
   "--color-text-secondary": "#b7d3c2",
   "--color-text-muted": "#8fb3a0",
   "--color-surface-card": "rgba(11, 61, 46, 0.78)",
-  "--color-surface-elevated": "rgba(13, 74, 56, 0.92)",
+  "--color-surface-elevated": "#0e4b39",
   "--color-surface-border": "rgba(53, 183, 121, 0.16)",
   "--color-surface-input": "rgba(6, 43, 32, 0.85)",
   "--pv-body-gradient":

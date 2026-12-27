@@ -61,9 +61,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0c1424",
+  themeColor: "var(--color-surface-input)",
   width: "device-width",
   initialScale: 1,
+  // Installed app draws edge to edge; every bar adds its own safe area.
+  viewportFit: "cover" as const,
   // Mobile keyboard shrinks the layout viewport instead of overlaying
   // the page (2026-12-26: chat composer was clipped behind the
   // keyboard, only its top border visible).

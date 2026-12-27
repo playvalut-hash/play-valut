@@ -6,9 +6,9 @@ import type { DashboardAnalytics } from "../../../_actions";
 
 const SERIES = [
   { key: "messages", label: "Messages", color: "var(--color-gold)" },
-  { key: "deposits", label: "Deposits", color: "#4ade80" },
-  { key: "newPlayers", label: "New players", color: "#38bdf8" },
-  { key: "freeplay", label: "Freeplay", color: "#c084fc" },
+  { key: "deposits", label: "Deposits", color: "#f0cd6a" },
+  { key: "newPlayers", label: "New players", color: "#a9e5c8" },
+  { key: "freeplay", label: "Freeplay", color: "#f2977c" },
 ] as const;
 
 type SeriesKey = (typeof SERIES)[number]["key"];
@@ -27,7 +27,7 @@ function LineChart({ data }: { data: DashboardAnalytics }) {
   const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   const color = SERIES.find((s) => s.key === active)?.color ?? "var(--color-gold)";
   return (
-    <div className="rounded-3xl border border-[#232c3e] bg-gradient-to-br from-[#151a26] to-[#0c1424] p-5 shadow-[0_18px_44px_rgba(0,0,0,.35)]">
+    <div className="rounded-3xl border border-line bg-gradient-to-br from-card to-surface-input p-5 shadow-[0_18px_44px_rgba(0,0,0,.35)]">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-sm font-bold text-text-primary">Last 30 days</h2>
         {SERIES.map((s) => (
@@ -38,7 +38,7 @@ function LineChart({ data }: { data: DashboardAnalytics }) {
             className="rounded-full px-3 py-1 text-[11px] font-bold transition hover:scale-105"
             style={{
               background: active === s.key ? s.color : "transparent",
-              color: active === s.key ? "#0c1424" : s.color,
+              color: active === s.key ? "var(--color-gold-ink)" : s.color,
               border: `1px solid ${s.color}`,
             }}
           >
@@ -82,9 +82,9 @@ function LineChart({ data }: { data: DashboardAnalytics }) {
 function PieChart({ data }: { data: DashboardAnalytics }) {
   const parts = [
     { label: "Messages", value: data.totals.messages30d, color: "var(--color-gold)" },
-    { label: "Deposits", value: data.totals.deposits30d, color: "#4ade80" },
-    { label: "Freeplay", value: data.totals.freeplay30d, color: "#c084fc" },
-    { label: "Guests", value: data.totals.guests, color: "#38bdf8" },
+    { label: "Deposits", value: data.totals.deposits30d, color: "#f0cd6a" },
+    { label: "Freeplay", value: data.totals.freeplay30d, color: "#f2977c" },
+    { label: "Guests", value: data.totals.guests, color: "#a9e5c8" },
   ];
   const total = Math.max(parts.reduce((s, p) => s + p.value, 0), 1);
   let acc = 0;
@@ -100,7 +100,7 @@ function PieChart({ data }: { data: DashboardAnalytics }) {
     return { ...p, d: `M90,90 L${x1.toFixed(1)},${y1.toFixed(1)} A78,78 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} Z` };
   });
   return (
-    <div className="rounded-3xl border border-[#232c3e] bg-gradient-to-br from-[#151a26] to-[#0c1424] p-5">
+    <div className="rounded-3xl border border-line bg-gradient-to-br from-card to-surface-input p-5">
       <h2 className="mb-3 text-sm font-bold text-text-primary">Activity mix (30 days)</h2>
       <div className="flex items-center gap-4">
         <svg viewBox="0 0 180 180" className="h-36 w-36 shrink-0">
@@ -109,11 +109,11 @@ function PieChart({ data }: { data: DashboardAnalytics }) {
               <title>{`${s.label}: ${s.value}`}</title>
             </path>
           ))}
-          <circle cx="90" cy="90" r="38" fill="#0c1424" />
-          <text x="90" y="87" textAnchor="middle" fill="#eef2f7" fontSize="17" fontWeight="800">
+          <circle cx="90" cy="90" r="38" fill="var(--color-surface-input)" />
+          <text x="90" y="87" textAnchor="middle" fill="var(--color-ink)" fontSize="17" fontWeight="800">
             {data.totals.players}
           </text>
-          <text x="90" y="104" textAnchor="middle" fill="#9fb0c3" fontSize="9">
+          <text x="90" y="104" textAnchor="middle" fill="var(--color-ink-2)" fontSize="9">
             total players
           </text>
         </svg>
@@ -143,13 +143,13 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
   );
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {compare.map((c) => {
           const up = c.today >= c.yday;
           return (
             <div
               key={c.label}
-              className="rounded-3xl border border-[#232c3e] bg-gradient-to-br from-[#151a26] to-[#0c1424] p-4 transition hover:-translate-y-0.5 hover:border-gold/50"
+              className="rounded-3xl border border-line bg-gradient-to-br from-card to-surface-input p-4 transition hover:-translate-y-0.5 hover:border-gold/50"
             >
               <p className="text-[12px] font-medium text-text-secondary">{c.label} today</p>
               <p className="mt-1 text-[26px] font-extrabold text-text-primary">{c.today}</p>
@@ -169,13 +169,13 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="rounded-3xl border border-[#232c3e] bg-[#151a26] p-5">
+        <div className="rounded-3xl border border-line bg-card p-5">
           <h2 className="mb-3 text-sm font-bold text-text-primary">Daily report</h2>
           <div className="space-y-2">
             {data.reportLines.map((line, i) => (
               <div
                 key={i}
-                className="max-w-[92%] rounded-2xl rounded-bl-md bg-[#0c1424] px-3.5 py-2 text-[12.5px] leading-relaxed text-text-primary shadow"
+                className="max-w-[92%] rounded-2xl rounded-bl-md bg-surface-input px-3.5 py-2 text-[12.5px] leading-relaxed text-text-primary shadow"
                 style={{ animation: `pvRise .4s ease ${i * 0.07}s both` }}
               >
                 {line}
@@ -185,7 +185,7 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
           <style>{`@keyframes pvRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }`}</style>
         </div>
 
-        <div className="rounded-3xl border border-[#232c3e] bg-[#151a26] p-5">
+        <div className="rounded-3xl border border-line bg-card p-5">
           <h2 className="mb-3 text-sm font-bold text-text-primary">Most active players (30 days)</h2>
           {data.topPlayers.length === 0 ? (
             <p className="text-xs text-text-muted">No player messages yet.</p>
@@ -208,7 +208,7 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
           )}
         </div>
 
-        <div className="rounded-3xl border border-[#232c3e] bg-[#151a26] p-5">
+        <div className="rounded-3xl border border-line bg-card p-5">
           <h2 className="mb-3 text-sm font-bold text-text-primary">Agents</h2>
           <ul className="space-y-2">
             {data.agents.map((a) => (
@@ -223,11 +223,11 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
             ))}
           </ul>
           <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-2xl bg-[#0c1424] p-3">
+            <div className="rounded-2xl bg-surface-input p-3">
               <p className="text-lg font-extrabold text-text-primary">{data.totals.players}</p>
               <p className="text-[11px] text-text-muted">total players</p>
             </div>
-            <div className="rounded-2xl bg-[#0c1424] p-3">
+            <div className="rounded-2xl bg-surface-input p-3">
               <p className="text-lg font-extrabold text-emerald-400">${data.totals.depositTotal30d.toFixed(0)}</p>
               <p className="text-[11px] text-text-muted">approved deposits 30d</p>
             </div>

@@ -16,14 +16,14 @@ import {
 
 const inputWrap =
   "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition focus-within:border-gold/60";
-const inputStyle = { background: "#0c1424", borderColor: "#232c3e" } as const;
+const inputStyle = { background: "var(--color-surface-input)", borderColor: "var(--color-line)" } as const;
 const labelCls = "sr-only";
-const labelStyle = { color: "#cbd5e1" } as const;
+const labelStyle = { color: "var(--color-ink-2)" } as const;
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-1 text-xs text-[#ff6b5e]">
+    <p id={id} role="alert" className="mt-1 text-xs text-danger">
       {message}
     </p>
   );
@@ -64,7 +64,7 @@ export default function LoginForm({
   const loading = busy !== null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    oauthError ? "Google sign-in isn't set up yet — use email instead." : null,
+    oauthError ? "Google sign-in isn't set up yet. Use email instead." : null,
   );
 
   function switchMode(next: AuthMode) {
@@ -209,11 +209,11 @@ export default function LoginForm({
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (oauthErr) {
-        setNotice("Google sign-in isn't set up yet — use email instead.");
+        setNotice("Google sign-in isn't set up yet. Use email instead.");
         setBusy(null);
       }
     } catch {
-      setNotice("Google sign-in isn't set up yet — use email instead.");
+      setNotice("Google sign-in isn't set up yet. Use email instead.");
       setBusy(null);
     }
   }
@@ -232,14 +232,14 @@ export default function LoginForm({
       const supabase = createClient();
       const { error: guestErr } = await supabase.auth.signInAnonymously();
       if (guestErr) {
-        setNotice("Guest sign-in isn't enabled yet — sign in with Google or email.");
+        setNotice("Guest sign-in isn't enabled yet. Sign in with Google or email.");
         setBusy(null);
         return;
       }
       router.push("/app");
       router.refresh();
     } catch {
-      setNotice("Guest sign-in isn't enabled yet — sign in with Google or email.");
+      setNotice("Guest sign-in isn't enabled yet. Sign in with Google or email.");
       setBusy(null);
     }
   }
@@ -251,11 +251,11 @@ export default function LoginForm({
   return (
     <div
       className="relative flex min-h-dvh items-center justify-center overflow-hidden px-3 py-4"
-      style={{ background: "#070b1e" }}
+      style={{ background: "var(--color-near-black)" }}
     >
       <LoginBackground />
-      <main className="relative z-10 w-full max-w-[340px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
-        style={{ background: "rgba(10,14,26,0.78)", borderColor: "color-mix(in srgb, var(--color-gold) 28%, transparent)" }}>
+      <main className="relative z-10 w-full max-w-[360px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
+        style={{ background: "color-mix(in srgb, var(--color-bg) 86%, transparent)", borderColor: "color-mix(in srgb, var(--color-gold) 28%, transparent)" }}>
         <div className="flex items-center justify-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-[10px] text-gold"
             style={{ background: "linear-gradient(145deg,#123524,#0a2317)", border: "1px solid color-mix(in srgb, var(--color-gold) 45%, transparent)" }} aria-hidden>
@@ -264,20 +264,20 @@ export default function LoginForm({
               <path d="M12 7.5 16.5 12 12 16.5 7.5 12 12 7.5Z" fill="currentColor" />
             </svg>
           </span>
-          <span className="text-[19px] font-extrabold tracking-wide" style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}>
+          <span className="text-[19px] font-extrabold tracking-wide" style={{ fontFamily: "var(--font-display)", color: "var(--color-ink)" }}>
             Play<span className="text-gold">Vault</span>
           </span>
         </div>
-        <h1 className="mt-3 text-center text-[16px] font-bold" style={{ color: "#eef2f7" }}>
+        <h1 className="mt-3 text-center text-[16px] font-bold" style={{ color: "var(--color-ink)" }}>
           {isSignup ? "Create account" : "Sign in"}
         </h1>
 
         {notice && <div role="status" className="mt-3 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold">{notice}</div>}
-        {error && <div role="alert" className="mt-3 rounded-lg border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-3 py-2 text-xs text-[#ff6b5e]">{error}</div>}
+        {error && <div role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</div>}
         {confirmEmail && (
           <button type="button" onClick={() => void handleResendConfirm()} disabled={loading}
             className="mt-2 w-full rounded-xl border py-2 text-xs font-semibold transition hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
-            style={{ borderColor: "#232c3e", color: "#eef2f7" }}>
+            style={{ borderColor: "var(--color-line)", color: "var(--color-ink)" }}>
             {busy === "resend" ? "Sending confirmation email…" : "Resend confirmation email"}
           </button>
         )}
@@ -285,7 +285,7 @@ export default function LoginForm({
 
         <>
         <button type="button" onClick={handleGoogle} disabled={loading}
-          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-[#1f2937] shadow transition hover:bg-[#f3f4f6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
+          className="mt-4 flex w-full items-center justify-center gap-2.5 min-h-[46px] rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-[#1f2937] shadow transition hover:bg-[#f3f4f6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
           <svg width="17" height="17" viewBox="0 0 24 24" role="img" aria-label="Google">
             <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z" />
             <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z" />
@@ -302,9 +302,9 @@ export default function LoginForm({
         {showEmailForm && (
         <>
         <div className="my-3 flex items-center gap-3" aria-hidden>
-          <span className="h-px flex-1" style={{ background: "#232c3e" }} />
-          <span className="text-[11px] font-medium" style={{ color: "#6d7a8f" }}>or</span>
-          <span className="h-px flex-1" style={{ background: "#232c3e" }} />
+          <span className="h-px flex-1" style={{ background: "var(--color-line)" }} />
+          <span className="text-[11px] font-medium" style={{ color: "var(--color-ink-3)" }}>or</span>
+          <span className="h-px flex-1" style={{ background: "var(--color-line)" }} />
         </div>
 
         <form onSubmit={isSignup ? handleSignUp : handleSignIn} className="space-y-2.5" noValidate>
@@ -318,7 +318,7 @@ export default function LoginForm({
                     placeholder="First name" autoComplete="given-name"
                     aria-invalid={!!fieldErrors.firstName}
                     aria-describedby={fieldErrors.firstName ? "err-first-name" : undefined}
-                    className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#6d7a8f] sm:text-sm" style={{ color: "#eef2f7" }} />
+                    className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-ink-3 sm:text-sm" style={{ color: "var(--color-ink)" }} />
                 </div>
                 <FieldError id="err-first-name" message={fieldErrors.firstName} />
               </div>
@@ -330,7 +330,7 @@ export default function LoginForm({
                     placeholder="Last name" autoComplete="family-name"
                     aria-invalid={!!fieldErrors.lastName}
                     aria-describedby={fieldErrors.lastName ? "err-last-name" : undefined}
-                    className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#6d7a8f] sm:text-sm" style={{ color: "#eef2f7" }} />
+                    className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-ink-3 sm:text-sm" style={{ color: "var(--color-ink)" }} />
                 </div>
                 <FieldError id="err-last-name" message={fieldErrors.lastName} />
               </div>
@@ -340,13 +340,13 @@ export default function LoginForm({
           <div>
             <label htmlFor="login-email" className={labelCls} style={labelStyle}>Email address</label>
             <div className={inputWrap} style={inputStyle}>
-              <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
+              <span className="shrink-0" style={{ color: "var(--color-ink-3)" }} aria-hidden>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
               </span>
               <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" autoComplete="email" inputMode="email"
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby={fieldErrors.email ? "err-email" : undefined}
-                className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#6d7a8f] sm:text-sm" style={{ color: "#eef2f7" }} />
+                className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-ink-3 sm:text-sm" style={{ color: "var(--color-ink)" }} />
             </div>
             <FieldError id="err-email" message={fieldErrors.email} />
           </div>
@@ -354,7 +354,7 @@ export default function LoginForm({
           <div>
             <label htmlFor="login-password" className={labelCls} style={labelStyle}>Password</label>
             <div className={inputWrap} style={inputStyle}>
-              <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
+              <span className="shrink-0" style={{ color: "var(--color-ink-3)" }} aria-hidden>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
               </span>
               <input id="login-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
@@ -362,8 +362,8 @@ export default function LoginForm({
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 aria-invalid={!!fieldErrors.password}
                 aria-describedby={fieldErrors.password ? "err-password" : undefined}
-                className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#6d7a8f] sm:text-sm" style={{ color: "#eef2f7" }} />
-              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="shrink-0 p-1" style={{ color: "#6d7a8f" }}>
+                className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-ink-3 sm:text-sm" style={{ color: "var(--color-ink)" }} />
+              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="shrink-0 p-1" style={{ color: "var(--color-ink-3)" }}>
                 {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
               </button>
             </div>
@@ -374,7 +374,7 @@ export default function LoginForm({
             <div>
               <label htmlFor="signup-confirm-password" className={labelCls} style={labelStyle}>Confirm password</label>
               <div className={inputWrap} style={inputStyle}>
-                <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
+                <span className="shrink-0" style={{ color: "var(--color-ink-3)" }} aria-hidden>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                 </span>
                 <input id="signup-confirm-password" type={showConfirm ? "text" : "password"} value={confirmPassword}
@@ -382,8 +382,8 @@ export default function LoginForm({
                   placeholder="Confirm password" autoComplete="new-password"
                   aria-invalid={!!fieldErrors.confirmPassword}
                   aria-describedby={fieldErrors.confirmPassword ? "err-confirm" : undefined}
-                  className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#6d7a8f] sm:text-sm" style={{ color: "#eef2f7" }} />
-                <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"} className="shrink-0 p-1" style={{ color: "#6d7a8f" }}>
+                  className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-ink-3 sm:text-sm" style={{ color: "var(--color-ink)" }} />
+                <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"} className="shrink-0 p-1" style={{ color: "var(--color-ink-3)" }}>
                   {showConfirm ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
                 </button>
               </div>
@@ -392,7 +392,7 @@ export default function LoginForm({
           )}
 
           <button type="submit" disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 min-h-[46px] rounded-xl py-2.5 text-sm font-bold transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}>
             {busy === "email"
               ? isSignup ? "Creating account…" : "Signing in…"
@@ -403,20 +403,20 @@ export default function LoginForm({
         )}
 
         {!isSignup && (
-          <div className="mt-3 text-xs">
+          <div className="mt-3 text-center text-[13px]">
             <Link href="/forgot" className="font-medium text-text-muted hover:text-gold">Forgot password?</Link>
           </div>
         )}
 
         {guestModeEnabled ? (
           <button type="button" onClick={handleGuest} disabled={loading}
-            className="mt-2.5 w-full text-center text-xs font-semibold transition hover:text-gold disabled:cursor-not-allowed disabled:opacity-60"
-            style={{ color: "#a7b2c3" }}>
+            className="mt-2.5 w-full text-center min-h-[40px] text-[13px] font-semibold transition hover:text-gold disabled:cursor-not-allowed disabled:opacity-60"
+            style={{ color: "var(--color-ink-2)" }}>
             {busy === "guest" ? "Entering as guest…" : "Continue as guest"}
           </button>
         ) : null}
 
-        <p className="mt-3 text-center text-xs" style={{ color: "#a7b2c3" }}>
+        <p className="mt-2 text-center text-[13px]" style={{ color: "var(--color-ink-2)" }}>
           {isSignup ? (
             <>
               Already have an account?{" "}
@@ -430,7 +430,7 @@ export default function LoginForm({
           )}
         </p>
 
-        <p className="mt-3 text-center text-[11px]" style={{ color: "#6d7a8f" }}>
+        <p className="mt-3 text-center text-[11px]" style={{ color: "var(--color-ink-3)" }}>
           <Link href="/terms" className="underline hover:text-gold">Terms</Link> · <Link href="/privacy" className="underline hover:text-gold">Privacy</Link>
         </p>
         </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -31,6 +32,9 @@ export default function GuestBanner({
    *  guests are pushed to activate, never kicked out. */
   guestModeEnabled: boolean;
 }) {
+  // The chat owns the full screen: there the banner is a plain row above
+  // it, elsewhere it sticks under the top bar.
+  const chat = usePathname() === "/app/chat";
   const [isGuest, setIsGuest] = useState(false);
   const [open, setOpenState] = useState(isActivateOpen());
   const [notice, setNotice] = useState<string | null>(null);
@@ -125,12 +129,12 @@ export default function GuestBanner({
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) {
-        setNotice("Google sign-in isn't set up yet — please try again.");
+        setNotice("Google sign-in isn't set up yet. Please try again.");
       }
       // On success the browser leaves for Google; the callback brings
       // the same (now linked) user back to /app.
     } catch {
-      setNotice("Google sign-in isn't set up yet — please try again.");
+      setNotice("Google sign-in isn't set up yet. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -138,33 +142,35 @@ export default function GuestBanner({
 
   return (
     <>
-      {/* Sticky + solid gold: it used to scroll away at the top, so
-          guests lost it. Mobile sticks below the sticky offers
-          ticker (the --pv-ticker-h offset, 0 when no ticker);
-          desktop sticks straight to the viewport top. */}
-      <div className="sticky top-[var(--pv-ticker-h)] z-30 mb-3 flex flex-col gap-2 rounded-xl border border-gold bg-gold px-4 py-3 shadow-[0_4px_20px_var(--color-gold-bg)] sm:flex-row sm:items-center sm:justify-between md:top-0">
-        <p className="text-sm font-bold leading-relaxed text-gold-ink">
+      {/* Sticky and solid: it used to scroll away, so guests lost it.
+          Sits under the top bar and the offers ticker (--pv-ticker-h
+          is 0 with no ticker; the ticker is a side rail on desktop). */}
+      <div className={`${
+          chat
+            ? "my-2"
+            : "sticky top-[calc(3.5rem+env(safe-area-inset-top)+var(--pv-ticker-h))] z-20 mt-3 md:top-[calc(4.5rem+var(--pv-ticker-h))] lg:top-[4.5rem]"
+        } mx-4 flex shrink-0 items-center gap-3 rounded-2xl border border-line-2 bg-surface-elevated px-4 py-2.5 shadow-lg shadow-black/25`}>
+        <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-text-primary">
           {guestModeEnabled
-            ? "You're chatting as a guest — your chat is saved here. Activate your account to keep it."
-            : "Guest mode is turned off — activate now to keep your chat, games and deposits."}
+            ? "You are playing as a guest. Activate to keep your chat."
+            : "Guest mode is off. Activate now to keep your chat, games and deposits."}
         </p>
         <button
           type="button"
           onClick={() => setActivateOpen(true)}
-          className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:brightness-110"
-          style={{ background: "#0b0e14", color: "var(--color-gold)" }}
+          className="min-h-[40px] shrink-0 rounded-full bg-gold px-4 text-[13px] font-bold text-gold-ink transition hover:brightness-110"
         >
-          Activate account
+          Activate
         </button>
       </div>
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/60 p-4 sm:items-center"
           onClick={() => setActivateOpen(false)}
         >
           <div
-            className="w-full max-w-[400px] rounded-2xl border border-[#232c3e] bg-[#151a26] p-5"
+            className="w-full max-w-[400px] rounded-2xl border border-line-2 bg-surface-elevated p-5 shadow-2xl shadow-black/50"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -172,16 +178,15 @@ export default function GuestBanner({
               <button
                 type="button"
                 onClick={() => setActivateOpen(false)}
-                className="px-2 py-1 text-xl leading-none text-[#6d7a8f]"
+                className="px-2 py-1 text-xl leading-none text-ink-3"
                 aria-label="Close"
               >
                 ×
               </button>
             </div>
-            <p className="mt-1 text-sm leading-relaxed text-[#a7b2c3]">
-              Activating converts this guest session into your real
-              account — your chat, games and deposits stay exactly where
-              they are. Nothing is lost.
+            <p className="mt-1 text-sm leading-relaxed text-ink-2">
+              Your chat, games and deposits stay exactly where they are.
+              Nothing is lost.
             </p>
 
             {notice ? (
@@ -195,7 +200,7 @@ export default function GuestBanner({
               onClick={handleGoogle}
               disabled={busy}
               className="mt-4 flex w-full items-center justify-center gap-3 rounded-2xl border py-3.5 text-[15px] font-semibold transition hover:border-gold/50 disabled:opacity-60"
-              style={{ borderColor: "#232c3e", background: "#0b0e14", color: "#eef2f7" }}
+              style={{ borderColor: "var(--color-line)", background: "var(--color-bg)", color: "var(--color-ink)" }}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Google">
                 <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z" />

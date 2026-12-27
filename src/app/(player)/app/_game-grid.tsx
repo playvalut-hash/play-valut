@@ -1,19 +1,39 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { SearchIcon, SparklesIcon } from "@/components/icons";
-import { BrandMark, BrandName, brandLogoUrl, type Branding } from "../../_branding";
+import {
+  ArrowRightIcon,
+  ChevronRightIcon,
+  FlameIcon,
+  SearchIcon,
+  SparklesIcon,
+} from "@/components/icons";
+import { type Branding } from "../../_branding";
 import { resolveGameIconUrl } from "@/lib/game-icon";
+import {
+  getLobby,
+  getServerLobby,
+  setLobby,
+  subscribeLobby,
+} from "./_lobby-store";
 import { gameGradient } from "./_types";
 import type { TileData } from "./page";
 
-function money(n: number | null | undefined): string {
-  if (n == null) return "$0";
-  return `$${Number(n).toLocaleString()}`;
-}
+/** How many games carry the HOT badge: the best signup bonuses. */
+const HOT_COUNT = 4;
 
-function GameTile({ tile, isPaid }: { tile: TileData; isPaid: boolean }) {
+function GameTile({
+  tile,
+  isPaid,
+  hot,
+  eager,
+}: {
+  tile: TileData;
+  isPaid: boolean;
+  hot: boolean;
+  eager: boolean;
+}) {
   const { game, accountStatus } = tile;
   const [c1, c2] = gameGradient(game.id);
   const paidRegular = accountStatus === "active" && isPaid;
@@ -26,52 +46,61 @@ function GameTile({ tile, isPaid }: { tile: TileData; isPaid: boolean }) {
   return (
     <Link
       href={`/app/game/${game.id}`}
-      className="gtile tilt-3d block w-full rounded-2xl border border-white/10 bg-surface-card p-3 text-center text-ink transition active:scale-[0.97]"
-      aria-label={`${game.name} — ${accountStatus ? "account ready" : "get an account"}`}
+      className="pv-tile group block w-full overflow-hidden rounded-2xl border border-line bg-surface-card text-ink active:scale-[0.98]"
+      aria-label={`${game.name}, ${accountStatus ? "account ready" : "get an account"}`}
     >
       <span
-        className="gtile-art relative mx-auto block w-full max-w-[180px] overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${c1}, ${c2})`,
-          borderRadius: "16px",
-          aspectRatio: "1 / 1",
-        }}
+        className="pv-tile-art relative block aspect-square w-full overflow-hidden"
+        style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
       >
         {iconUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={iconUrl}
             alt={`${game.name} official game artwork`}
-            loading="lazy"
+            width={256}
+            height={256}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
             className="absolute inset-0 block h-full w-full object-cover"
           />
-        ) : null}
+        ) : (
+          <span
+            aria-hidden
+            className="absolute inset-0 flex items-center justify-center font-display text-5xl font-extrabold text-white/30"
+          >
+            {game.name.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <span className="absolute right-2 top-2 flex flex-col items-end gap-1">
+          {badgePct ? (
+            <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-extrabold text-gold-ink shadow-md shadow-black/30">
+              {badgePct}%
+            </span>
+          ) : null}
+          {hot ? (
+            <span className="flex items-center gap-0.5 rounded-full bg-[#c8372d] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-md shadow-black/30">
+              <FlameIcon className="h-3 w-3" />
+              HOT
+            </span>
+          ) : null}
+        </span>
         {accountStatus ? (
-          <span className="own absolute left-1.5 top-1.5 rounded-full bg-green px-[7px] py-[2px] text-[10px] font-extrabold text-[#03231a]">
+          <span className="absolute bottom-2 left-2 rounded-full bg-[#041f17]/90 px-2 py-0.5 text-[10px] font-bold text-[#7fe0ae]">
             {accountStatus === "active" ? "Account ready" : "Activating…"}
           </span>
         ) : null}
-        {badgePct ? (
-          <span className="badge absolute right-1.5 top-1.5 rounded-full bg-black/55 px-[7px] py-[2px] text-[10px] font-extrabold text-gold-2">
-            +{badgePct}%
+      </span>
+      <span className="flex items-center gap-1 py-2.5 pl-3 pr-2">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold leading-tight text-text-primary">
+            {game.name}
           </span>
-        ) : null}
-      </span>
-      <span className="gtile-name block px-0.5 pt-2 text-[14px] font-extrabold leading-tight text-white">
-        {game.name}
-      </span>
-      <span className="gtile-sub block px-0.5 pb-0.5 text-[11px] font-semibold text-ink-3">
-        {game.category ?? "Sweeps"} · Load {money(game.min_load)}–{money(game.max_load)}
-      </span>
-      <span className="gtile-bonuses flex flex-wrap justify-center gap-x-2 gap-y-0.5 px-0.5 text-[11px] font-extrabold text-gold-2">
-        {paidRegular ? (
-          <span>Reload +{game.reg_bonus_pct}%</span>
-        ) : (
-          <>
-            <span>Signup +{game.first_bonus_pct}%</span>
-            <span>Reload +{game.reg_bonus_pct}%</span>
-          </>
-        )}
+          <span className="mt-0.5 block truncate text-[11px] font-medium text-text-muted">
+            Reload +{game.reg_bonus_pct}%
+          </span>
+        </span>
+        <ChevronRightIcon className="h-4 w-4 shrink-0 text-gold" />
       </span>
     </Link>
   );
@@ -89,105 +118,138 @@ export default function GameGrid({
   /** The player already holds at least one game account. */
   hasAccount: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const logoUrl = brandLogoUrl(branding.logo_path);
+  const { query, tab } = useSyncExternalStore(
+    subscribeLobby,
+    getLobby,
+    getServerLobby,
+  );
+
+  const hotIds = useMemo(() => {
+    const ranked = tiles
+      .filter((t) => t.game.first_bonus_pct > 0)
+      .sort((a, b) => b.game.first_bonus_pct - a.game.first_bonus_pct);
+    return new Set(ranked.slice(0, HOT_COUNT).map((t) => t.game.id));
+  }, [tiles]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return tiles;
     return tiles.filter(
       (t) =>
-        t.game.name.toLowerCase().includes(q) ||
-        (t.game.category ?? "").toLowerCase().includes(q),
+        (tab === "all" || hotIds.has(t.game.id)) &&
+        (!q ||
+          t.game.name.toLowerCase().includes(q) ||
+          (t.game.category ?? "").toLowerCase().includes(q)),
     );
-  }, [tiles, query]);
+  }, [tiles, query, tab, hotIds]);
 
   return (
-    <div className="px-4 pt-5">
-      {/* Header: brand + gold Play Now pill */}
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={`${branding.brand_name} logo`}
-              className="h-9 w-9 rounded-lg object-contain"
-            />
-          ) : (
-            <BrandMark size={36} />
-          )}
-          <BrandName
-            name={branding.brand_name}
-            className="text-xl font-extrabold tracking-tight"
-          />
+    <div className="px-4 pt-4 md:pt-6">
+      {/* Hero: brand artwork behind one line and one action */}
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-bg-2 shadow-[0_14px_36px_rgba(0,0,0,0.3)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP srcset */}
+        <img
+          src="/login-bg-640.webp"
+          srcSet="/login-bg-640.webp 640w, /login-bg-1024.webp 1024w"
+          sizes="(min-width: 1024px) 700px, 100vw"
+          alt=""
+          width={1024}
+          height={576}
+          fetchPriority="high"
+          className="absolute bottom-0 right-0 h-[155%] w-full object-cover object-[62%_100%] sm:h-full sm:w-3/4 sm:object-[50%_72%]"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#062b20_12%,rgba(6,43,32,0.82)_45%,rgba(6,43,32,0.1)_100%)] sm:bg-[linear-gradient(90deg,#062b20_28%,rgba(6,43,32,0.75)_52%,rgba(6,43,32,0)_100%)]" />
+        <div className="relative max-w-[17rem] px-5 py-6 sm:max-w-sm sm:px-8 sm:py-9">
+          <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-[32px]">
+            Welcome to {branding.brand_name}
+          </h1>
+          <p className="mt-1.5 text-sm text-[#cfe6d9]">
+            {hasAccount
+              ? "Your game logins are ready to play."
+              : "Get your game login from live support."}
+          </p>
+          {/* Players with an account go to their games; new players go
+              to support chat to get set up. */}
+          <Link
+            href={hasAccount ? "/app/accounts" : "/app/chat"}
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gold px-6 text-sm font-bold text-gold-ink transition hover:brightness-110"
+          >
+            Play now
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
         </div>
-        {/* Header: brand + gold Play Now pill. Players who already hold
-            an account go straight to their accounts to play; new players
-            go to support chat to get set up. */}
-        <Link
-          href={hasAccount ? "/app/accounts" : "/app/chat"}
-          className="rounded-full bg-gold px-5 py-2 text-sm font-bold text-gold-ink shadow-[0_4px_20px_var(--color-gold-bg)] transition hover:brightness-110"
-        >
-          Play Now
-        </Link>
-      </header>
+      </section>
 
-      {/* Search */}
-      <div className="mt-4">
-        <label className="block">
-          <span className="sr-only">Search games</span>
-          <span className="flex items-center gap-3 rounded-xl border border-surface-border bg-surface-input px-4 py-3 focus-within:border-gold/60 transition">
-            <SearchIcon className="h-5 w-5 shrink-0 text-text-muted" />
-            <input
-              type="search"
-              placeholder="Search games…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-transparent text-base text-text-primary placeholder:text-text-muted focus:outline-none"
-            />
-          </span>
-        </label>
-      </div>
+      {/* Phone search (tablet and desktop search lives in the top bar) */}
+      <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl border border-line bg-surface-input px-4 transition focus-within:border-gold/60 md:hidden">
+        <span className="sr-only">Search games</span>
+        <SearchIcon className="h-5 w-5 shrink-0 text-text-muted" />
+        <input
+          type="search"
+          placeholder="Search games"
+          value={query}
+          onChange={(e) => setLobby({ query: e.target.value })}
+          className="w-full min-w-0 bg-transparent text-base text-text-primary placeholder:text-text-muted focus:outline-none"
+        />
+      </label>
 
-      {/* Explore / promos banner */}
       <Link
         href="/app/explore"
-        className="mt-4 flex items-center gap-3 rounded-xl border border-gold/30 bg-surface-card px-4 py-3.5 transition hover:border-gold/60"
+        className="mt-4 flex min-h-[60px] items-center gap-3 rounded-2xl border border-line bg-surface-card px-4 py-3 transition hover:border-gold/50"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold">
           <SparklesIcon className="h-5 w-5" />
         </span>
-        <span className="flex-1">
+        <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold text-text-primary">
-            Promotions & rewards
+            Promotions and rewards
           </span>
           <span className="block text-xs text-text-secondary">
             Announcements and your promo code
           </span>
         </span>
+        <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-muted" />
       </Link>
 
-      {/* Games grid — v2: 3-col, no card chrome */}
-      <section id="games" aria-label="Games" className="scroll-mt-4">
-        <h2 className="mt-6 text-base font-bold text-text-primary">
-          All games
-          <span className="ml-2 text-xs font-semibold text-text-muted">
-            {filtered.length}
-          </span>
-        </h2>
-        {/* Games grid — auto-fill columns, so the count follows the
-            available width: zooming in drops columns (5 → 4 → 3),
-            zooming out adds them (6, 7, …). Nothing here is a fixed
-            column count anymore. */}
+      <section id="games" aria-label="Games" className="scroll-mt-20">
+        <div className="mt-6 flex items-center gap-2">
+          <h2 className="mr-auto text-lg font-bold text-text-primary">
+            Games
+            <span className="ml-2 text-sm font-semibold text-text-muted">
+              {filtered.length}
+            </span>
+          </h2>
+          {(["all", "hot"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              aria-label={id === "hot" ? "Hot" : "All"}
+              onClick={() => setLobby({ tab: id })}
+              className={`flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors ${
+                tab === id
+                  ? "border-gold bg-gold text-gold-ink"
+                  : "border-line bg-surface-card text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {id === "hot" ? <FlameIcon className="h-4 w-4" /> : null}
+              {id === "all" ? "All" : "Hot"}
+            </button>
+          ))}
+        </div>
         {filtered.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
-            No games match “{query}”.
+          <p className="mt-4 rounded-2xl border border-line bg-surface-card p-8 text-center text-sm text-text-secondary">
+            {query ? `No games match “${query}”.` : "No games here yet."}
           </p>
         ) : (
-          <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(105px,1fr))] gap-3 pb-6 md:grid-cols-[repeat(auto-fill,minmax(185px,1fr))]">
-            {filtered.map((tile) => (
-              <GameTile key={tile.game.id} tile={tile} isPaid={isPaid} />
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] md:gap-4">
+            {filtered.map((tile, i) => (
+              <GameTile
+                key={tile.game.id}
+                tile={tile}
+                isPaid={isPaid}
+                hot={hotIds.has(tile.game.id)}
+                eager={i < 4}
+              />
             ))}
           </div>
         )}

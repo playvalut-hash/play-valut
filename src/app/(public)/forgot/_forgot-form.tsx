@@ -30,19 +30,19 @@ export default function ForgotForm() {
         { redirectTo: `${window.location.origin}/reset-password` },
       );
       if (resetError) {
-        setError("Couldn't send the reset link — try again.");
+        setError("Couldn't send the reset link. Try again.");
       } else {
         setSent(true);
       }
     } catch {
-      setError("Couldn't send the reset link — try again.");
+      setError("Couldn't send the reset link. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center px-6 pb-10 pt-12" style={{ background: "#0c1424" }}>
+    <div className="flex min-h-dvh flex-col items-center px-6 pb-10 pt-12" style={{ background: "var(--color-surface-input)" }}>
       <div className="w-full max-w-[400px]">
         <div
           className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[22px] text-gold"
@@ -59,30 +59,30 @@ export default function ForgotForm() {
         </div>
         <div
           className="mt-3 text-center text-[26px] font-extrabold tracking-wide"
-          style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}
+          style={{ fontFamily: "var(--font-display)", color: "var(--color-ink)" }}
         >
           <span>Play</span><span className="text-gold">Vault</span>
         </div>
 
         <h1
           className="mt-8 text-[28px] font-extrabold"
-          style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}
+          style={{ fontFamily: "var(--font-display)", color: "var(--color-ink)" }}
         >
           Forgot password?
         </h1>
-        <p className="mt-1 text-[15px]" style={{ color: "#a7b2c3" }}>
+        <p className="mt-1 text-[15px]" style={{ color: "var(--color-ink-2)" }}>
           Enter your email and we&apos;ll send you a link to set a new password.
         </p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">
+          <div className="mt-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
             {error}
           </div>
         )}
 
         {sent ? (
           <div className="mt-6 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm leading-relaxed text-gold">
-            Check your inbox — if that email has an account, a reset link
+            Check your inbox. If that email has an account, a reset link
             is on its way. The link opens here, where you&apos;ll choose a
             new password.
           </div>
@@ -90,9 +90,9 @@ export default function ForgotForm() {
           <form onSubmit={handleSubmit} className="mt-6 space-y-3.5">
             <div
               className="flex items-center gap-3 rounded-2xl border px-4 py-3.5"
-              style={{ background: "#151a26", borderColor: "#232c3e" }}
+              style={{ background: "var(--color-card)", borderColor: "var(--color-line)" }}
             >
-              <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
+              <span className="shrink-0" style={{ color: "var(--color-ink-3)" }} aria-hidden>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="8" r="4" />
                   <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
@@ -105,8 +105,8 @@ export default function ForgotForm() {
                 placeholder="Email"
                 aria-label="Email"
                 autoComplete="email"
-                className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]"
-                style={{ color: "#eef2f7" }}
+                className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink-3"
+                style={{ color: "var(--color-ink)" }}
               />
             </div>
             <button
@@ -120,7 +120,7 @@ export default function ForgotForm() {
           </form>
         )}
 
-        <p className="mt-6 text-center text-[14px]" style={{ color: "#a7b2c3" }}>
+        <p className="mt-6 text-center text-[14px]" style={{ color: "var(--color-ink-2)" }}>
           <Link href="/login" className="font-bold text-gold hover:underline">
             Back to sign in
           </Link>

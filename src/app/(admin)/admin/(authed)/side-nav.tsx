@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 import { unreadBadgeLabel } from "@/lib/unread-badge";
 import {
   BellIcon,
+  ChartIcon,
   CardIcon,
   ChatIcon,
   GamepadIcon,
-  HomeIcon,
   NoteIcon,
+  ShieldIcon,
+  SendIcon,
   SparklesIcon,
   TagIcon,
   TrashIcon,
@@ -44,7 +46,7 @@ const SHEET_LOG_ITEM: NavItem = {
 const DASHBOARD_ITEM: NavItem = {
   href: "/admin/dashboard",
   label: "Dashboard",
-  icon: HomeIcon,
+  icon: ChartIcon,
 };
 
 const AGENTS_ITEM: NavItem = {
@@ -56,7 +58,7 @@ const AGENTS_ITEM: NavItem = {
 const AUDIT_ITEM: NavItem = {
   href: "/admin/audit-log",
   label: "Audit Log",
-  icon: NoteIcon,
+  icon: ShieldIcon,
 };
 
 const STORAGE_ITEM: NavItem = {
@@ -68,7 +70,7 @@ const STORAGE_ITEM: NavItem = {
 const SHORTCUTS_ITEM: NavItem = {
   href: "/admin/shortcuts",
   label: "Text Shortcuts",
-  icon: NoteIcon,
+  icon: SendIcon,
 };
 
 /** Left nav for the admin shell. Agents link only renders for super_admins.
@@ -119,15 +121,15 @@ export default function SideNav({
             aria-label={label}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "admin-focus flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] transition-colors",
+              "admin-focus flex min-h-[44px] items-center gap-3 rounded-xl border px-3 text-[13px] font-semibold transition-colors md:min-h-[38px]",
               collapsed && "md:justify-center md:px-2",
               active
-                ? "bg-gold/15 font-medium text-gold"
-                : "text-text-secondary hover:bg-surface-elevated hover:text-text-primary",
+                ? "border-gold/30 bg-gold/15 text-gold"
+                : "border-transparent text-text-secondary hover:bg-gold/10 hover:text-text-primary",
             )}
           >
             <span className="relative shrink-0">
-              <Icon className="h-4 w-4" />
+              <Icon className="h-[18px] w-[18px]" />
               {badge && collapsed && (
                 <span
                   aria-hidden

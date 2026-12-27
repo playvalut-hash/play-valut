@@ -11,7 +11,6 @@ import {
   EyeOffIcon,
 } from "@/components/icons";
 import { getAccountCard } from "../_actions";
-import { gameGradient } from "../_types";
 import type { GameAccount } from "../_types";
 
 function initials(name: string): string {
@@ -41,7 +40,6 @@ export default function AccountRow({
   const [copied, setCopied] = useState<"username" | "password" | null>(null);
 
   const gameName = account.game?.name ?? account.game_id;
-  const [c1, c2] = gameGradient(account.game_id);
   const active = account.status === "active";
 
   // Play goes straight to the game's official link (same rule as the
@@ -107,12 +105,11 @@ export default function AccountRow({
   }
 
   return (
-    <article className="tilt-3d rounded-2xl border border-surface-border bg-surface-card p-4">
+    <article className="rounded-2xl border border-surface-border bg-surface-card p-4">
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white"
-          style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-gold/15 text-sm font-extrabold text-gold"
         >
           {initials(gameName)}
         </span>
@@ -134,7 +131,7 @@ export default function AccountRow({
             Active
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold text-gold animate-pulse">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber/15 px-2.5 py-1 text-[11px] font-bold text-amber">
             <ClockIcon className="h-3 w-3" />
             Creating…
           </span>
@@ -144,7 +141,7 @@ export default function AccountRow({
       <div className="mt-3 space-y-2 rounded-xl bg-surface-input p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <p className="text-xs font-semibold text-text-muted">
               Username
             </p>
             <p className="truncate font-mono text-sm font-semibold text-text-primary">
@@ -155,7 +152,7 @@ export default function AccountRow({
             type="button"
             onClick={() => copy("username", account.username)}
             aria-label="Copy username"
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold min-h-[36px]"
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold min-h-[40px]"
           >
             {copied === "username" ? (
               <CheckIcon className="h-4 w-4 text-success" />
@@ -167,7 +164,7 @@ export default function AccountRow({
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-surface-border pt-2">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <p className="text-xs font-semibold text-text-muted">
               Password
             </p>
             <p className="font-mono text-sm font-semibold text-text-primary">
@@ -182,7 +179,7 @@ export default function AccountRow({
                 setShowPassword((v) => !v);
               }}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="flex min-h-[36px] items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold"
+              className="flex min-h-[40px] items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold"
             >
               {showPassword ? (
                 <EyeOffIcon className="h-4 w-4" />
@@ -195,7 +192,7 @@ export default function AccountRow({
               type="button"
               onClick={copyPassword}
               aria-label="Copy password"
-              className="flex min-h-[36px] items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold"
+              className="flex min-h-[40px] items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-gold/60 hover:text-gold"
             >
               {copied === "password" ? (
                 <CheckIcon className="h-4 w-4 text-success" />
@@ -234,7 +231,7 @@ export default function AccountRow({
           className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold/10 px-3 py-2.5 text-center text-xs font-semibold text-gold-light transition hover:bg-gold/20"
         >
           <ClockIcon className="h-4 w-4 shrink-0" />
-          Account is being created — view status in chat
+          Account is being created. View status in chat
           <ArrowRightIcon className="h-4 w-4 shrink-0" />
         </Link>
       )}

@@ -75,7 +75,7 @@ export function StatusChip({ status }: { status: "creating" | "active" }) {
         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold",
         status === "active"
           ? "bg-success/15 text-success"
-          : "bg-gold/15 text-gold",
+          : "bg-amber/15 text-amber",
       )}
     >
       {status === "active" ? "Active" : "Creating…"}

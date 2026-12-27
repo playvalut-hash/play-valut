@@ -364,7 +364,7 @@ export default function AdminShell({
 
   return (
     <AdminProvider value={session}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-near-black">
+      <div className="pv-admin pv-top-safe flex h-dvh flex-col overflow-hidden bg-bg">
         <CommandPalette />
         {topBarHidden ? (
           /* Pull-tab: hangs at the top edge, right above the inbox —
@@ -381,12 +381,12 @@ export default function AdminShell({
             </button>
           </div>
         ) : (
-        <div className="flex items-center gap-2">
+        <div className="pv-bar relative z-30 flex h-14 shrink-0 items-center border-b border-surface-border md:h-[52px]">
           {/* Mobile menu button */}
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            className="ml-2 rounded-lg p-2 text-text-secondary hover:text-gold md:hidden"
+            className="ml-1.5 flex h-11 w-11 items-center justify-center rounded-lg text-text-primary hover:text-gold md:hidden"
             aria-label={sidebarOpen ? "Close menu" : "Open menu"}
           >
             {sidebarOpen ? <XIcon className="h-5 w-5" /> : <HamburgerIcon className="h-5 w-5" />}
@@ -430,19 +430,19 @@ export default function AdminShell({
           {/* Sidebar — hidden on mobile unless open */}
           <aside
             className={cn(
-              "shrink-0 border-r border-surface-border bg-navy transition-transform duration-150 will-change-transform",
-              "fixed inset-y-0 left-0 z-40 w-64 md:static",
-              collapsed ? "md:w-[68px]" : "md:w-[clamp(160px,14vw,208px)]",
+              "pv-side pv-top-safe shrink-0 border-r border-surface-border transition-transform duration-150 will-change-transform md:pt-0",
+              "fixed inset-y-0 left-0 z-50 w-72 max-w-[84vw] md:static md:z-auto",
+              collapsed ? "md:w-[68px]" : "md:w-[clamp(176px,15vw,220px)]",
               sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
             )}
           >
             <div className="flex h-full flex-col">
               <div className="flex items-center justify-between p-3 md:hidden">
-                <span className="text-sm font-bold text-gold">Menu</span>
+                <span className="pl-2 text-base font-bold text-text-primary">PlayVault Admin</span>
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(false)}
-                  className="rounded p-1 text-text-muted"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary"
                   aria-label="Close menu"
                 >
                   <XIcon className="h-5 w-5" />
@@ -480,7 +480,7 @@ export default function AdminShell({
           {/* Overlay for mobile */}
           {sidebarOpen && (
             <div
-              className="fixed inset-0 z-30 bg-black/60 md:hidden"
+              className="fixed inset-0 z-40 bg-black/65 md:hidden"
               onClick={() => setSidebarOpen(false)}
               aria-hidden
             />

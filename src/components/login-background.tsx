@@ -32,7 +32,7 @@ export default function LoginBackground() {
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 90% 80% at 50% 45%, rgba(5,8,18,0.18) 0%, rgba(5,8,18,0.55) 78%, rgba(5,8,18,0.82) 100%), linear-gradient(to bottom, rgba(5,8,18,0.25), transparent 30%, transparent 65%, rgba(5,8,18,0.55))",
+              "radial-gradient(ellipse 90% 80% at 50% 45%, rgba(3,26,19,0.18) 0%, rgba(3,26,19,0.55) 78%, rgba(3,26,19,0.82) 100%), linear-gradient(to bottom, rgba(3,26,19,0.25), transparent 30%, transparent 65%, rgba(3,26,19,0.55))",
           }}
         />
       </div>

@@ -15,13 +15,13 @@
 /* Thin, subtle scrollbars for panels/lists. */
 .admin-thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #26314b transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-gold) 35%, transparent) transparent;
 }
 .admin-thin-scroll::-webkit-scrollbar {
   width: 6px;
 }
 .admin-thin-scroll::-webkit-scrollbar-thumb {
-  background: #26314b;
+  background: color-mix(in srgb, var(--color-gold) 35%, transparent);
   border-radius: 9999px;
 }
 
@@ -78,5 +78,37 @@
   }
   .admin-lift:hover {
     transform: none;
+  }
+}
+
+/* ── Admin tables and forms: dense, matte, one style everywhere ── */
+.pv-admin table {
+  font-variant-numeric: tabular-nums;
+}
+.pv-admin thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pv-admin tbody tr {
+  transition: background-color 120ms ease;
+}
+.pv-admin tbody tr:hover {
+  background: color-mix(in srgb, var(--color-gold) 7%, transparent);
+}
+.pv-admin select option {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+/* iOS zooms the page into any field under 16px. */
+@media (max-width: 767px) {
+  .pv-admin input:not([type="checkbox"]):not([type="radio"]),
+  .pv-admin select,
+  .pv-admin textarea {
+    font-size: 16px;
   }
 }

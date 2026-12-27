@@ -34,12 +34,12 @@ const STEPS = [
   {
     n: "1",
     title: "Sign in",
-    body: "Sign in with Google or your email — no downloads, everything runs in your browser.",
+    body: "Sign in with Google or your email. No downloads, everything runs in your browser.",
   },
   {
     n: "2",
     title: "Pick a game, get your login",
-    body: "Choose your game and support sets up your account — username and password delivered in chat.",
+    body: "Choose your game and support sets up your account. Username and password delivered in chat.",
   },
   {
     n: "3",
@@ -127,7 +127,7 @@ export default async function RootPage() {
   const showPayments = payments.length > 0 ? payments : FALLBACK_PAYMENTS;
 
   return (
-    <div className="min-h-dvh bg-[#0b0e14] text-[#eef2f7]">
+    <div className="pv-top-safe min-h-dvh bg-bg text-ink [background-image:var(--pv-body-gradient)]">
       <MarketingHeader brand={brand} />
 
       <main className="mx-auto w-full max-w-6xl px-5 pb-16">
@@ -137,10 +137,10 @@ export default async function RootPage() {
             Sweepstakes game lobby
           </p>
           <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">
-            Your game accounts, deposits and support —{" "}
+            Your game accounts, deposits and support,{" "}
             <span className="text-gold">in one place.</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#a7b2c3]">
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-ink-2">
             {brand} is the front desk for your sweepstakes games. Get your
             game logins set up, load your account in minutes, and reach a
             real person on live chat whenever you need help.
@@ -155,12 +155,12 @@ export default async function RootPage() {
             </Link>
             <Link
               href="#games"
-              className="w-full rounded-xl border border-[#232c3e] bg-[#151a26] px-6 py-3.5 text-center text-base font-bold transition hover:border-gold/60 sm:w-auto"
+              className="w-full rounded-xl border border-line bg-card px-6 py-3.5 text-center text-base font-bold transition hover:border-gold/60 sm:w-auto"
             >
               Browse games
             </Link>
           </div>
-          <p className="mt-4 text-xs text-[#6d7a8f]">
+          <p className="mt-4 text-xs text-ink-3">
             No downloads · Live chat support · For players 18 and over
           </p>
           {branding.guest_mode_enabled ? <GuestLink /> : null}
@@ -169,7 +169,7 @@ export default async function RootPage() {
         {/* ── Games ───────────────────────────────────────────────── */}
         <section id="games" className="scroll-mt-20 py-10">
           <h2 className="text-center text-2xl font-bold">Popular games</h2>
-          <p className="mt-2 text-center text-sm text-[#a7b2c3]">
+          <p className="mt-2 text-center text-sm text-ink-2">
             Your favourite sweepstakes titles, managed from one lobby.
             Sign in and support sets your login up in chat.
           </p>
@@ -177,7 +177,7 @@ export default async function RootPage() {
             {showGames.map((g) => (
               <div
                 key={g.id}
-                className="overflow-hidden rounded-2xl border border-[#232c3e] bg-[#151a26] transition hover:border-gold/60"
+                className="overflow-hidden rounded-2xl border border-line bg-card transition hover:border-gold/60"
               >
                 <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-[#123524] to-[#0a2317]">
                   <span className="text-2xl font-extrabold tracking-wide text-gold">
@@ -214,13 +214,13 @@ export default async function RootPage() {
             {STEPS.map((s) => (
               <div
                 key={s.n}
-                className="rounded-2xl border border-[#232c3e] bg-[#151a26] p-5"
+                className="rounded-2xl border border-line bg-card p-5"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-sm font-extrabold text-gold-ink">
                   {s.n}
                 </span>
                 <h3 className="mt-3 text-base font-bold">{s.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#a7b2c3]">
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
                   {s.body}
                 </p>
               </div>
@@ -231,9 +231,9 @@ export default async function RootPage() {
         {/* ── Deposits ────────────────────────────────────────────── */}
         <section id="deposits" className="scroll-mt-20 py-10">
           <h2 className="text-center text-2xl font-bold">Easy deposits</h2>
-          <p className="mt-2 text-center text-sm text-[#a7b2c3]">
+          <p className="mt-2 text-center text-sm text-ink-2">
             Load your account with the payment method you already use.
-            Every deposit is verified from your screenshot — nothing is
+            Every deposit is verified from your screenshot. Nothing is
             charged automatically, and support confirms each load in chat.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
@@ -251,15 +251,15 @@ export default async function RootPage() {
         {/* ── About ───────────────────────────────────────────────── */}
         <section id="about" className="mx-auto max-w-2xl scroll-mt-20 py-10 text-center">
           <h2 className="text-2xl font-bold">About {brand}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#a7b2c3]">
+          <p className="mt-3 text-sm leading-relaxed text-ink-2">
             {brand} runs the front desk for sweepstakes players: one
             account for your game logins, deposits and support, with a
             team that answers on live chat. No juggling screenshots
-            across apps — your accounts, your deposits and your
+            across apps. Your accounts, your deposits and your
             support conversation live in one place.
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-[#a7b2c3]">
-            The games themselves run on their own platforms — {brand}{" "}
+          <p className="mt-3 text-sm leading-relaxed text-ink-2">
+            The games themselves run on their own platforms. {brand}{" "}
             manages your access to them and verifies your deposits by
             hand. If you ever need help, the Contact section below
             reaches support directly.
@@ -269,14 +269,14 @@ export default async function RootPage() {
         {/* ── Contact ─────────────────────────────────────────────── */}
         <section id="contact" className="scroll-mt-20 py-10">
           <h2 className="text-center text-2xl font-bold">Contact support</h2>
-          <p className="mt-2 text-center text-sm text-[#a7b2c3]">
-            Questions about an account or a deposit? Send a message —
-            support sees it on the dashboard and replies to your email.
+          <p className="mt-2 text-center text-sm text-ink-2">
+            Questions about an account or a deposit? Send a message.
+            Support sees it on the dashboard and replies to your email.
           </p>
           <div className="mx-auto mt-8 grid max-w-3xl gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[#232c3e] bg-[#151a26] p-5">
+            <div className="rounded-2xl border border-line bg-card p-5">
               <h3 className="text-base font-bold">Reach us directly</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#a7b2c3]">
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">
                 Prefer email? Write to us and include your player name
                 so support can find your account faster.
               </p>
@@ -287,12 +287,12 @@ export default async function RootPage() {
               >
                 playvalut@gmail.com
               </a>
-              <p className="mt-4 text-xs leading-relaxed text-[#6d7a8f]">
+              <p className="mt-4 text-xs leading-relaxed text-ink-3">
                 For players 18 and over. Support hours follow the live
-                chat team — messages sent here are answered in turn.
+                chat team. Messages sent here are answered in turn.
               </p>
             </div>
-            <div className="rounded-2xl border border-[#232c3e] bg-[#151a26] p-5">
+            <div className="rounded-2xl border border-line bg-card p-5">
               <ContactForm />
             </div>
           </div>
@@ -306,22 +306,22 @@ export default async function RootPage() {
           >
             Sign in
           </Link>
-          <p className="mt-3 text-sm text-[#a7b2c3]">
-            New here? Sign in with Google — your account is created on first sign-in.
+          <p className="mt-3 text-sm text-ink-2">
+            New here? Sign in with Google. Your account is created on first sign-in.
           </p>
         </section>
       </main>
 
-      <footer className="border-t border-[#232c3e] py-8 text-center text-xs text-[#6d7a8f]">
+      <footer className="border-t border-line py-8 text-center text-xs text-ink-3">
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span>{brand}</span>
-          <Link href="#home" className="hover:text-[#eef2f7]">Home</Link>
-          <Link href="#games" className="hover:text-[#eef2f7]">Games</Link>
-          <Link href="#about" className="hover:text-[#eef2f7]">About</Link>
-          <Link href="#contact" className="hover:text-[#eef2f7]">Contact</Link>
-          <Link href="/login" className="hover:text-[#eef2f7]">Sign in</Link>
-          <Link href="/privacy" className="hover:text-[#eef2f7]">Privacy</Link>
-          <Link href="/terms" className="hover:text-[#eef2f7]">Terms</Link>
+          <Link href="#home" className="hover:text-ink">Home</Link>
+          <Link href="#games" className="hover:text-ink">Games</Link>
+          <Link href="#about" className="hover:text-ink">About</Link>
+          <Link href="#contact" className="hover:text-ink">Contact</Link>
+          <Link href="/login" className="hover:text-ink">Sign in</Link>
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
         </p>
         <p className="mt-2">For players 18 and over.</p>
       </footer>

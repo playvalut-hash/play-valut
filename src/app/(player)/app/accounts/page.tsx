@@ -22,8 +22,8 @@ export default async function AccountsPage() {
   }
 
   return (
-    <div className="px-4 pt-5">
-      <h1 className="text-xl font-extrabold text-text-primary">
+    <div className="mx-auto w-full max-w-5xl px-4 pt-5 md:pt-7">
+      <h1 className="text-2xl font-extrabold text-text-primary">
         My Game Accounts
       </h1>
       <p className="mt-1 text-sm text-text-secondary">

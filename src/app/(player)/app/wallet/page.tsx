@@ -21,7 +21,7 @@ function StatusChip({ status }: { status: Deposit["status"] }) {
     );
   }
   return (
-    <span className="flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold text-gold animate-pulse">
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber/15 px-2.5 py-1 text-[11px] font-bold text-amber">
       <ClockIcon className="h-3 w-3" />
       Pending
     </span>
@@ -52,8 +52,8 @@ export default async function WalletPage() {
   }
 
   return (
-    <div className="px-4 pt-5">
-      <h1 className="text-xl font-extrabold text-text-primary">Wallet</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 pt-5 md:pt-7">
+      <h1 className="text-2xl font-extrabold text-text-primary">Wallet</h1>
       <p className="mt-1 text-sm text-text-secondary">
         Add funds and track your deposits.
       </p>
@@ -70,7 +70,7 @@ export default async function WalletPage() {
         Deposit history
       </h2>
       {deposits.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
+        <p className="mt-3 rounded-2xl border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
           No deposits yet. Tap Deposit above to add funds.
         </p>
       ) : (
@@ -78,7 +78,7 @@ export default async function WalletPage() {
           {deposits.map((deposit) => (
             <article
               key={deposit.id}
-              className="rounded-xl border border-surface-border bg-surface-card p-4"
+              className="rounded-2xl border border-surface-border bg-surface-card p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">

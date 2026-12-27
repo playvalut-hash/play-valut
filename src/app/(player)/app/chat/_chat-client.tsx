@@ -3,13 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
+  BellIcon,
   CheckIcon,
+  ChevronLeftIcon,
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  HeadsetIcon,
   ImageIcon,
   LinkIcon,
+  LockIcon,
+  PhoneIcon,
   SendIcon,
+  SmileIcon,
   UploadIcon,
   XIcon,
 } from "@/components/icons";
@@ -149,7 +155,7 @@ function ShotMessage({
       <div className="flex max-w-[75%] flex-col">
         <p
           className={`mb-1 text-[10px] font-semibold tracking-wide ${
-            mine ? "text-right text-text-muted" : "text-gold/80"
+            mine ? "text-right text-text-muted" : "text-gold"
           }`}
         >
           {mine ? "You" : "Support"}
@@ -336,26 +342,26 @@ function AccountCardMessage({
 
   return (
     <div className="flex justify-start">
-      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-gold/40 bg-surface-card shadow-xl shadow-black/25">
-        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-gold to-gold-light px-4 py-2.5">
-          <p className="min-w-0 truncate text-sm font-extrabold text-black">
+      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-line-2 bg-surface-card shadow-lg shadow-black/20">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-gold/15 px-4 py-3">
+          <p className="min-w-0 truncate text-sm font-extrabold text-text-primary">
             {card?.gameName ?? "Game account"}
           </p>
           {active ? (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold text-gold">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
               Active
             </span>
           ) : (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-text-ongold" />
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold text-gold">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
               Creating
             </span>
           )}
         </div>
         <div className="space-y-2.5 p-4">
           <div className="rounded-xl bg-surface-input px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+            <p className="text-[11px] font-semibold text-text-muted">
               Username
             </p>
             <div className="mt-0.5 flex items-center justify-between gap-2">
@@ -366,7 +372,7 @@ function AccountCardMessage({
                 type="button"
                 onClick={copyUsername}
                 aria-label="Copy username"
-                className="shrink-0 rounded-lg p-1.5 text-text-secondary transition hover:text-gold"
+                className="shrink-0 rounded-lg p-2.5 text-text-secondary transition hover:text-gold"
               >
                 {copiedUser ? (
                   <CheckIcon className="h-4 w-4 text-success" />
@@ -377,7 +383,7 @@ function AccountCardMessage({
             </div>
           </div>
           <div className="rounded-xl bg-surface-input px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+            <p className="text-[11px] font-semibold text-text-muted">
               Password
             </p>
             <div className="mt-0.5 flex items-center justify-between gap-2">
@@ -389,7 +395,7 @@ function AccountCardMessage({
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="rounded-lg p-1.5 text-text-secondary transition hover:text-gold"
+                  className="rounded-lg p-2.5 text-text-secondary transition hover:text-gold"
                 >
                   {showPassword ? (
                     <EyeOffIcon className="h-4 w-4" />
@@ -401,7 +407,7 @@ function AccountCardMessage({
                   type="button"
                   onClick={copyPassword}
                   aria-label="Copy password"
-                  className="rounded-lg p-1.5 text-text-secondary transition hover:text-gold"
+                  className="rounded-lg p-2.5 text-text-secondary transition hover:text-gold"
                 >
                   {copied ? (
                     <CheckIcon className="h-4 w-4 text-success" />
@@ -425,7 +431,7 @@ function AccountCardMessage({
               href="/app/accounts"
               className="block rounded-xl bg-gold py-2.5 text-center text-sm font-bold text-gold-ink transition hover:brightness-110"
             >
-              Open My Game Account →
+              Open my game account
             </Link>
           ) : null}
         </div>
@@ -497,7 +503,7 @@ function PickerMessage({
 
   return (
     <div className="flex justify-start">
-      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-xl shadow-black/25">
+      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-lg shadow-black/20">
         <div className="border-b border-surface-border px-4 py-3">
           <p className="text-sm font-bold text-text-primary">{title}</p>
           <p className="mt-0.5 text-[11px] text-text-muted">
@@ -528,7 +534,7 @@ function PickerMessage({
                   type="button"
                   disabled={picking}
                   onClick={() => pick(item.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[12.5px] font-bold leading-none transition border-surface-border bg-surface-elevated/70 text-text-primary hover:border-gold/60 hover:text-gold"
+                  className="inline-flex items-center gap-1.5 min-h-[42px] rounded-full border px-3.5 py-2 text-[13px] font-bold leading-none transition border-surface-border bg-surface-elevated/70 text-text-primary hover:border-gold/60 hover:text-gold"
                 >
                   <span
                     aria-hidden
@@ -654,7 +660,7 @@ function PaymentCardMessage({
 
   return (
     <div className="flex justify-start">
-      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-gold/40 bg-surface-card shadow-xl shadow-black/25">
+      <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border border-line-2 bg-surface-card shadow-lg shadow-black/20">
         {/* Header band — brand tile + label + Deposit tag */}
         <div
           className="flex items-center gap-3 px-4 py-3"
@@ -687,7 +693,7 @@ function PaymentCardMessage({
           <dl className="mt-3 space-y-2.5">
             {snapshot.account_name ? (
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                <dt className="shrink-0 text-xs font-semibold text-text-muted">
                   Name
                 </dt>
                 <dd className="text-right text-[13px] font-semibold text-text-primary">
@@ -696,7 +702,7 @@ function PaymentCardMessage({
               </div>
             ) : null}
             <div className="flex items-center justify-between gap-3">
-              <dt className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+              <dt className="shrink-0 text-xs font-semibold text-text-muted">
                 Send to
               </dt>
               <dd className="flex items-center gap-1.5">
@@ -719,7 +725,7 @@ function PaymentCardMessage({
             </div>
             {snapshot.note ? (
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                <dt className="shrink-0 text-xs font-semibold text-text-muted">
                   Note
                 </dt>
                 <dd className="text-right text-[13px] text-text-secondary">
@@ -762,7 +768,7 @@ function PaymentCardMessage({
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-sm font-bold text-text-primary focus:border-gold/60 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-base font-bold text-text-primary focus:border-gold/60 focus:outline-none"
               />
             </label>
             <label className="block">
@@ -859,7 +865,7 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
   if (!url) return null;
   return (
     <div className="flex flex-col items-start">
-      <p className="mb-1 pl-1 text-[10px] font-semibold tracking-wide text-gold/80">
+      <p className="mb-1 pl-1 text-[10px] font-semibold tracking-wide text-gold">
         Support
       </p>
       <div className="w-[400px] max-w-full overflow-hidden rounded-2xl border border-gold/30 bg-card-2 shadow-sm shadow-black/20">
@@ -871,7 +877,7 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
           }}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
-            🔑
+            <LockIcon className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[9px] font-bold uppercase tracking-widest opacity-80">
@@ -888,7 +894,7 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
           </p>
           <a
             href={url}
-            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink hover:opacity-90"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-full bg-gold px-4 text-[13px] font-bold text-gold-ink hover:opacity-90"
           >
             Activate account
           </a>
@@ -908,7 +914,7 @@ function PermissionCardMessage({ kind }: { kind: ChipKind }) {
   const isNotify = kind === "notify";
   return (
     <div className="flex flex-col items-start">
-      <p className="mb-1 pl-1 text-[10px] font-semibold tracking-wide text-gold/80">
+      <p className="mb-1 pl-1 text-[10px] font-semibold tracking-wide text-gold">
         Support
       </p>
       <div className="w-[400px] max-w-full overflow-hidden rounded-2xl border border-gold/30 bg-card-2 shadow-sm shadow-black/20">
@@ -920,7 +926,11 @@ function PermissionCardMessage({ kind }: { kind: ChipKind }) {
           }}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
-            {isNotify ? "🔔" : "📱"}
+            {isNotify ? (
+              <BellIcon className="h-5 w-5" />
+            ) : (
+              <PhoneIcon className="h-5 w-5" />
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[9px] font-bold uppercase tracking-widest opacity-80">
@@ -954,7 +964,7 @@ isNotify ? NOTIFY_DONE_TEXT : INSTALL_DONE_TEXT,
                 setNote(res.error ?? "That did not work. Try again.");
               }
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-full bg-gold px-4 text-[13px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
           >
             {done
               ? "Done ✓"
@@ -1065,7 +1075,7 @@ function MessageView({
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
       <p
         className={`mb-1 text-[10px] font-semibold tracking-wide ${
-          mine ? "pr-1 text-text-muted" : "pl-1 text-gold/80"
+          mine ? "pr-1 text-text-muted" : "pl-1 text-gold"
         }`}
       >
         {mine ? "You" : "Support"}
@@ -1101,6 +1111,12 @@ function MessageView({
   );
 }
 
+const EMOJI = [
+  "😀", "😂", "😊", "😍", "😎", "🤔", "😢", "🙏",
+  "👍", "👌", "👏", "🙌", "🔥", "🎉", "💚", "⭐",
+  "🎰", "🎮", "🍀", "🏆", "💰", "✅", "❌", "👋",
+];
+
 /* ── the chat screen ──────────────────────────────────────────────────────── */
 
 export default function ChatClient({
@@ -1129,6 +1145,7 @@ export default function ChatClient({
   const restoreRef = useRef<{ prevHeight: number; prevTop: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Own sends render instantly (echoes) — previously a sent message
   // appeared only after the server round trip + refresh, so the player
@@ -1543,37 +1560,55 @@ export default function ChatClient({
   // top border of the edit box showed. Measure the visual viewport
   // (which shrinks when the keyboard opens, incl. iOS Safari where
   // dvh does not) and cap the chat root to the visible space below
-  // whatever sits above it (ticker / guest banner). Desktop keeps
-  // the flex-1 layout untouched.
+  // whatever sits above it (top bar / ticker / guest banner). Desktop
+  // uses the same measure, so only the thread scrolls there too.
   const chatRootRef = useRef<HTMLDivElement>(null);
   const [chatRootH, setChatRootH] = useState<number | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
+    let lastH = 0;
     const update = () => {
       const el = chatRootRef.current;
-      if (!el || window.innerWidth >= 768) {
-        setChatRootH(null);
-        return;
-      }
+      if (!el) return;
       const visibleH = vv ? vv.height : window.innerHeight;
       const top = Math.max(el.getBoundingClientRect().top, 0);
-      setChatRootH(Math.max(320, Math.floor(visibleH - top)));
+      const nextH = Math.max(320, Math.floor(visibleH - top));
+      if (nextH === lastH) return;
+      lastH = nextH;
+      setChatRootH(nextH);
       // Keep the newest message in view as the keyboard opens.
       const thread = threadScrollRef.current;
       if (thread) thread.scrollTop = thread.scrollHeight;
     };
     update();
+    // The guest banner and offers ticker can appear above the chat after
+    // it mounts; re-measure then, so the composer never slips off screen.
+    const observer = new ResizeObserver(update);
+    for (const sibling of chatRootRef.current?.parentElement?.children ?? []) {
+      if (sibling !== chatRootRef.current) observer.observe(sibling);
+    }
+    if (chatRootRef.current?.parentElement) {
+      observer.observe(chatRootRef.current.parentElement);
+    }
     vv?.addEventListener("resize", update);
     vv?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
     window.addEventListener("orientationchange", update);
     return () => {
+      observer.disconnect();
       vv?.removeEventListener("resize", update);
       vv?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", update);
     };
   }, []);
+
+  // The first measured height lands after mount: jump to the newest
+  // message then, so the thread always opens at the bottom.
+  useEffect(() => {
+    const thread = threadScrollRef.current;
+    if (chatRootH && thread) thread.scrollTop = thread.scrollHeight;
+  }, [chatRootH, emojiOpen]);
 
   // Auto-growing composer (Build 59): grows with the text up to a cap,
   // then scrolls — like a professional chat system.
@@ -1760,41 +1795,48 @@ export default function ChatClient({
       className="flex min-h-0 flex-1 flex-col"
       style={chatRootH ? { height: chatRootH, flex: "none" } : undefined}
     >
-      {/* Header — support identity, Messenger-style. On mobile the
-          nav hamburger lives here (merged in) — the app header is
-          hidden on this page so the top never stacks three bars. */}
-      <header className="flex shrink-0 items-center gap-3 border-b border-surface-border bg-navy px-4 py-3">
+      {/* Support card header. On phones it replaces the top bar, so
+          back and menu live here and the chat gets the full screen. */}
+      <header className="pv-bar z-10 flex shrink-0 items-center gap-2 border-b border-line px-2 py-2.5 md:gap-3 md:px-5 md:py-3">
+        <Link
+          href="/app"
+          aria-label="Back to home"
+          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden"
+        >
+          <ChevronLeftIcon className="h-6 w-6" />
+        </Link>
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/15 text-gold">
+          <HeadsetIcon className="h-5 w-5" />
+          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-bg bg-success" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-bold leading-tight text-text-primary">
+            Live support
+          </h1>
+          <p className="mt-0.5 truncate text-xs leading-tight text-text-secondary">
+            <span className="font-semibold text-success">Online</span> · replies
+            within minutes
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open navigation menu"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-primary transition hover:bg-white/5 md:hidden"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden"
         >
           <span className="flex flex-col gap-[5px]" aria-hidden="true">
             <span className="block h-[2px] w-5 rounded bg-current" />
-            <span className="block h-[2px] w-5 rounded bg-current" />
+            <span className="block h-[2px] w-3.5 rounded bg-current" />
             <span className="block h-[2px] w-5 rounded bg-current" />
           </span>
         </button>
-        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-gold-ink">
-          PV
-          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-navy bg-success" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-[15px] font-extrabold leading-tight text-text-primary">
-            Support chat
-          </h1>
-          <p className="text-xs leading-tight text-text-secondary">
-            Online · replies within minutes
-          </p>
-        </div>
       </header>
 
       {/* Thread */}
       <div
         ref={threadScrollRef}
         aria-live="polite"
-        className="no-scrollbar flex-1 space-y-3 overflow-y-auto bg-near-black px-4 py-4"
+        className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-near-black/60 px-3 py-4 md:px-6"
       >
         {messages.length >= 500 && !olderExhausted ? (
           <button
@@ -1811,13 +1853,19 @@ export default function ChatClient({
             Loading your chat…
           </p>
         ) : null}
+        {!loading ? (
+          <p className="mx-auto flex w-fit items-center gap-1.5 rounded-full border border-line bg-surface-card px-3 py-1.5 text-[11px] font-medium text-text-secondary">
+            <LockIcon className="h-3.5 w-3.5 text-gold" />
+            Private and secure. Only support can see this chat.
+          </p>
+        ) : null}
         {showSlicks ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
+          <div className="flex min-h-[70%] flex-col items-center justify-center text-center">
             <p className="text-base font-bold text-text-primary">
               How can we help?
             </p>
             <p className="mt-1 max-w-[260px] text-sm text-text-secondary">
-              Get a game account or make a deposit — tap to start.
+              Get a game account or make a deposit.
             </p>
             <div className="mt-5 flex flex-col gap-2.5">
               <button
@@ -1881,7 +1929,7 @@ export default function ChatClient({
       </div>
 
       {error ? (
-        <p role="alert" className="bg-near-black px-4 pb-1 text-xs text-danger">
+        <p role="alert" className="bg-danger/10 px-4 py-2 text-xs text-danger">
           {error}
         </p>
       ) : null}
@@ -1891,10 +1939,31 @@ export default function ChatClient({
           standard 44px touch size; desktop keeps its larger size. */}
       <form
         onSubmit={onSubmit}
-        className="shrink-0 border-t border-surface-border bg-navy px-2 py-2 md:px-3 md:py-2.5"
+        className="relative shrink-0 border-t border-line bg-bg px-2 py-2 md:px-5 md:py-3"
         style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
       >
-        <div className="flex items-center gap-2">
+        {emojiOpen ? (
+          <div
+            role="group"
+            aria-label="Emoji"
+            className="mb-2 grid grid-cols-8 gap-1 rounded-2xl border border-line bg-surface-elevated p-2 sm:grid-cols-12 md:max-w-lg"
+          >
+            {EMOJI.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => {
+                  setInput((prev) => prev + emoji);
+                  broadcastTyping();
+                }}
+                className="flex h-10 items-center justify-center rounded-lg text-xl transition hover:bg-gold/15"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="flex items-end gap-1.5 md:gap-2">
           <label className="sr-only" htmlFor="chat-input">
             Type a message
           </label>
@@ -1914,9 +1983,20 @@ export default function ChatClient({
             onClick={() => imageInputRef.current?.click()}
             aria-label="Send an image"
             title="Send an image (or paste one)"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-surface-border text-text-secondary transition hover:text-gold disabled:opacity-50 md:h-12 md:w-12"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition hover:bg-gold/10 hover:text-gold disabled:opacity-50"
           >
-            <ImageIcon className="h-5 w-5" />
+            <ImageIcon className="h-[22px] w-[22px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setEmojiOpen((v) => !v)}
+            aria-label="Emoji"
+            aria-expanded={emojiOpen}
+            className={`flex h-11 w-9 shrink-0 items-center justify-center rounded-full transition hover:text-gold ${
+              emojiOpen ? "text-gold" : "text-text-secondary"
+            }`}
+          >
+            <SmileIcon className="h-[22px] w-[22px]" />
           </button>
           <textarea
             id="chat-input"
@@ -1941,7 +2021,7 @@ export default function ChatClient({
                 setInput("");
               }
             }}
-            placeholder="Type a message…"
+            placeholder="Type a message"
             autoComplete="off"
             onFocus={() => {
               window.setTimeout(() => {
@@ -1950,13 +2030,13 @@ export default function ChatClient({
                 composerRef.current?.scrollIntoView({ block: "nearest" });
               }, 300);
             }}
-            className="max-h-[150px] min-h-[44px] flex-1 resize-none overflow-y-auto rounded-3xl border border-surface-border bg-surface-input px-4 py-2.5 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:min-h-[48px] md:py-3 md:text-sm"
+            className="max-h-[150px] no-scrollbar min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[22px] border border-surface-border bg-surface-input px-4 py-2.5 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:text-[15px]"
           />
           <button
             type="submit"
             disabled={!input.trim()}
             aria-label="Send message"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition hover:brightness-110 disabled:opacity-50 md:h-12 md:w-12"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition hover:brightness-110 disabled:opacity-50"
           >
             <SendIcon className="h-5 w-5" />
           </button>

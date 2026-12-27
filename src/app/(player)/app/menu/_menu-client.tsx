@@ -7,11 +7,20 @@ import {
   ChatIcon,
   ChevronDownIcon,
   GamepadIcon,
+  ChevronRightIcon,
   LogoutIcon,
+  PhoneIcon,
+  PlusIcon,
   SendIcon,
+  WalletIcon,
 } from "@/components/icons";
 import { maskEmail } from "@/lib/email";
 import { markUpdatesRead, signOut } from "../_actions";
+import {
+  isInstalled,
+  promptInstall,
+  requestNotifyPermission,
+} from "../_notify-setup";
 import type { PlayerUpdate } from "./page";
 
 interface PlayerProfile {
@@ -36,14 +45,93 @@ function ToneDot({ tone }: { tone: PlayerUpdate["tone"] }) {
   return <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${color}`} />;
 }
 
+/** App settings: the only place install and removal are mentioned.
+ *  Browsers never let a site uninstall itself, so removal is a short
+ *  how-to, closed by default. */
+function AppSettings() {
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    done: string,
+  ) {
+    setBusy(true);
+    const res = await action();
+    setBusy(false);
+    setNote(res.ok ? done : (res.error ?? "That did not work. Try again."));
+  }
+
+  const row =
+    "flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-sm font-bold text-text-primary transition hover:bg-gold/5 disabled:opacity-60";
+  return (
+    <section className="overflow-hidden rounded-2xl border border-surface-border bg-surface-card">
+      <h2 className="px-4 pb-1 pt-3.5 text-xs font-bold text-text-muted">
+        App settings
+      </h2>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(requestNotifyPermission, "Notifications are on.")
+        }
+        className={row}
+      >
+        <BellIcon className="h-5 w-5 shrink-0 text-gold" />
+        <span className="flex-1">Turn on phone notifications</span>
+        <ChevronRightIcon className="h-5 w-5 text-text-muted" />
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(
+            promptInstall,
+            isInstalled() ? "The app is already installed." : "App installed.",
+          )
+        }
+        className={`${row} border-t border-surface-border`}
+      >
+        <PlusIcon className="h-5 w-5 shrink-0 text-gold" />
+        <span className="flex-1">Add to home screen</span>
+        <ChevronRightIcon className="h-5 w-5 text-text-muted" />
+      </button>
+      {note ? (
+        <p
+          role="status"
+          className="border-t border-surface-border px-4 py-3 text-xs text-gold"
+        >
+          {note}
+        </p>
+      ) : null}
+      <details className="group border-t border-surface-border">
+        <summary className={`${row} cursor-pointer list-none`}>
+          <PhoneIcon className="h-5 w-5 shrink-0 text-text-muted" />
+          <span className="flex-1 font-semibold text-text-secondary">
+            Remove the app
+          </span>
+          <ChevronDownIcon className="h-5 w-5 text-text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <p className="px-4 pb-4 text-xs leading-relaxed text-text-secondary">
+          Hold the PlayVault icon on your home screen, then choose Remove or
+          Uninstall. Your account and chat stay safe, and you can sign in again
+          any time.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 export default function MenuClient({
   profile,
   updates,
+  openUpdates = false,
 }: {
   profile: PlayerProfile;
   updates: PlayerUpdate[];
+  openUpdates?: boolean;
 }) {
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(openUpdates);
   // Opening the section reads everything visible: the server records
   // the watermark and the list clears. On failure the items stay, so
   // a failed mark-as-read never silently eats a notification.
@@ -71,9 +159,9 @@ export default function MenuClient({
   const initial = (profile.display_name.slice(0, 1) || "P").toUpperCase();
 
   return (
-    <div className="px-4 pt-5">
+    <div className="mx-auto w-full max-w-3xl px-4 pt-5 md:pt-7">
       {/* Profile */}
-      <div className="flex items-center gap-4 rounded-2xl border border-surface-border bg-surface-card p-5">
+      <div className="flex items-center gap-4 rounded-3xl border border-line bg-[linear-gradient(120deg,var(--color-surface-elevated),transparent)] p-5">
         {profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -84,7 +172,7 @@ export default function MenuClient({
         ) : (
           <span
             aria-hidden
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-gold/20 text-2xl font-extrabold text-gold"
+            className="flex h-16 w-16 items-center justify-center rounded-full border border-gold/40 bg-gold/15 text-2xl font-extrabold text-gold"
           >
             {initial}
           </span>
@@ -98,6 +186,9 @@ export default function MenuClient({
               {maskEmail(profile.email)}
             </p>
           ) : null}
+          <span className="mt-1.5 inline-block rounded-full bg-gold/15 px-2.5 py-0.5 text-[11px] font-bold text-gold">
+            {profile.email ? "Member" : "Guest"}
+          </span>
         </div>
       </div>
 
@@ -105,15 +196,27 @@ export default function MenuClient({
       <nav aria-label="Menu" className="mt-4 space-y-2.5 pb-6">
         <Link
           href="/app/accounts"
-          className="flex items-center gap-3 rounded-xl border border-surface-border bg-surface-card px-4 py-4 transition hover:border-gold/60"
+          className="flex items-center gap-3 rounded-2xl border border-surface-border bg-surface-card px-4 py-4 transition hover:border-gold/60"
         >
           <GamepadIcon className="h-5 w-5 shrink-0 text-gold" />
           <span className="flex-1 text-sm font-bold text-text-primary">
-            My Game Accounts
+            My game accounts
           </span>
+          <ChevronRightIcon className="h-5 w-5 text-text-muted" />
         </Link>
 
-        <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+        <Link
+          href="/app/wallet"
+          className="flex items-center gap-3 rounded-2xl border border-surface-border bg-surface-card px-4 py-4 transition hover:border-gold/60"
+        >
+          <WalletIcon className="h-5 w-5 shrink-0 text-gold" />
+          <span className="flex-1 text-sm font-bold text-text-primary">
+            Wallet and deposits
+          </span>
+          <ChevronRightIcon className="h-5 w-5 text-text-muted" />
+        </Link>
+
+        <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface-card">
           <button
             type="button"
             onClick={() => setNotificationsOpen((v) => !v)}
@@ -186,12 +289,13 @@ export default function MenuClient({
 
         <Link
           href="/app/chat"
-          className="flex items-center gap-3 rounded-xl border border-surface-border bg-surface-card px-4 py-4 transition hover:border-gold/60"
+          className="flex items-center gap-3 rounded-2xl border border-surface-border bg-surface-card px-4 py-4 transition hover:border-gold/60"
         >
           <ChatIcon className="h-5 w-5 shrink-0 text-gold" />
           <span className="flex-1 text-sm font-bold text-text-primary">
             Chat with support
           </span>
+          <ChevronRightIcon className="h-5 w-5 text-text-muted" />
         </Link>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -199,7 +303,7 @@ export default function MenuClient({
             href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-success/40 bg-success/10 text-sm font-bold text-success transition hover:bg-success/15"
+            className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-success/40 bg-success/10 text-sm font-bold text-success transition hover:bg-success/15"
           >
             <ChatIcon className="h-4 w-4" />
             WhatsApp
@@ -208,17 +312,19 @@ export default function MenuClient({
             href={TELEGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface-card text-sm font-bold text-text-primary transition hover:border-gold/60"
+            className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-surface-border bg-surface-card text-sm font-bold text-text-primary transition hover:border-gold/60"
           >
             <SendIcon className="h-4 w-4" />
             Telegram
           </a>
         </div>
 
+        <AppSettings />
+
         <form action={signOut}>
           <button
             type="submit"
-            className="flex w-full items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-4 text-sm font-bold text-danger transition hover:bg-danger/15"
+            className="flex w-full items-center gap-3 rounded-2xl border border-danger/40 bg-danger/10 px-4 py-4 text-sm font-bold text-danger transition hover:bg-danger/15"
           >
             <LogoutIcon className="h-5 w-5 shrink-0" />
             Log out

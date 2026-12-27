@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from "react";
 
+import { BellIcon, XIcon } from "@/components/icons";
 import { shouldShowNotifyBanner } from "@/lib/notify-banner";
 import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
 
@@ -73,7 +74,7 @@ function bannerAllowed(isGuest: boolean): boolean {
   });
 }
 
-function isInstalled(): boolean {
+export function isInstalled(): boolean {
   if (typeof window === "undefined") return false;
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
   const iosStandalone =
@@ -362,22 +363,21 @@ export default function NotifySetup({
   };
 
   return (
-    <div className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-gold/40 bg-card-2 p-4 shadow-xl shadow-black/40 md:bottom-6">
+    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl md:left-auto md:right-6 md:mx-0 md:max-w-sm border border-line-2 bg-card-2 p-4 shadow-xl shadow-black/40 md:bottom-24">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-lg">
-          🔔
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold">
+          <BellIcon className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-text-primary">
             Never miss a bonus
           </p>
           <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
-            Turn on notifications and add PlayVault to your home screen so
-            offers and support replies reach you instantly.
+            Get offers and support replies the moment they land.
           </p>
           {note && <p className="mt-1.5 text-xs text-gold">{note}</p>}
           {!done && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="-mr-9 mt-3 flex gap-2">
             <button
               type="button"
               disabled={busy}
@@ -394,9 +394,9 @@ export default function NotifySetup({
                   setNote(res.error ?? "Could not turn on notifications.");
                 }
               }}
-              className="rounded-full bg-gold px-4 py-2 text-xs font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
+              className="min-h-[40px] whitespace-nowrap rounded-full bg-gold px-3.5 text-[13px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
             >
-              Turn on notifications
+              Turn on alerts
             </button>
             {!isInstalled() && (
               <button
@@ -409,9 +409,9 @@ export default function NotifySetup({
                   if (res.ok) setShowBanner(false);
                   else setNote(res.error ?? "Install is not available here.");
                 }}
-                className="rounded-full border border-gold/50 px-4 py-2 text-xs font-bold text-gold hover:bg-gold/10 disabled:opacity-50"
+                className="min-h-[40px] whitespace-nowrap rounded-full border border-gold/50 px-3.5 text-[13px] font-bold text-gold hover:bg-gold/10 disabled:opacity-50"
               >
-                Add to home screen
+                Add to home
               </button>
             )}
           </div>
@@ -421,9 +421,9 @@ export default function NotifySetup({
           type="button"
           onClick={dismiss}
           aria-label="Dismiss"
-          className="shrink-0 rounded-full px-2 py-1 text-text-muted hover:text-text-primary"
+          className="-mr-2 -mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
         >
-          ✕
+          <XIcon className="h-4 w-4" />
         </button>
       </div>
     </div>

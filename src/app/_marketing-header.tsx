@@ -21,7 +21,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#232c3e] bg-[#0b0e14]/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-3.5">
         <Link href="#home" className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-sm font-bold text-gold">
@@ -35,7 +35,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-[#a7b2c3] transition hover:text-[#eef2f7]"
+              className="text-sm font-medium text-ink-2 transition hover:text-ink"
             >
               {item.label}
             </Link>
@@ -55,7 +55,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
             onClick={() => setOpen((v) => !v)}
             aria-label="Menu"
             aria-expanded={open}
-            className="rounded-lg border border-[#232c3e] px-3 py-2 text-sm font-bold text-[#eef2f7] md:hidden"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-bold text-ink md:hidden"
           >
             ☰
           </button>
@@ -64,7 +64,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
 
       {open && (
         <nav
-          className="border-t border-[#232c3e] px-5 py-3 md:hidden"
+          className="border-t border-line px-5 py-3 md:hidden"
           aria-label="Site"
         >
           {NAV.map((item) => (
@@ -72,7 +72,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
               key={item.href}
               href={item.href}
               onClick={() => setOpen(false)}
-              className="block rounded-lg px-2 py-2.5 text-sm font-medium text-[#a7b2c3] hover:bg-[#151a26] hover:text-[#eef2f7]"
+              className="block rounded-lg px-2 py-2.5 text-sm font-medium text-ink-2 hover:bg-card hover:text-ink"
             >
               {item.label}
             </Link>

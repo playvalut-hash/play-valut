@@ -7,8 +7,8 @@ import PromoForm from "./_promo-form";
  */
 export default function ExplorePage() {
   return (
-    <div className="px-4 pt-5">
-      <h1 className="text-xl font-extrabold text-text-primary">Explore</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 pt-5 md:pt-7">
+      <h1 className="text-2xl font-extrabold text-text-primary">Explore</h1>
       <p className="mt-1 text-sm text-text-secondary">
         News from your lobby and your promo code.
       </p>

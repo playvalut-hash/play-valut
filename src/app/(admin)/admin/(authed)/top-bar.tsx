@@ -157,9 +157,9 @@ export default function TopBar({
   }
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-surface-border bg-navy px-4">
+    <header className="flex h-12 shrink-0 items-center justify-between px-2 md:px-3">
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-sm font-bold text-gold">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-gold/40 bg-gold/15 text-sm font-bold text-gold">
           P
         </span>
         <span className="text-[13px] font-semibold text-text-primary">
@@ -193,7 +193,7 @@ export default function TopBar({
           </button>
 
           {open && (
-            <div className="absolute right-0 top-9 z-50 w-80 overflow-hidden rounded-lg border border-surface-border bg-surface-elevated shadow-[0_12px_48px_rgba(0,0,0,0.55)]">
+            <div className="absolute -right-12 top-11 z-50 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-line-2 sm:right-0 bg-surface-elevated shadow-[0_12px_48px_rgba(0,0,0,0.55)]">
               <div className="flex items-center justify-between border-b border-surface-border px-3 py-2">
                 <span className="text-xs font-semibold text-text-primary">
                   Notifications
@@ -230,7 +230,7 @@ export default function TopBar({
               <div className="admin-thin-scroll max-h-80 overflow-y-auto">
                 {notifications.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-text-muted">
-                    All caught up — no unread notifications.
+                    All caught up. No unread notifications.
                   </p>
                 ) : (
                   notifications.map((n) => (

@@ -31,7 +31,7 @@ function MethodMark({ method }: { method: PaymentMethod }) {
     <span
       aria-hidden
       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold text-white"
-      style={{ backgroundColor: method.brand_color ?? "#3a4a6a" }}
+      style={{ backgroundColor: method.brand_color ?? "#1b6b4c" }}
     >
       {method.name.slice(0, 1).toUpperCase()}
     </span>
@@ -102,14 +102,14 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
       }
     } catch {
       setStep("upload");
-      setError("Upload failed — check your connection and try again.");
+      setError("Upload failed. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="px-4 pt-4">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-4 md:pt-7">
       <div className="flex items-center gap-2">
         <Link
           href="/app/wallet"
@@ -118,7 +118,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
         >
           <ChevronLeftIcon className="h-6 w-6" />
         </Link>
-        <h1 className="text-xl font-extrabold text-text-primary">Deposit</h1>
+        <h1 className="text-2xl font-extrabold text-text-primary">Deposit</h1>
       </div>
 
       {/* Stepper */}
@@ -196,11 +196,11 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
       {step === "method" ? (
         <div className="mt-6">
           <p className="text-sm font-semibold text-text-secondary">
-            Depositing <span className="font-bold text-gold">${amount}</span> —
-            choose a payment method
+            Depositing <span className="font-bold text-gold">${amount}</span>.
+            Choose a payment method
           </p>
           {methods.length === 0 ? (
-            <p className="mt-4 rounded-xl border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
+            <p className="mt-4 rounded-2xl border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
               No payment methods are available right now. Please ask support in
               chat.
             </p>
@@ -211,7 +211,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
                   key={m.id}
                   type="button"
                   onClick={() => pickMethod(m.id)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-surface-border bg-surface-card p-4 text-left transition hover:border-gold/60"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-surface-border bg-surface-card p-4 text-left transition hover:border-gold/60"
                 >
                   <MethodMark method={m} />
                   <span className="min-w-0 flex-1">
@@ -253,7 +253,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
               </div>
             </div>
             <div className="mt-4 rounded-xl bg-surface-input p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <p className="text-xs font-semibold text-text-muted">
                 Send ${amount} to
               </p>
               <p className="mt-1 font-mono text-lg font-bold text-gold">
@@ -276,7 +276,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
             ) : (
               <p className="mt-4 rounded-xl bg-gold/10 px-4 py-3 text-sm font-semibold text-gold-light">
                 <CardIcon className="mr-2 inline h-4 w-4" />
-                No pay link for {method.name} — send ${amount} manually to the
+                No pay link for {method.name}. Send ${amount} manually to the
                 handle above, then continue.
               </p>
             )}
@@ -294,7 +294,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
               onClick={() => setStep("upload")}
               className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl bg-gold text-base font-bold text-gold-ink transition hover:brightness-110"
             >
-              I’ve paid — upload screenshot
+              I’ve paid, upload screenshot
               <ArrowRightIcon className="h-5 w-5" />
             </button>
           </div>
@@ -368,7 +368,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
           {file ? (
             <p className="flex items-center gap-1.5 text-xs text-success">
               <CheckIcon className="h-4 w-4" />
-              {file.name} attached — submit to finish.
+              {file.name} attached. Submit to finish.
             </p>
           ) : null}
         </div>
@@ -390,7 +390,7 @@ export default function DepositFlow({ methods }: { methods: PaymentMethod[] }) {
           <p className="mt-1.5 max-w-[300px] text-sm text-text-secondary">
             {submitting
               ? `Sending your $${amount} screenshot via ${method.name}…`
-              : `$${amount} via ${method.name} — screenshot received. An agent will verify it shortly.`}
+              : `$${amount} via ${method.name}: screenshot received. An agent will verify it shortly.`}
           </p>
           <button
             type="button"

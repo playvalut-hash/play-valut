@@ -40,7 +40,7 @@ export default function CommandPalette() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-gold/40 bg-[#151a26] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-gold/40 bg-card shadow-[0_24px_64px_rgba(0,0,0,.6)]"
         onClick={(e) => e.stopPropagation()}
       >
         <input

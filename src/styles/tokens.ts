@@ -6,9 +6,9 @@
 export const tokens = {
   colors: {
     /** Primary app background (home lobby). */
-    navy: "#0c1424",
+    navy: "#062b20",
     /** Deepest surfaces (chat, sheets, overlays). */
-    nearBlack: "#0B0E14",
+    nearBlack: "#041f17",
     /** Brand gold — primary actions, highlights, active states. */
     gold: "#D4AF37",
     /** Light gold — gradients, hover states. */
@@ -22,24 +22,24 @@ export const tokens = {
 
     text: {
       /** Headings, primary content. */
-      primary: "#f4f1e8",
+      primary: "#eef7f1",
       /** Secondary labels, timestamps, hints. */
-      secondary: "#a8a29e",
+      secondary: "#b7d3c2",
       /** Muted placeholders, disabled text. */
-      muted: "#6b7280",
+      muted: "#8fb3a0",
       /** Text on gold buttons/badges. */
-      onGold: "#0c1424",
+      onGold: "#041f17",
     },
 
     surface: {
       /** Cards, sheets, message bubbles. */
-      card: "#141b2e",
+      card: "#0b3d2e",
       /** Elevated cards, popovers, modals. */
-      elevated: "#1a2338",
+      elevated: "#0e4b39",
       /** Borders, dividers. */
-      border: "#26314b",
+      border: "#17553f",
       /** Input backgrounds. */
-      input: "#0f1626",
+      input: "#062b20",
     },
   },
 

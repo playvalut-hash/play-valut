@@ -325,3 +325,96 @@ export function ArrowRightIcon({ className }: IconProps) {
     </Base>
   );
 }
+
+export function TrophyIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Leaderboard">
+      <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+      <path d="M7 6H4v1a4 4 0 0 0 4 4M17 6h3v1a4 4 0 0 1-4 4M12 14v4M8 21h8M9.5 18h5" />
+    </Base>
+  );
+}
+
+export function FlameIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Hot games">
+      <path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9-1 2-2 3-3 3 0-3-1-5-3-7 0 5-4 7-4 13a7 7 0 0 0 7 7z" />
+      <path d="M12 22a3 3 0 0 0 3-3c0-2-3-4-3-4s-3 2-3 4a3 3 0 0 0 3 3z" />
+    </Base>
+  );
+}
+
+export function WheelIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Spin and win">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 3v7M12 14v7M3 12h7M14 12h7M5.6 5.6l5 5M13.4 13.4l5 5M18.4 5.6l-5 5M10.6 13.4l-5 5" />
+    </Base>
+  );
+}
+
+export function StarIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Review">
+      <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />
+    </Base>
+  );
+}
+
+export function ChartIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Trending">
+      <polyline points="3 17 9 11 13 15 21 7" />
+      <polyline points="15 7 21 7 21 13" />
+    </Base>
+  );
+}
+
+export function MedalIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Player level">
+      <circle cx="12" cy="15" r="6" />
+      <path d="M8.5 10 5 3h5l2 4 2-4h5l-3.5 7" />
+      <path d="m12 12.5.9 1.7 1.9.3-1.4 1.3.3 1.9-1.7-.9-1.7.9.3-1.9-1.4-1.3 1.9-.3z" />
+    </Base>
+  );
+}
+
+export function SmileIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Emoji">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01" />
+    </Base>
+  );
+}
+
+export function LockIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Secure">
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </Base>
+  );
+}
+
+export function PhoneIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="App">
+      <rect x="6" y="2" width="12" height="20" rx="3" />
+      <path d="M11 18h2" />
+    </Base>
+  );
+}
+
+export function HeadsetIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Support">
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <rect x="2.5" y="13" width="4.5" height="6.5" rx="2" />
+      <rect x="17" y="13" width="4.5" height="6.5" rx="2" />
+      <path d="M19.5 19.5c0 1.5-2 2.5-5 2.5" />
+    </Base>
+  );
+}

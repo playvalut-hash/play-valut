@@ -66,19 +66,19 @@ export default function ResetForm() {
         password,
       });
       if (updateError) {
-        setError("Couldn't set the new password — try again.");
+        setError("Couldn't set the new password. Try again.");
       } else {
         setPhase("done");
       }
     } catch {
-      setError("Couldn't set the new password — try again.");
+      setError("Couldn't set the new password. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center px-6 pb-10 pt-12" style={{ background: "#0c1424" }}>
+    <div className="flex min-h-dvh flex-col items-center px-6 pb-10 pt-12" style={{ background: "var(--color-surface-input)" }}>
       <div className="w-full max-w-[400px]">
         <div
           className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[22px] text-gold"
@@ -95,27 +95,27 @@ export default function ResetForm() {
         </div>
         <div
           className="mt-3 text-center text-[26px] font-extrabold tracking-wide"
-          style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}
+          style={{ fontFamily: "var(--font-display)", color: "var(--color-ink)" }}
         >
           <span>Play</span><span className="text-gold">Vault</span>
         </div>
 
         <h1
           className="mt-8 text-[28px] font-extrabold"
-          style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}
+          style={{ fontFamily: "var(--font-display)", color: "var(--color-ink)" }}
         >
           Choose a new password
         </h1>
 
         {phase === "checking" ? (
-          <p className="mt-6 text-center text-sm" style={{ color: "#a7b2c3" }}>
+          <p className="mt-6 text-center text-sm" style={{ color: "var(--color-ink-2)" }}>
             Checking your reset link…
           </p>
         ) : null}
 
         {phase === "error" ? (
           <div className="mt-6 space-y-4">
-            <div className="rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm leading-relaxed text-[#ff6b5e]">
+            <div className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger">
               This reset link is invalid or expired. Request a fresh one
               and open it promptly.
             </div>
@@ -126,7 +126,7 @@ export default function ResetForm() {
             >
               Request a new link
             </Link>
-            <p className="text-center text-[14px]" style={{ color: "#a7b2c3" }}>
+            <p className="text-center text-[14px]" style={{ color: "var(--color-ink-2)" }}>
               <Link href="/login" className="font-bold text-gold hover:underline">
                 Back to sign in
               </Link>
@@ -137,7 +137,7 @@ export default function ResetForm() {
         {phase === "ready" ? (
           <form onSubmit={handleSubmit} className="mt-6 space-y-3.5">
             {error && (
-              <div className="rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">
+              <div className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
                 {error}
               </div>
             )}
@@ -148,8 +148,8 @@ export default function ResetForm() {
               placeholder="New password"
               aria-label="New password"
               autoComplete="new-password"
-              className="w-full rounded-2xl border px-4 py-3.5 text-[15px] outline-none placeholder:text-[#6d7a8f]"
-              style={{ background: "#151a26", borderColor: "#232c3e", color: "#eef2f7" }}
+              className="w-full rounded-2xl border px-4 py-3.5 text-[15px] outline-none placeholder:text-ink-3"
+              style={{ background: "var(--color-card)", borderColor: "var(--color-line)", color: "var(--color-ink)" }}
             />
             <input
               type="password"
@@ -158,8 +158,8 @@ export default function ResetForm() {
               placeholder="Confirm new password"
               aria-label="Confirm new password"
               autoComplete="new-password"
-              className="w-full rounded-2xl border px-4 py-3.5 text-[15px] outline-none placeholder:text-[#6d7a8f]"
-              style={{ background: "#151a26", borderColor: "#232c3e", color: "#eef2f7" }}
+              className="w-full rounded-2xl border px-4 py-3.5 text-[15px] outline-none placeholder:text-ink-3"
+              style={{ background: "var(--color-card)", borderColor: "var(--color-line)", color: "var(--color-ink)" }}
             />
             <button
               type="submit"
@@ -175,7 +175,7 @@ export default function ResetForm() {
         {phase === "done" ? (
           <div className="mt-6 space-y-4">
             <div className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm leading-relaxed text-gold">
-              Your password is set. You&apos;re signed in — continue to
+              Your password is set. You&apos;re signed in. Continue to
               your lobby.
             </div>
             <button

@@ -19,7 +19,13 @@ interface PlayerProfile {
 }
 
 /** Menu: profile, accounts, notifications, support links, logout (F36). */
-export default async function MenuPage() {
+export default async function MenuPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ updates?: string }>;
+}) {
+  // The top-bar bell links here with ?updates=1: open that section.
+  const openUpdates = (await searchParams).updates === "1";
   const supabase = await createClient();
   const {
     data: { user },
@@ -85,7 +91,7 @@ export default async function MenuPage() {
         detail:
           d.status === "approved"
             ? `${d.method?.name ?? "Deposit"} verified by support.`
-            : d.admin_note ?? "Support declined this deposit — ask in chat.",
+            : d.admin_note ?? "Support declined this deposit. Ask in chat.",
         at: d.decided_at,
         tone: d.status === "approved" ? "success" : "danger",
         href: "/app/wallet",
@@ -130,5 +136,12 @@ export default async function MenuPage() {
     }
   }
 
-  return <MenuClient profile={profile} updates={updates} />;
+  return (
+    <MenuClient
+      key={openUpdates ? "updates" : "profile"}
+      profile={profile}
+      updates={updates}
+      openUpdates={openUpdates}
+    />
+  );
 }

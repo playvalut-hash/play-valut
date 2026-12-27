@@ -1,13 +1,15 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { brandLogoUrl } from "../../_branding";
 import { getBranding } from "../../_branding-server";
 
 import { getTickerState, signOut } from "./_actions";
+import { LockIcon } from "@/components/icons";
 import GuestBanner from "./_guest-banner";
 import PresenceHeartbeat from "./_presence";
 import HistoryLiveSync from "./_history-live-sync";
 import NotifySetup from "./_notify-setup";
-import Tabs from "./_tabs";
+import Tabs, { TabBarSpacer, TopBar } from "./_tabs";
 import { DesktopOffersRail, MobileOffersTicker } from "./_offers-ticker";
 import TickerSync from "./_ticker-sync";
 
@@ -15,8 +17,8 @@ import TickerSync from "./_ticker-sync";
 export const instant = false;
 
 /**
- * Player app shell: phone frame on mobile (max-width 440px), full-width
- * like the admin app on desktop, bottom tab bar. Zero admin surface (R8).
+ * Player app shell: top bar, sidebar and offers rail on desktop, drawer
+ * and bottom tab bar on phones. Zero admin surface (R8).
  *
  * Blocked players (Build 43) get a lockout screen instead of the app:
  * the players row is checked once per page load (PK lookup), and the
@@ -42,10 +44,12 @@ export default async function PlayerLayout({
             blocked: false,
             playerId: null as string | null,
             isGuest: true,
+            name: "Player",
+            avatarUrl: null as string | null,
           };
         const { data } = await createServiceClient()
           .from("players")
-          .select("is_blocked, email")
+          .select("is_blocked, email, display_name, avatar_url")
           .eq("id", user.id)
           .single();
         return {
@@ -59,6 +63,8 @@ export default async function PlayerLayout({
             user.is_anonymous === true ||
             !user.email ||
             data?.email === null,
+          name: (data?.display_name as string | null) || "Player",
+          avatarUrl: (data?.avatar_url as string | null) ?? null,
         };
       } catch {
         // Never lock everyone out on a lookup hiccup; hide the
@@ -67,6 +73,8 @@ export default async function PlayerLayout({
           blocked: false,
           playerId: null as string | null,
           isGuest: true,
+          name: "Player",
+          avatarUrl: null as string | null,
         };
       }
     })(),
@@ -77,9 +85,9 @@ export default async function PlayerLayout({
   if (blockedInfo.blocked) {
     return (
       <div className="pv-player-app flex min-h-dvh justify-center bg-near-black">
-        <div className="flex w-full max-w-[440px] flex-col items-center justify-center bg-bg px-8 text-center md:max-w-none">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-red-500/40 bg-red-500/10 text-3xl">
-            🚫
+        <div className="flex w-full flex-col items-center justify-center bg-bg px-8 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-danger/40 bg-danger/10 text-danger">
+            <LockIcon className="h-7 w-7" />
           </span>
           <h1 className="mt-5 text-xl font-extrabold text-text-primary">
             Account blocked
@@ -116,33 +124,48 @@ export default async function PlayerLayout({
   const initialTicker = { enabled: ticker.enabled, offers: ticker.offers };
   const showTicker = ticker.enabled && ticker.offers.length > 0;
 
+  const profile = {
+    id: blockedInfo.playerId,
+    name: blockedInfo.name,
+    avatarUrl: blockedInfo.avatarUrl,
+    isGuest: blockedInfo.isGuest,
+  };
+  const brand = {
+    name: branding.brand_name,
+    logoUrl: brandLogoUrl(branding.logo_path),
+  };
+
   return (
-    <div className="pv-player-app min-h-dvh bg-near-black flex justify-center">
-      {/* Full-width on desktop like the admin app; the phone frame
-          applies on mobile only. Navigation is a left sidebar on
-          desktop (like the admin's player-list column) and a slim
-          header + hamburger drawer on mobile (the header scrolls away
-          with the page; on the chat page it is hidden and its
-          hamburger lives in the Support header instead). Main gets
-          side padding on desktop so nothing sits flush against the
-          window edges. The offers ticker rides on the right on
-          desktop and pinned at the very top on mobile. */}
+    <div className="pv-player-app min-h-dvh bg-bg">
+      {/* Installed app: the page runs under the status bar, so a solid
+          strip keeps scrolled content from showing behind the clock. */}
+      <div
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-50 h-[env(safe-area-inset-top)] bg-bg-2"
+      />
+      {/* Top bar over [sidebar | page | offers rail]. Phones get the
+          drawer and a bottom tab bar instead of the sidebar; below
+          desktop width the offers run as a ticker under the top bar. */}
       <div
         id="pv-player-shell"
-        className="relative flex min-h-dvh w-full max-w-[440px] flex-col bg-bg md:max-w-none md:flex-row"
+        className="pv-top-safe relative flex min-h-dvh w-full flex-col"
         style={{ "--pv-ticker-h": showTicker ? "2.5rem" : "0px" } as React.CSSProperties}
       >
-        <Tabs />
+        <TopBar profile={profile} brand={brand} />
         <TickerSync
           initialEnabled={ticker.enabled}
           initialOffers={ticker.offers}
         />
         <MobileOffersTicker initial={initialTicker} />
-        <main className="flex flex-1 flex-col pb-4 md:min-w-0 md:px-10 md:pb-0">
-          <GuestBanner guestModeEnabled={branding.guest_mode_enabled} />
-          {children}
-        </main>
-        <DesktopOffersRail initial={initialTicker} />
+        <div className="flex min-h-0 flex-1">
+          <Tabs profile={profile} brand={brand} />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <GuestBanner guestModeEnabled={branding.guest_mode_enabled} />
+            {children}
+            <TabBarSpacer />
+          </main>
+          <DesktopOffersRail initial={initialTicker} />
+        </div>
         <PresenceHeartbeat />
         <HistoryLiveSync playerId={blockedInfo.playerId} />
         <NotifySetup

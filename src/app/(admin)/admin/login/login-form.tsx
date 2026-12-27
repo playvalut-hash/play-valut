@@ -39,14 +39,14 @@ export default function LoginForm() {
   return (
     <div
       className="relative flex min-h-dvh items-center justify-center overflow-hidden px-3 py-4"
-      style={{ background: "#070b1e" }}
+      style={{ background: "var(--color-near-black)" }}
     >
       <LoginBackground />
       <form
         onSubmit={onSubmit}
         className="relative z-10 w-full max-w-[320px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
         style={{
-          background: "rgba(10,14,26,0.78)",
+          background: "color-mix(in srgb, var(--color-bg) 86%, transparent)",
           borderColor: "color-mix(in srgb, var(--color-gold) 28%, transparent)",
         }}
       >

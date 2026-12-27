@@ -19,13 +19,15 @@ import {
 } from "../../_actions";
 import { cn } from "@/lib/utils";
 import {
+  CardIcon,
   CheckIcon,
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  GamepadIcon,
+  ImageIcon,
   LinkIcon,
   SendIcon,
-  ImageIcon,
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
 import { bubbleColor } from "@/lib/bubble-colors";
@@ -1092,7 +1094,8 @@ export default function ThreadView({
             disabled={sendListBusy !== null || gamesCount === 0}
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/50 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
           >
-            🎮 Games
+            <GamepadIcon className="h-4 w-4" />
+            Games
             <span className={cn("transition-transform", gamesOpen && "rotate-180")}>▾</span>
           </button>
           <button
@@ -1104,7 +1107,8 @@ export default function ThreadView({
             disabled={sendListBusy !== null || methodsCount === 0}
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-surface-border px-2.5 py-1 text-[11px] font-semibold text-text-secondary transition hover:border-gold/50 hover:text-gold disabled:opacity-40"
           >
-            💳 Payment methods
+            <CardIcon className="h-4 w-4" />
+            Payment methods
             <span className={cn("transition-transform", payOpen && "rotate-180")}>▾</span>
           </button>
           {player.email === null ? (

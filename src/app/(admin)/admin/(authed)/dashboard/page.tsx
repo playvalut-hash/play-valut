@@ -35,7 +35,7 @@ function Card({
   sub?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-[#232c3e] bg-[#151a26] p-4">
+    <div className="rounded-2xl border border-line bg-card p-4">
       <p className="text-[12px] font-medium text-text-secondary">{label}</p>
       <p className="mt-1 text-[24px] font-extrabold text-text-primary">
         {value}
@@ -99,7 +99,7 @@ export default async function DashboardPage({
               className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${
                 w.key === key
                   ? "bg-gold text-gold-ink"
-                  : "border border-[#232c3e] bg-[#151a26] text-text-secondary hover:text-text-primary"
+                  : "border border-line bg-card text-text-secondary hover:text-text-primary"
               }`}
             >
               {w.label}
@@ -205,13 +205,13 @@ export default async function DashboardPage({
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-text-secondary">
           Moderation feed
         </h2>
-        <div className="overflow-hidden rounded-2xl border border-[#232c3e]">
+        <div className="overflow-hidden rounded-2xl border border-line">
           {data.moderationFeed.length === 0 ? (
-            <p className="bg-[#151a26] p-4 text-sm text-text-secondary">
+            <p className="bg-card p-4 text-sm text-text-secondary">
               No blocks, deletes, unblocks or chat clears in this window.
             </p>
           ) : (
-            <ul className="divide-y divide-[#232c3e] bg-[#151a26]">
+            <ul className="divide-y divide-line bg-card">
               {data.moderationFeed.map((m, i) => (
                 <li
                   key={`${m.createdAt}-${i}`}
@@ -239,13 +239,13 @@ export default async function DashboardPage({
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-text-secondary">
           Contact messages ({data.contactCount} in window)
         </h2>
-        <div className="overflow-hidden rounded-2xl border border-[#232c3e]">
+        <div className="overflow-hidden rounded-2xl border border-line">
           {data.contactMessages.length === 0 ? (
-            <p className="bg-[#151a26] p-4 text-sm text-text-secondary">
+            <p className="bg-card p-4 text-sm text-text-secondary">
               No messages from the site&apos;s Contact section yet.
             </p>
           ) : (
-            <ul className="divide-y divide-[#232c3e] bg-[#151a26]">
+            <ul className="divide-y divide-line bg-card">
               {data.contactMessages.map((m) => (
                 <li key={m.id} className="px-4 py-3">
                   <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm">

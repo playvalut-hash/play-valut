@@ -119,7 +119,7 @@ function Collapsible({
         <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">
           {title}
           {attention && (
-            <span className="rounded-full bg-gold px-1.5 py-px text-[9px] font-extrabold normal-case tracking-normal text-gold-ink">
+            <span className="rounded-full bg-amber px-2 py-0.5 text-[10px] font-extrabold normal-case tracking-normal text-[#2a1c02]">
               Action needed
             </span>
           )}
@@ -686,8 +686,8 @@ function PendingDepositCard({
             {timeAgo(deposit.createdAt)} · waiting for verification
           </p>
         </div>
-        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">
-          PENDING
+        <span className="rounded-full bg-amber/15 px-2.5 py-0.5 text-[11px] font-bold text-amber">
+          Pending
         </span>
       </div>
 
@@ -1368,9 +1368,9 @@ depositRejected(note),
           {detail.tags.map((tag) => (
             <span
               key={tag}
-              className="flex items-center gap-1 rounded-full border border-blue-500/50 bg-blue-500/10 px-2.5 py-1 text-[11px] font-semibold text-blue-400"
+              className="flex items-center gap-1 rounded-full border border-teal/50 bg-teal/10 px-2.5 py-1 text-[11px] font-semibold text-teal"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
+              <span className="h-1.5 w-1.5 rounded-full bg-teal" />
               {tag}
               <button
                 type="button"
@@ -1380,7 +1380,7 @@ depositRejected(note),
                     detail.tags.filter((t) => t !== tag),
                   )
                 }
-                className="ml-0.5 hover:text-blue-200"
+                className="ml-0.5 hover:text-text-primary"
                 aria-label={`Remove ${tag}`}
               >
                 <XIcon className="h-3 w-3" />

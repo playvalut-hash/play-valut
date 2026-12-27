@@ -8,6 +8,8 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { TagIcon } from "@/components/icons";
 
 import {
   getTickerSnapshot,
@@ -340,7 +342,7 @@ function DesktopStream({ offers }: { offers: LiveTickerOffer[] }) {
         href="/app/chat"
         onClick={(e) => handleOfferClick(e, current.text)}
         onAnimationEnd={advance}
-        className="pv-ticker-item-y absolute inset-x-3 rounded-xl border border-gold/30 bg-surface-card px-3 py-2.5 text-[13px] font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
+        className="pv-ticker-item-y absolute inset-x-3 rounded-2xl border border-line-2 bg-surface-elevated px-3.5 py-3 text-[13px] shadow-lg shadow-black/20 font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
         style={{ animationDuration: `${RAIL_RISE_S}s` }}
       >
         {current.text}{countdownLabel(current.expiresAt)}
@@ -359,7 +361,7 @@ function DesktopStream({ offers }: { offers: LiveTickerOffer[] }) {
             onAnimationEnd={() =>
               setSlots((prev) => prev.filter((x) => x.key !== s.key))
             }
-            className="pv-ticker-item-y absolute inset-x-3 rounded-xl border border-gold/30 bg-surface-card px-3 py-2.5 text-[13px] font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
+            className="pv-ticker-item-y absolute inset-x-3 rounded-2xl border border-line-2 bg-surface-elevated px-3.5 py-3 text-[13px] shadow-lg shadow-black/20 font-bold leading-snug text-text-primary transition-colors hover:border-gold/60"
             style={{ animationDuration: `${RAIL_RISE_S}s` }}
           >
             {offer.text}{countdownLabel(offer.expiresAt)}
@@ -372,11 +374,17 @@ function DesktopStream({ offers }: { offers: LiveTickerOffer[] }) {
 
 export function MobileOffersTicker({ initial }: { initial: TickerState }) {
   const { enabled, offers } = useLiveTicker(initial);
+  // Phones hide the top bar on the chat screen, so the ticker moves up.
+  const chat = usePathname() === "/app/chat";
   if (!enabled || offers.length === 0) return null;
   return (
     <div
       aria-label="Offers"
-      className="relative sticky top-0 z-40 h-10 shrink-0 overflow-hidden border-b border-gold/30 bg-navy md:hidden"
+      className={`sticky z-30 h-10 shrink-0 overflow-hidden border-b border-line bg-bg-2 md:top-16 lg:hidden ${
+        chat
+          ? "top-[env(safe-area-inset-top)]"
+          : "top-[calc(3.5rem+env(safe-area-inset-top))]"
+      }`}
     >
       <MobileConveyor
         key={offers.map((o) => o.id).join(",")}
@@ -392,10 +400,11 @@ export function DesktopOffersRail({ initial }: { initial: TickerState }) {
   return (
     <aside
       aria-label="Offers"
-      className="hidden w-[clamp(170px,14vw,220px)] shrink-0 flex-col border-l border-line bg-bg md:sticky md:top-0 md:flex md:h-dvh"
+      className="hidden w-[clamp(180px,16vw,232px)] shrink-0 flex-col border-l border-line lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)]"
     >
-      <h2 className="shrink-0 px-3 pb-2 pt-4 text-xs font-extrabold uppercase tracking-wider text-gold">
-        Offers
+      <h2 className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3.5 text-sm font-bold text-text-primary">
+        <TagIcon className="h-4 w-4 text-gold" />
+        Live offers
       </h2>
       <div className="relative min-h-0 flex-1 overflow-hidden px-3 pb-4">
         <DesktopStream
