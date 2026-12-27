@@ -5,11 +5,12 @@ import { useEffect } from "react";
 import { touchPresence } from "./_actions";
 
 /**
- * Presence heartbeat (Build 63): while the player app is open, stamp
- * is_online + last_seen_at every 25s (and immediately when the tab becomes
- * visible again). On tab hide/unmount, try to mark offline — the admin
- * side also ages out stale heartbeats after 75s, so a crashed tab never
- * shows "online" forever. Renders nothing.
+ * Presence heartbeat (Build 63, tightened 2026-12-26): stamp
+ * is_online + last_seen_at every 25s ONLY while the tab is VISIBLE.
+ * Hidden/minimized marks offline immediately, so the server can tell
+ * "inside the app right now" (suppress push — Chrome flagged the
+ * per-reply buzzing as possible spam) from "away" (notify). Coming
+ * back visible stamps at once. Renders nothing.
  */
 export default function PresenceHeartbeat() {
   useEffect(() => {
@@ -19,10 +20,13 @@ export default function PresenceHeartbeat() {
     const off = () => {
       void touchPresence(false).catch(() => {});
     };
-    beat();
-    const iv = setInterval(beat, 25_000);
+    if (document.visibilityState === "visible") beat();
+    const iv = setInterval(() => {
+      if (document.visibilityState === "visible") beat();
+    }, 25_000);
     const onVis = () => {
       if (document.visibilityState === "visible") beat();
+      else off();
     };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pagehide", off);

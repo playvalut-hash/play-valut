@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     tag: data.tag || (data.promoId ? "promo-" + data.promoId : "playvault"),
-    renotify: true,
+    renotify: false, // burst replaces silently, never buzz per message
     data: {
       url: data.url || "/app/chat",
       promoId: data.promoId || null,

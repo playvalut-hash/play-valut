@@ -33,6 +33,7 @@ import {
   type RecipientStats,
 } from "@/lib/promotions";
 import { sendPush, vapidFromEnv } from "@/lib/push-send";
+import { playerInApp } from "@/lib/alert-decision";
 import { EMAIL_NOT_CONFIGURED, emailProvider, sendEmail } from "@/lib/email-send";
 
 type Svc = ReturnType<typeof createServiceClient>;
@@ -88,6 +89,7 @@ interface PlayerBaseRow {
   display_name: string;
   email: string | null;
   is_blocked: boolean | null;
+  is_online: boolean | null;
   last_seen_at: string | null;
   created_at: string;
 }
@@ -98,7 +100,7 @@ export async function fetchAudiencePlayers(
   const base = await fetchAll<PlayerBaseRow>((from, to) =>
     svc
       .from("players")
-      .select("id, display_name, email, is_blocked, last_seen_at, created_at")
+      .select("id, display_name, email, is_blocked, is_online, last_seen_at, created_at")
       .order("created_at", { ascending: true })
       .range(from, to) as never,
   );
@@ -167,6 +169,7 @@ export async function fetchAudiencePlayers(
         hasDeposit: hasDeposit.has(p.id),
         hasChatted: hasChatted.has(p.id),
         lastSeenAt: p.last_seen_at,
+        isOnline: p.is_online === true,
         createdAt: p.created_at,
       };
     }),
@@ -469,10 +472,18 @@ export async function sendPromotionCore(
         byPlayer.set(s.player_id, list);
       }
       const nameById = new Map(audience.map((p) => [p.id, p.displayName]));
+      // Anti-spam (2026-12-26): a player inside the app right now
+      // sees the promotion land in chat — no phone buzz on top.
+      const inAppIds = new Set(
+        audience
+          .filter((p) => playerInApp(p.isOnline, p.lastSeenAt))
+          .map((p) => p.id),
+      );
       const jobs: Array<() => Promise<void>> = [];
       const perPlayer = new Map<string, boolean>();
       const goneEndpoints: string[] = [];
       for (const [playerId, list] of byPlayer) {
+        if (inAppIds.has(playerId)) continue;
         for (const sub of list) {
           jobs.push(async () => {
             const result = await sendPush(
@@ -481,6 +492,7 @@ export async function sendPromotionCore(
                 title: personalize(input.title || "PlayVault", nameById.get(playerId)),
                 body: personalize(input.body, nameById.get(playerId)),
                 url: `/app/chat?promo=${promotionId}`,
+                tag: `promo-${promotionId}`,
                 promoId: promotionId,
                 playerId,
               },
@@ -508,11 +520,14 @@ export async function sendPromotionCore(
       }
       const sentIds = [...perPlayer.entries()].filter(([, ok]) => ok).map(([id]) => id);
       const failedIds = [...perPlayer.entries()].filter(([, ok]) => !ok).map(([id]) => id);
-      const noSubIds = audience.filter((p) => !byPlayer.has(p.id)).map((p) => p.id);
+      const noSubIds = audience
+        .filter((p) => !byPlayer.has(p.id) && !inAppIds.has(p.id))
+        .map((p) => p.id);
       for (const [ids, status] of [
         [sentIds, "sent"],
         [failedIds, "failed"],
         [noSubIds, "no_subscription"],
+        [[...inAppIds], "in_app"],
       ] as Array<[string[], string]>) {
         for (const part of chunk(ids, 500)) {
           if (part.length === 0) continue;

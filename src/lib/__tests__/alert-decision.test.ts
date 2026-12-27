@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
+import {
+  chatAlertTag,
+  playerInApp,
+  pushThrottled,
+  shouldAlert,
+} from "@/lib/alert-decision";
 
 describe("shouldAlert", () => {
   it("alerts when minimized / other tab (hidden)", () => {
@@ -24,5 +29,36 @@ describe("shouldAlert", () => {
 describe("chatAlertTag", () => {
   it("is stable per player so local + push notifications replace", () => {
     expect(chatAlertTag("abc")).toBe("pv-chat-abc");
+  });
+});
+
+describe("playerInApp (push suppression)", () => {
+  const now = Date.parse("2026-12-26T23:24:00Z");
+  it("fresh visible heartbeat = inside the app, suppress push", () => {
+    expect(playerInApp(true, "2026-12-26T23:23:50Z", now)).toBe(true);
+  });
+  it("stale heartbeat = away, notify", () => {
+    expect(playerInApp(true, "2026-12-26T23:20:00Z", now)).toBe(false);
+  });
+  it("offline flag (hidden/closed tab) = away, notify", () => {
+    expect(playerInApp(false, "2026-12-26T23:23:59Z", now)).toBe(false);
+  });
+  it("missing presence = away, notify (fail open)", () => {
+    expect(playerInApp(null, null, now)).toBe(false);
+    expect(playerInApp(true, "not-a-date", now)).toBe(false);
+  });
+});
+
+describe("pushThrottled (one push per burst)", () => {
+  const now = Date.parse("2026-12-26T23:24:00Z");
+  it("previous unread admin message inside window throttles", () => {
+    expect(pushThrottled("2026-12-26T23:20:00Z", now)).toBe(true);
+  });
+  it("previous unread older than window notifies again", () => {
+    expect(pushThrottled("2026-12-26T23:00:00Z", now)).toBe(false);
+  });
+  it("no previous unread (thread was read) notifies", () => {
+    expect(pushThrottled(null, now)).toBe(false);
+    expect(pushThrottled(undefined, now)).toBe(false);
   });
 });

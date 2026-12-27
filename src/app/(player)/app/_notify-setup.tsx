@@ -287,10 +287,12 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
   }, []);
 
 
-  // Admin-reply desktop alert (2026-12-26): realtime INSERT from
-  // support alerts sound-free via SW notification in every state
-  // except looking at the chat in foreground. Same tag as the web
-  // push, so the two replace instead of duplicating.
+  // Admin-reply desktop alert (2026-12-26): NO notification while
+  // the player is inside the app in the foreground (any /app
+  // screen) — per-reply buzzing during a live conversation got
+  // flagged "Possible spam" by Chrome. Alert only when away:
+  // hidden/minimized/other tab. Same tag as the web push and
+  // renotify off, so a burst replaces silently instead of stacking.
   useEffect(() => {
     if (!playerId) return;
     let channel: { unsubscribe: () => void } | null = null;
@@ -310,7 +312,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
               const id = String(rec.id ?? "");
               if (id && seen.has(id)) return;
               if (id) seen.add(id);
-              const viewingChat = window.location.pathname.startsWith("/app/chat");
+              const viewingChat = window.location.pathname.startsWith("/app");
               if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: viewingChat })) return;
               if (!("Notification" in window) || Notification.permission !== "granted") return;
               const bodyObj = (rec.body ?? {}) as { text?: unknown };
@@ -322,7 +324,7 @@ export default function NotifySetup({ playerId }: { playerId?: string | null }) 
                   const reg = await navigator.serviceWorker?.getRegistration("/");
                   if (reg) {
                     await reg.showNotification("PlayVault support", {
-                      body, tag: chatAlertTag(playerId), renotify: true,
+                      body, tag: chatAlertTag(playerId), renotify: false,
                       icon: "/icons/icon-192.png", data: { url: "/app/chat" },
                     } as NotificationOptions);
                     return;

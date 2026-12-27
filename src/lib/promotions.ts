@@ -80,6 +80,9 @@ export interface AudiencePlayer {
   hasDeposit: boolean;
   hasChatted: boolean;
   lastSeenAt: string | null;
+  /** Visible-heartbeat flag: true + fresh lastSeenAt = inside the
+   *  app right now, so promotion push is suppressed (anti-spam). */
+  isOnline?: boolean;
   createdAt: string;
 }
 

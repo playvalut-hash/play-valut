@@ -48,8 +48,10 @@ async function fetchFirstNotificationPage() {
 
 
 /** Desktop alert via the service worker when available — it shows
- *  reliably while minimized/behind, and renotify re-alerts on repeat
- *  messages. Falls back to the Notification constructor. */
+ *  reliably while minimized/behind. Same tag per player + renotify
+ *  off: a burst replaces the one notification silently instead of
+ *  buzzing per message (Chrome "Possible spam", 2026-12-26).
+ *  Falls back to the Notification constructor. */
 async function showDesktopAlert(
   title: string,
   body: string,
@@ -64,7 +66,7 @@ async function showDesktopAlert(
       await reg.showNotification(title, {
         body,
         tag,
-        renotify: true,
+        renotify: false,
         icon: "/icons/icon-192.png",
         data: { url: playerId ? `/admin?player=${playerId}` : "/admin" },
       } as NotificationOptions);

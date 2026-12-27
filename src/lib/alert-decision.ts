@@ -1,11 +1,16 @@
 /**
  * When should a new-message alert (sound + desktop notification) fire?
  *
- * Rule (user, 2026-12-26): alert in EVERY state — other tab, other
- * window, minimized, behind — except when the person is already
- * looking at that exact chat in the foreground. The old inbox code
- * dropped realtime events entirely while the tab was hidden, which
- * is why minimized admin/player tabs went silent and stale.
+ * Rule (user, 2026-12-26, tightened late that night after Chrome
+ * flagged "Possible spam"): NO notification while the person is
+ * inside the app in the foreground — for the player that means ANY
+ * /app screen, not just the chat, because every admin reply during
+ * an active conversation was buzzing their phone. Notify only when
+ * they are NOT in the app: tab hidden/closed/minimized/other site.
+ * Admin side keeps the narrower rule: silent only in that exact
+ * chat foreground (agents work many chats). Bursts collapse to one
+ * notification (stable tag, renotify off) and repeat pushes inside
+ * the throttle window are skipped entirely.
  */
 export interface AlertViewState {
   /** document.hidden — other tab, minimized, or occluded window. */
@@ -25,4 +30,36 @@ export function shouldAlert(state: AlertViewState): boolean {
  *  each other instead of stacking duplicates. */
 export function chatAlertTag(playerId: string): string {
   return `pv-chat-${playerId}`;
+}
+
+/** Player heartbeat stamps every 25s while /app is VISIBLE (hidden
+ *  tabs mark offline immediately). Fresh stamp + is_online = the
+ *  player is inside the app right now: suppress push entirely. */
+export const IN_APP_WINDOW_MS = 45_000;
+
+export function playerInApp(
+  isOnline: boolean | null | undefined,
+  lastSeenAt: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!isOnline || !lastSeenAt) return false;
+  const seen = new Date(lastSeenAt).getTime();
+  if (Number.isNaN(seen)) return false;
+  return now - seen < IN_APP_WINDOW_MS;
+}
+
+/** One push per conversation burst: if another unread admin message
+ *  already landed inside this window, the player was already
+ *  notified (or is mid-conversation) — do not buzz again. Once they
+ *  read the thread, the next message notifies immediately. */
+export const PUSH_THROTTLE_MS = 10 * 60_000;
+
+export function pushThrottled(
+  previousUnreadAdminAt: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!previousUnreadAdminAt) return false;
+  const at = new Date(previousUnreadAdminAt).getTime();
+  if (Number.isNaN(at)) return false;
+  return now - at < PUSH_THROTTLE_MS;
 }
