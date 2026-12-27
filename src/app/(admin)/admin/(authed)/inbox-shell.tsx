@@ -18,12 +18,54 @@ import {
 import { cn } from "@/lib/utils";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import { compareInboxPlayers } from "@/lib/inbox-order";
+import {
+  appendRealtimeMessage,
+  patchOverviewForRealtime,
+  realtimeRowToAdminMessage,
+  type RealtimeChatRow,
+} from "@/lib/admin-realtime";
 import { ChatIcon, ChevronDownIcon, SearchIcon } from "@/components/icons";
 import ThreadView from "./thread";
 import DetailsPanel from "./details-panel";
 import { Avatar, timeAgo } from "./ui-bits";
 
 type Filter = "all" | "unread" | "action" | "active";
+
+/** Single-flight refresh: one run at a time + one queued trailing
+ *  run, so a slow server delays but never starves an update. */
+function useSingleFlight(run: () => Promise<void>): () => Promise<void> {
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  }, [run]);
+  const stateRef = useRef<{ inFlight: Promise<void> | null; queued: boolean }>({
+    inFlight: null,
+    queued: false,
+  });
+  return useCallback(() => {
+    const state = stateRef.current;
+    if (state.inFlight) {
+      state.queued = true;
+      return state.inFlight;
+    }
+    const start = (): Promise<void> => {
+      state.inFlight = (async () => {
+        try {
+          await runRef.current();
+        } finally {
+          state.inFlight = null;
+          if (state.queued) {
+            state.queued = false;
+            void start();
+          }
+        }
+      })();
+      return state.inFlight;
+    };
+    return start();
+  }, []);
+}
+
 
 const PlayerRow = memo(function PlayerRow({
   player,
@@ -457,16 +499,18 @@ export default function InboxShell({
     [admin.id, cache],
   );
 
-  const refreshSeqRef = useRef(0);
-  const refreshSelected = useCallback(async () => {
+  // Single-flight + one queued trailing run (2026-12-26 late bug):
+  // the old sequence guard dropped every result when a round trip
+  // took longer than the 5s poll, so player messages never appeared
+  // in the open thread. A slow server may delay an update now, but
+  // can never starve it. Thread applies as soon as it lands; the
+  // heavier detail fetch no longer blocks message display.
+  const refreshSelectedOnce = useCallback(async () => {
     const id = selectedIdRef.current;
     if (!id) return;
-    const seq = ++refreshSeqRef.current;
     try {
-      const [t, d] = await Promise.all([getThread(id), getPlayerDetail(id)]);
-      // A newer refresh started while this one was in flight — it owns
-      // the view now; dropping this stale result (Build 54).
-      if (seq !== refreshSeqRef.current) return;
+      const t = await getThread(id);
+      if (selectedIdRef.current !== id) return;
       // Merge keeps user-loaded older pages across polls (audit M3); a
       // short window means the full history fits, so stale older pages
       // drop and pagination resets. The cache keeps the fresh window.
@@ -474,11 +518,10 @@ export default function InboxShell({
         ? mergeThreadMessages(threadRef.current, t, 500, (m) => m.createdAt)
         : t;
       if (t.length < 500) hasOlderRef.current = false;
-      cache.set(id, { thread: t, detail: d });
+      const cachedDetail = cache.get(id)?.detail ?? null;
+      cache.set(id, { thread: t, detail: cachedDetail });
       // Prune confirmed echoes: a local echo whose real message is in
-      // this fresh thread drops out (the real one renders instead). A
-      // superseded refresh returns early above, so it never drops a
-      // live echo — the winning refresh prunes it instead.
+      // this fresh thread drops out (the real one renders instead).
       setOptimisticMsgs((prev) =>
         prev.filter(
           (e) =>
@@ -492,19 +535,26 @@ export default function InboxShell({
             ),
         ),
       );
-      if (selectedIdRef.current === id) {
-        threadRef.current = merged;
-        setThread(merged);
-        setDetail(d);
-        // The admin is looking at this thread: anything in it — including
-        // messages that arrived while it was open — counts as read.
-        markThreadRead(admin.id, id).catch(() => {});
-        clearUnreadLocal(id);
-      }
+      threadRef.current = merged;
+      setThread(merged);
+      // The admin is looking at this thread: anything in it — including
+      // messages that arrived while it was open — counts as read.
+      markThreadRead(admin.id, id).catch(() => {});
+      clearUnreadLocal(id);
     } catch {
       // keep current view on transient errors
+      return;
+    }
+    try {
+      const d = await getPlayerDetail(id);
+      const entry = cache.get(id);
+      if (entry) cache.set(id, { thread: entry.thread, detail: d });
+      if (selectedIdRef.current === id) setDetail(d);
+    } catch {
+      // detail is secondary; the thread already updated
     }
   }, [cache, admin.id, clearUnreadLocal]);
+  const refreshSelected = useSingleFlight(refreshSelectedOnce);
   useEffect(() => {
     refreshSelectedRef.current = refreshSelected;
   }, [refreshSelected]);
@@ -636,7 +686,7 @@ export default function InboxShell({
   const overviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const refreshOverview = useCallback(async () => {
+  const refreshOverviewOnce = useCallback(async () => {
     try {
       const q = queryRef.current.trim();
       // Deep-scrolled (2,000 players loaded): refetching every loaded
@@ -667,6 +717,11 @@ export default function InboxShell({
     }
   }, []);
 
+  // Single-flight: parallel overview fetches used to land out of
+  // order, an older response overwriting newer rows (stale preview /
+  // unread). One run at a time + one queued trailing run.
+  const refreshOverview = useSingleFlight(refreshOverviewOnce);
+
   const scheduleOverview = useCallback(() => {
     if (overviewTimerRef.current) return;
     overviewTimerRef.current = setTimeout(() => {
@@ -690,21 +745,80 @@ export default function InboxShell({
       try {
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
-        const onEvent = (table: string) => (payload: { new?: unknown; old?: unknown }) => {
-          // NEVER drop hidden-tab events (2026-12-26 bug): minimized /
-          // other-tab admin missed messages until manual return.
-          const rec = (payload.new ?? payload.old) as
-            | { player_id?: string }
-            | undefined;
-          if (rec?.player_id && rec.player_id === selectedIdRef.current) {
-            if (table === "game_accounts") {
-              setAccountsLiveNonce((n) => n + 1);
+        const onEvent =
+          (table: string) =>
+          (payload: {
+            eventType?: string;
+            new?: unknown;
+            old?: unknown;
+          }) => {
+            // NEVER drop hidden-tab events (2026-12-26 bug): minimized /
+            // other-tab admin missed messages until manual return.
+            const rec = (payload.new ?? payload.old) as
+              | { player_id?: string }
+              | undefined;
+            // FAST PATH (2026-12-26 late): apply the realtime row
+            // itself — open thread + inbox row update the instant the
+            // event lands, no server round trip. The scheduled
+            // refetch below only reconciles (cards, counts, detail).
+            if (table === "chat_messages" && payload.eventType === "INSERT") {
+              const row = payload.new as RealtimeChatRow;
+              setOverview((prev) => {
+                const next = patchOverviewForRealtime(
+                  prev,
+                  row,
+                  selectedIdRef.current,
+                );
+                if (next !== prev) overviewRef.current = next;
+                return next;
+              });
+              if (
+                typeof row.player_id === "string" &&
+                row.player_id === selectedIdRef.current
+              ) {
+                const msg = realtimeRowToAdminMessage(row);
+                if (msg) {
+                  const next = appendRealtimeMessage(
+                    threadRef.current,
+                    msg as ChatMessageView,
+                  );
+                  if (next !== threadRef.current) {
+                    threadRef.current = next;
+                    setThread(next);
+                    const entry = cache.get(row.player_id);
+                    if (entry) {
+                      cache.set(row.player_id, {
+                        thread: next,
+                        detail: entry.detail,
+                      });
+                    }
+                  }
+                }
+              }
             }
-            scheduleSelected();
-          }
-          scheduleOverview();
-          void table; // (handler factory arg, kept for clarity)
-        };
+            if (
+              table === "chat_messages" &&
+              payload.eventType === "DELETE"
+            ) {
+              const old = payload.old as { id?: string } | undefined;
+              if (old?.id) {
+                const next = threadRef.current.filter(
+                  (m) => m.id !== old.id,
+                );
+                if (next.length !== threadRef.current.length) {
+                  threadRef.current = next;
+                  setThread(next);
+                }
+              }
+            }
+            if (rec?.player_id && rec.player_id === selectedIdRef.current) {
+              if (table === "game_accounts") {
+                setAccountsLiveNonce((n) => n + 1);
+              }
+              scheduleSelected();
+            }
+            scheduleOverview();
+          };
         channel = supabase
           .channel("admin-inbox")
           .on(
@@ -748,7 +862,7 @@ export default function InboxShell({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [refreshSelected, refreshOverview, scheduleOverview, scheduleSelected]);
+  }, [refreshSelected, refreshOverview, scheduleOverview, scheduleSelected, cache]);
 
   // Server-side search (audit H2): typing searches the whole player base,
   // not just the loaded window. Clearing the search restores the default

@@ -1499,6 +1499,44 @@ export default function ChatClient({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
+  // Keyboard-safe mobile height (2026-12-26 bug): the shell is
+  // min-h-dvh, so on phones the composer sat at the bottom of the
+  // FULL viewport and the on-screen keyboard covered it — only the
+  // top border of the edit box showed. Measure the visual viewport
+  // (which shrinks when the keyboard opens, incl. iOS Safari where
+  // dvh does not) and cap the chat root to the visible space below
+  // whatever sits above it (ticker / guest banner). Desktop keeps
+  // the flex-1 layout untouched.
+  const chatRootRef = useRef<HTMLDivElement>(null);
+  const [chatRootH, setChatRootH] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const update = () => {
+      const el = chatRootRef.current;
+      if (!el || window.innerWidth >= 768) {
+        setChatRootH(null);
+        return;
+      }
+      const visibleH = vv ? vv.height : window.innerHeight;
+      const top = Math.max(el.getBoundingClientRect().top, 0);
+      setChatRootH(Math.max(320, Math.floor(visibleH - top)));
+      // Keep the newest message in view as the keyboard opens.
+      const thread = threadScrollRef.current;
+      if (thread) thread.scrollTop = thread.scrollHeight;
+    };
+    update();
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, []);
+
   // Auto-growing composer (Build 59): grows with the text up to a cap,
   // then scrolls — like a professional chat system.
   useEffect(() => {
@@ -1679,7 +1717,11 @@ export default function ChatClient({
     // guest banner above shares the viewport with the chat, so the
     // send bar always stays on screen for guests instead of dropping
     // below the fold by the banner's height.
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      ref={chatRootRef}
+      className="flex min-h-0 flex-1 flex-col"
+      style={chatRootH ? { height: chatRootH, flex: "none" } : undefined}
+    >
       {/* Header — support identity, Messenger-style. On mobile the
           nav hamburger lives here (merged in) — the app header is
           hidden on this page so the top never stacks three bars. */}
@@ -1862,7 +1904,14 @@ export default function ChatClient({
             }}
             placeholder="Type a message…"
             autoComplete="off"
-            className="max-h-[150px] min-h-[44px] flex-1 resize-none overflow-y-auto rounded-full border border-surface-border bg-surface-input px-4 py-2.5 text-sm leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:min-h-[48px] md:py-3"
+            onFocus={() => {
+              window.setTimeout(() => {
+                const thread = threadScrollRef.current;
+                if (thread) thread.scrollTop = thread.scrollHeight;
+                composerRef.current?.scrollIntoView({ block: "nearest" });
+              }, 300);
+            }}
+            className="max-h-[150px] min-h-[44px] flex-1 resize-none overflow-y-auto rounded-3xl border border-surface-border bg-surface-input px-4 py-2.5 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:min-h-[48px] md:py-3 md:text-sm"
           />
           <button
             type="submit"

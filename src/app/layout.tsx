@@ -56,6 +56,12 @@ export const metadata: Metadata = {
 
 export const viewport = {
   themeColor: "#0c1424",
+  width: "device-width",
+  initialScale: 1,
+  // Mobile keyboard shrinks the layout viewport instead of overlaying
+  // the page (2026-12-26: chat composer was clipped behind the
+  // keyboard, only its top border visible).
+  interactiveWidget: "resizes-content" as const,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
