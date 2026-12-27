@@ -8,11 +8,13 @@ import { FALLBACK_BRANDING, type Branding } from "./_branding";
 export async function getBranding(): Promise<Branding> {
   try {
     const supabase = await createClient();
-    // email_signup_enabled arrives with migration 0041 and
-    // chat_bubble_color with 0042. Pre-migration the wider select
-    // errors, so retry with fewer columns (sign-up stays on, bubble
-    // stays gold, same as today) instead of losing the whole row.
+    // email_signup_enabled arrives with migration 0041,
+    // chat_bubble_color with 0042 and theme_color with 0044.
+    // Pre-migration the wider select errors, so retry with fewer
+    // columns (sign-up stays on, bubble/theme stay gold, same as
+    // today) instead of losing the whole row.
     const selects = [
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled",
@@ -45,6 +47,8 @@ export async function getBranding(): Promise<Branding> {
       email_signup_enabled: row.email_signup_enabled ?? true,
       // Pre-migration (0042) the retry above omits the column.
       chat_bubble_color: row.chat_bubble_color ?? "gold",
+      // Pre-migration (0044) the retry above omits the column.
+      theme_color: row.theme_color ?? "gold",
     };
   } catch {
     return FALLBACK_BRANDING;

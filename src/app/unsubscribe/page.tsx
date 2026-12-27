@@ -86,7 +86,7 @@ export default async function UnsubscribePage({
               <input type="hidden" name="token" value={token} />
               <button
                 type="submit"
-                className="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-navy hover:opacity-90"
+                className="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90"
               >
                 Unsubscribe
               </button>

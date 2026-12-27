@@ -92,7 +92,7 @@ export default async function PlayerLayout({
           <form action={signOut} className="mt-6">
             <button
               type="submit"
-              className="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-navy hover:opacity-90"
+              className="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90"
             >
               Sign out
             </button>

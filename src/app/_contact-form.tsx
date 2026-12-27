@@ -36,7 +36,7 @@ export default function ContactForm() {
 
   if (sent) {
     return (
-      <div className="rounded-2xl border border-[#d4af37]/40 bg-[#d4af37]/10 px-5 py-4 text-sm leading-relaxed text-[#d4af37]">
+      <div className="rounded-2xl border border-gold/40 bg-gold/10 px-5 py-4 text-sm leading-relaxed text-gold">
         Message sent — thank you. Support will get back to you at the
         email you gave.
       </div>
@@ -83,7 +83,7 @@ export default function ContactForm() {
         type="submit"
         disabled={busy}
         className="w-full rounded-xl py-3.5 text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-        style={{ background: "#d4af37", color: "#241a02" }}
+        style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}
       >
         {busy ? "Sending…" : "Send message"}
       </button>

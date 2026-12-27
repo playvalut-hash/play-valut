@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-dvh bg-[#0b0e14] text-[#eef2f7]">
       <main className="mx-auto w-full max-w-3xl px-5 py-10">
-        <Link href="/" className="text-sm font-semibold text-[#d4af37] hover:underline">
+        <Link href="/" className="text-sm font-semibold text-gold hover:underline">
           ← Back to PlayVault
         </Link>
         <h1 className="mt-6 text-3xl font-extrabold">Terms of Service</h1>

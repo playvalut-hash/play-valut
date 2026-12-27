@@ -184,7 +184,7 @@ export default function TopBar({
             {unreadCount > 0 && (
               <span
                 className={cn(
-                  "admin-bell-pulse absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-navy",
+                  "admin-bell-pulse absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-ink",
                 )}
               >
                 {unreadCount > 99 ? "99+" : unreadCount}

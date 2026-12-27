@@ -189,7 +189,7 @@ function OfferForm({
           type="checkbox"
           checked={isActive}
           onChange={(e) => setIsActive(e.target.checked)}
-          className="admin-focus h-4 w-4 accent-[#D4AF37]"
+          className="admin-focus h-4 w-4 accent-gold"
         />
         <span className="text-[13px] text-text-primary">Active</span>
       </label>
@@ -205,7 +205,7 @@ function OfferForm({
         <button
           type="submit"
           disabled={saving || !text.trim()}
-          className="admin-focus rounded-md bg-gold px-3 py-1.5 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+          className="admin-focus rounded-md bg-gold px-3 py-1.5 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
         >
           {saving ? "Saving…" : initial ? "Save offer" : "Add offer"}
         </button>
@@ -303,7 +303,7 @@ export default function OffersManager({
           type="button"
           disabled={needsMigration}
           onClick={() => setFormFor("new")}
-          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
         >
           <PlusIcon className="h-4 w-4" /> Add offer
         </button>

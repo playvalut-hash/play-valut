@@ -127,7 +127,7 @@ export default function GameGrid({
             go to support chat to get set up. */}
         <Link
           href={hasAccount ? "/app/accounts" : "/app/chat"}
-          className="rounded-full bg-gold px-5 py-2 text-sm font-bold text-black shadow-[0_4px_20px_rgba(212,175,55,0.25)] transition hover:brightness-110"
+          className="rounded-full bg-gold px-5 py-2 text-sm font-bold text-gold-ink shadow-[0_4px_20px_var(--color-gold-bg)] transition hover:brightness-110"
         >
           Play Now
         </Link>

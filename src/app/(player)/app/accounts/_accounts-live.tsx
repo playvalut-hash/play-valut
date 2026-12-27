@@ -113,7 +113,7 @@ export default function AccountsLive({
         </p>
         <Link
           href="/app"
-          className="mt-5 rounded-xl bg-gold px-6 py-3 text-sm font-bold text-black transition hover:brightness-110"
+          className="mt-5 rounded-xl bg-gold px-6 py-3 text-sm font-bold text-gold-ink transition hover:brightness-110"
         >
           Browse games
         </Link>

@@ -154,7 +154,7 @@ export default async function GameDetailPage({
               {game.name}
             </h1>
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full bg-gold px-3 py-1 text-xs font-extrabold text-black">
+              <span className="rounded-full bg-gold px-3 py-1 text-xs font-extrabold text-gold-ink">
                 Signup +{game.first_bonus_pct}%
               </span>
               <span className="rounded-full bg-black/55 px-3 py-1 text-xs font-extrabold text-gold-2 backdrop-blur">

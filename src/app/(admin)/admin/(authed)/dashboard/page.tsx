@@ -98,7 +98,7 @@ export default async function DashboardPage({
               href={`/admin/dashboard?window=${w.key}`}
               className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${
                 w.key === key
-                  ? "bg-[#d4af37] text-[#241a02]"
+                  ? "bg-gold text-gold-ink"
                   : "border border-[#232c3e] bg-[#151a26] text-text-secondary hover:text-text-primary"
               }`}
             >

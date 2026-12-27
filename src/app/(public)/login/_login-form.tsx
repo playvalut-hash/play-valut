@@ -255,10 +255,10 @@ export default function LoginForm({
     >
       <LoginBackground />
       <main className="relative z-10 w-full max-w-[340px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
-        style={{ background: "rgba(10,14,26,0.78)", borderColor: "rgba(212,175,55,0.28)" }}>
+        style={{ background: "rgba(10,14,26,0.78)", borderColor: "color-mix(in srgb, var(--color-gold) 28%, transparent)" }}>
         <div className="flex items-center justify-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-[10px] text-gold"
-            style={{ background: "linear-gradient(145deg,#123524,#0a2317)", border: "1px solid rgba(212,175,55,0.45)" }} aria-hidden>
+            style={{ background: "linear-gradient(145deg,#123524,#0a2317)", border: "1px solid color-mix(in srgb, var(--color-gold) 45%, transparent)" }} aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
               <path d="M12 2 21 12 12 22 3 12 12 2Z" stroke="currentColor" strokeWidth="1.6" />
               <path d="M12 7.5 16.5 12 12 16.5 7.5 12 12 7.5Z" fill="currentColor" />
@@ -393,7 +393,7 @@ export default function LoginForm({
 
           <button type="submit" disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-            style={{ background: "#d4af37", color: "#241a02" }}>
+            style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}>
             {busy === "email"
               ? isSignup ? "Creating account…" : "Signing in…"
               : <>{isSignup ? "Create account" : "Sign in"}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12h15M13 5l7 7-7 7" /></svg></>}

@@ -13,7 +13,7 @@ export default function GenerateButton() {
     <button
       type="submit"
       disabled={pending}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-4 text-base font-bold text-black shadow-[0_4px_20px_rgba(212,175,55,0.25)] transition hover:brightness-110 active:scale-[0.99] min-h-[56px] disabled:opacity-70"
+      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-4 text-base font-bold text-gold-ink shadow-[0_4px_20px_var(--color-gold-bg)] transition hover:brightness-110 active:scale-[0.99] min-h-[56px] disabled:opacity-70"
     >
       {pending ? (
         <>

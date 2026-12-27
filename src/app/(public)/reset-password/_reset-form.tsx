@@ -84,7 +84,7 @@ export default function ResetForm() {
           className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[22px] text-gold"
           style={{
             background: "linear-gradient(145deg, #123524, #0a2317)",
-            border: "1px solid rgba(212, 175, 55, 0.45)",
+            border: "1px solid color-mix(in srgb, var(--color-gold) 45%, transparent)",
           }}
           aria-hidden
         >
@@ -122,7 +122,7 @@ export default function ResetForm() {
             <Link
               href="/forgot"
               className="block w-full rounded-2xl py-4 text-center text-[16px] font-bold transition hover:brightness-110"
-              style={{ background: "#d4af37", color: "#241a02" }}
+              style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}
             >
               Request a new link
             </Link>
@@ -165,7 +165,7 @@ export default function ResetForm() {
               type="submit"
               disabled={busy}
               className="w-full rounded-2xl py-4 text-[16px] font-bold transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-              style={{ background: "#d4af37", color: "#241a02" }}
+              style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}
             >
               {busy ? "Saving…" : "Set new password"}
             </button>
@@ -185,7 +185,7 @@ export default function ResetForm() {
                 router.refresh();
               }}
               className="w-full rounded-2xl py-4 text-[16px] font-bold transition hover:brightness-110"
-              style={{ background: "#d4af37", color: "#241a02" }}
+              style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}
             >
               Continue to the app
             </button>

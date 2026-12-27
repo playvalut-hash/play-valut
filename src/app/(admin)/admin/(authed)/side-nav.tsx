@@ -131,7 +131,7 @@ export default function SideNav({
               {badge && collapsed && (
                 <span
                   aria-hidden
-                  className="absolute -right-2.5 -top-2 hidden min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold leading-4 text-navy md:flex"
+                  className="absolute -right-2.5 -top-2 hidden min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold leading-4 text-gold-ink md:flex"
                 >
                   {badge}
                 </span>
@@ -144,7 +144,7 @@ export default function SideNav({
               <span
                 aria-hidden
                 className={cn(
-                  "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-navy",
+                  "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-gold-ink",
                   collapsed && "md:hidden",
                 )}
               >

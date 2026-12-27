@@ -122,7 +122,7 @@ const PlayerRow = memo(function PlayerRow({
               </span>
             )}
             {player.unreadCount > 0 && (
-              <span className="rounded-full bg-gold px-1.5 py-px text-[10px] font-bold text-navy">
+              <span className="rounded-full bg-gold px-1.5 py-px text-[10px] font-bold text-gold-ink">
                 {player.unreadCount}
               </span>
             )}
@@ -1044,7 +1044,7 @@ export default function InboxShell({
                 className={cn(
                   "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
                   filter === key
-                    ? "bg-gold text-navy"
+                    ? "bg-gold text-gold-ink"
                     : "bg-surface-card text-text-secondary hover:text-text-primary",
                 )}
               >

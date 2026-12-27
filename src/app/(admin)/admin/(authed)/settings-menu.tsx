@@ -8,28 +8,6 @@ import {
   setNotifySound,
 } from "@/lib/notify-sounds";
 
-const ACCENTS = [
-  { id: "gold", label: "Gold", main: "#d4af37", light: "#f0cd6a" },
-  { id: "blue", label: "Blue", main: "#38bdf8", light: "#7dd3fc" },
-  { id: "green", label: "Green", main: "#4ade80", light: "#86efac" },
-  { id: "purple", label: "Purple", main: "#c084fc", light: "#d8b4fe" },
-  { id: "pink", label: "Pink", main: "#fb7185", light: "#fda4af" },
-  { id: "orange", label: "Orange", main: "#fb923c", light: "#fdba74" },
-];
-
-export function applyAccent(id: string) {
-  const accent = ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];
-  const root = document.documentElement.style;
-  root.setProperty("--color-gold", accent.main);
-  root.setProperty("--color-gold-2", accent.light);
-  root.setProperty("--color-gold-light", accent.light);
-  try {
-    window.localStorage.setItem("pv-accent", accent.id);
-  } catch {
-    // ignore
-  }
-}
-
 function GearIcon() {
   return (
     <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -39,23 +17,19 @@ function GearIcon() {
   );
 }
 
-/** Professional settings dropdown: sounds, desktop alerts, accent colour. */
+/** Professional settings dropdown: sounds, desktop alerts. */
 export default function SettingsMenu() {
   const [open, setOpen] = useState(false);
-  const [accent, setAccent] = useState("gold");
-  const [depositSound, setDepositSound] = useState("coin");
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
+  // Lazy init from localStorage: the dropdown is closed on first
+  // paint, so this never shows in server-rendered HTML.
+  const [depositSound, setDepositSound] = useState(() => {
     try {
-      const saved = window.localStorage.getItem("pv-accent") || "gold";
-      setAccent(saved);
-      applyAccent(saved);
-      setDepositSound(window.localStorage.getItem("pv-deposit-sound") || "coin");
+      return window.localStorage.getItem("pv-deposit-sound") || "coin";
     } catch {
-      // ignore
+      return "coin";
     }
-  }, []);
+  });
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -123,31 +97,10 @@ export default function SettingsMenu() {
               onClick={() => {
                 if ("Notification" in window) void Notification.requestPermission();
               }}
-              className="admin-focus rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy transition hover:opacity-90"
+              className="admin-focus rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink transition hover:opacity-90"
             >
               Enable
             </button>
-          </div>
-          <p className="mb-2 mt-3 text-xs text-text-secondary">Accent colour</p>
-          <div className="flex gap-2">
-            {ACCENTS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                title={a.label}
-                aria-label={`${a.label} accent`}
-                onClick={() => {
-                  setAccent(a.id);
-                  applyAccent(a.id);
-                }}
-                className="h-8 w-8 rounded-full transition hover:scale-110"
-                style={{
-                  background: `linear-gradient(135deg, ${a.light}, ${a.main})`,
-                  outline: accent === a.id ? `2px solid ${a.main}` : "none",
-                  outlineOffset: 2,
-                }}
-              />
-            ))}
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-text-muted">
             Tip: press Ctrl+K anywhere to jump to a player&apos;s chat.

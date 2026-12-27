@@ -281,7 +281,7 @@ function GameForm({
             type="checkbox"
             checked={form.isActive}
             onChange={(e) => set("isActive", e.target.checked)}
-            className="h-4 w-4 accent-[#d4af37]"
+            className="h-4 w-4 accent-gold"
           />
           Visible to players
         </label>
@@ -342,7 +342,7 @@ function GameForm({
           type="button"
           onClick={save}
           disabled={busy}
-          className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+          className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
         >
           {busy ? "Saving…" : "Save game"}
         </button>
@@ -395,7 +395,7 @@ export default function GamesManager({
         <button
           type="button"
           onClick={() => setFormFor("new")}
-          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90"
         >
           <PlusIcon className="h-4 w-4" /> Add game
         </button>

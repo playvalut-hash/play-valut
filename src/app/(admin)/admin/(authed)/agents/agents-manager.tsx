@@ -211,7 +211,7 @@ function AgentCard({
               type="button"
               onClick={save}
               disabled={busy}
-              className="admin-focus flex-1 rounded-md bg-gold px-2 py-1.5 text-xs font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+              className="admin-focus flex-1 rounded-md bg-gold px-2 py-1.5 text-xs font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "Saving…" : "Save"}
             </button>
@@ -375,7 +375,7 @@ function CreateAgentForm({
       <button
         type="submit"
         disabled={busy}
-        className="admin-focus mt-3 flex items-center gap-1.5 rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+        className="admin-focus mt-3 flex items-center gap-1.5 rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
       >
         <PlusIcon className="h-4 w-4" />
         {busy ? "Creating…" : "Create agent"}
@@ -409,7 +409,7 @@ export default function AgentsManager({
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90"
         >
           {showCreate ? <XIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
           {showCreate ? "Close" : "Create agent"}

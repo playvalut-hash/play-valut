@@ -172,7 +172,7 @@ function MethodForm({
             <input
               value={form.brandColor}
               onChange={(e) => set("brandColor", e.target.value)}
-              placeholder="#d4af37"
+              placeholder="var(--color-gold)"
               className={inputCls}
             />
           </div>
@@ -192,7 +192,7 @@ function MethodForm({
             type="checkbox"
             checked={form.isActive}
             onChange={(e) => set("isActive", e.target.checked)}
-            className="h-4 w-4 accent-[#d4af37]"
+            className="h-4 w-4 accent-gold"
           />
           Visible to players
         </label>
@@ -203,7 +203,7 @@ function MethodForm({
           type="button"
           onClick={save}
           disabled={busy}
-          className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+          className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
         >
           {busy ? "Saving…" : "Save method"}
         </button>
@@ -256,7 +256,7 @@ export default function MethodsManager({
         <button
           type="button"
           onClick={() => setFormFor("new")}
-          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+          className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90"
         >
           <PlusIcon className="h-4 w-4" /> Add method
         </button>
@@ -292,7 +292,7 @@ export default function MethodsManager({
               <div className="flex items-center gap-2.5">
                 <span
                   className="flex h-9 w-9 items-center justify-center rounded-md text-navy"
-                  style={{ backgroundColor: m.brandColor ?? "#d4af37" }}
+                  style={{ backgroundColor: m.brandColor ?? "var(--color-gold)" }}
                 >
                   <CardIcon className="h-4 w-4" />
                 </span>

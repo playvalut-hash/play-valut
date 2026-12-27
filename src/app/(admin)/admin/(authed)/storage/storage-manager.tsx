@@ -57,7 +57,7 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
             type="button"
             onClick={() => void onRun()}
             disabled={busy}
-            className="admin-focus rounded-md bg-gold px-4 py-2 text-sm font-bold text-navy transition hover:brightness-110 disabled:opacity-40"
+            className="admin-focus rounded-md bg-gold px-4 py-2 text-sm font-bold text-gold-ink transition hover:brightness-110 disabled:opacity-40"
           >
             {busy ? "Cleaning…" : "Run cleanup"}
           </button>
@@ -106,7 +106,7 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
           <a
             href="/api/backup/export"
             download
-            className="admin-focus mt-3 inline-block rounded-md bg-gold px-4 py-2 text-sm font-bold text-navy transition hover:brightness-110"
+            className="admin-focus mt-3 inline-block rounded-md bg-gold px-4 py-2 text-sm font-bold text-gold-ink transition hover:brightness-110"
           >
             Download backup now
           </a>

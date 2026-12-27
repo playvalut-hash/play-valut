@@ -278,8 +278,8 @@ function ActivateCard({ url }: { url: string }) {
       <div
         className="flex items-center gap-2.5 px-3 py-2.5"
         style={{
-          background: "linear-gradient(135deg, #f0cd6a, #d4af37)",
-          color: "#241a02",
+          background: "linear-gradient(135deg, var(--color-gold-2), var(--color-gold))",
+          color: "var(--color-gold-ink)",
         }}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
@@ -299,7 +299,7 @@ function ActivateCard({ url }: { url: string }) {
           Keep your chat, games and deposits — tap the button, then
           Continue with Google.
         </p>
-        <span className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy">
+        <span className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink">
           Activate account
         </span>
         <p className="break-all font-mono text-[10px] text-text-muted">
@@ -395,8 +395,8 @@ const MessageItem = memo(function MessageItem({
           <div
             className="flex items-center gap-2.5 px-3 py-2.5"
             style={{
-              background: card.brandColor ?? "linear-gradient(135deg, #f0cd6a, #d4af37)",
-              color: card.brandColor ? "#ffffff" : "#241a02",
+              background: card.brandColor ?? "linear-gradient(135deg, var(--color-gold-2), var(--color-gold))",
+              color: card.brandColor ? "#ffffff" : "var(--color-gold-ink)",
             }}
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
@@ -1125,7 +1125,7 @@ export default function ThreadView({
               type="button"
               onClick={() => sendList("games")}
               disabled={sendListBusy !== null}
-              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-navy hover:opacity-90 disabled:opacity-40"
+              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-40"
             >
               {sendListBusy === "games" ? "Sending…" : `Send all ${gamesCount}`}
             </button>
@@ -1148,7 +1148,7 @@ export default function ThreadView({
               type="button"
               onClick={() => sendList("pay")}
               disabled={sendListBusy !== null}
-              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-navy hover:opacity-90 disabled:opacity-40"
+              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-40"
             >
               {sendListBusy === "pay" ? "Sending…" : `Send all ${methodsCount}`}
             </button>
@@ -1306,7 +1306,7 @@ export default function ThreadView({
           onClick={sendText}
           disabled={!draft.trim()}
           aria-label="Send message"
-          className="admin-focus flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-gold text-navy transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="admin-focus flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           <SendIcon className="h-[18px] w-[18px]" />
         </button>

@@ -142,8 +142,8 @@ export default function GuestBanner({
           guests lost it. Mobile sticks below the sticky offers
           ticker (the --pv-ticker-h offset, 0 when no ticker);
           desktop sticks straight to the viewport top. */}
-      <div className="sticky top-[var(--pv-ticker-h)] z-30 mb-3 flex flex-col gap-2 rounded-xl border border-[#d4af37] bg-[#d4af37] px-4 py-3 shadow-[0_4px_20px_rgba(212,175,55,0.35)] sm:flex-row sm:items-center sm:justify-between md:top-0">
-        <p className="text-sm font-bold leading-relaxed text-[#241a02]">
+      <div className="sticky top-[var(--pv-ticker-h)] z-30 mb-3 flex flex-col gap-2 rounded-xl border border-gold bg-gold px-4 py-3 shadow-[0_4px_20px_var(--color-gold-bg)] sm:flex-row sm:items-center sm:justify-between md:top-0">
+        <p className="text-sm font-bold leading-relaxed text-gold-ink">
           {guestModeEnabled
             ? "You're chatting as a guest — your chat is saved here. Activate your account to keep it."
             : "Guest mode is turned off — activate now to keep your chat, games and deposits."}
@@ -152,7 +152,7 @@ export default function GuestBanner({
           type="button"
           onClick={() => setActivateOpen(true)}
           className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:brightness-110"
-          style={{ background: "#0b0e14", color: "#d4af37" }}
+          style={{ background: "#0b0e14", color: "var(--color-gold)" }}
         >
           Activate account
         </button>
@@ -185,7 +185,7 @@ export default function GuestBanner({
             </p>
 
             {notice ? (
-              <div className="mt-4 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/10 px-4 py-3 text-sm text-[#d4af37]">
+              <div className="mt-4 rounded-lg border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold">
                 {notice}
               </div>
             ) : null}
@@ -194,7 +194,7 @@ export default function GuestBanner({
               type="button"
               onClick={handleGoogle}
               disabled={busy}
-              className="mt-4 flex w-full items-center justify-center gap-3 rounded-2xl border py-3.5 text-[15px] font-semibold transition hover:border-[#d4af37]/50 disabled:opacity-60"
+              className="mt-4 flex w-full items-center justify-center gap-3 rounded-2xl border py-3.5 text-[15px] font-semibold transition hover:border-gold/50 disabled:opacity-60"
               style={{ borderColor: "#232c3e", background: "#0b0e14", color: "#eef2f7" }}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Google">

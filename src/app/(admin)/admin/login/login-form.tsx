@@ -47,7 +47,7 @@ export default function LoginForm() {
         className="relative z-10 w-full max-w-[320px] rounded-[20px] border px-5 py-5 shadow-[0_18px_60px_rgba(0,0,0,0.6)] backdrop-blur-md"
         style={{
           background: "rgba(10,14,26,0.78)",
-          borderColor: "rgba(212,175,55,0.28)",
+          borderColor: "color-mix(in srgb, var(--color-gold) 28%, transparent)",
         }}
       >
         <div className="mb-4 flex items-center justify-center gap-2">
@@ -109,7 +109,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={busy}
-          className="admin-focus w-full rounded-xl bg-gold px-4 py-2.5 text-sm font-bold text-navy transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="admin-focus w-full rounded-xl bg-gold px-4 py-2.5 text-sm font-bold text-gold-ink transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>

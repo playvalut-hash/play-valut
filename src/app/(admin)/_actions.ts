@@ -44,6 +44,7 @@ import {
   singleGameTitle,
 } from "@/lib/auto-messages";
 import { isBubbleColorId } from "@/lib/bubble-colors";
+import { isThemeColorId } from "@/lib/theme-colors";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -300,6 +301,7 @@ export interface BrandingRow {
   marketingPageEnabled: boolean;
   emailSignupEnabled: boolean;
   chatBubbleColor: string;
+  themeColor: string;
 }
 
 export interface SheetLogRow {
@@ -3236,6 +3238,8 @@ export async function getBranding(): Promise<BrandingRow> {
     emailSignupEnabled: (row.email_signup_enabled as boolean | null) ?? true,
     // Same pre-migration story as guestModeEnabled (0042).
     chatBubbleColor: (row.chat_bubble_color as string | null) ?? "gold",
+    // Same pre-migration story as chatBubbleColor (0044).
+    themeColor: (row.theme_color as string | null) ?? "gold",
   };
 }
 
@@ -3366,6 +3370,41 @@ export async function updateChatBubbleColor(
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only an admin can change the bubble colour" };
+  }
+}
+
+/** Admin: pick the site theme colour. Every gold accent on the
+ *  admin AND player sides changes to it (CSS variables, applied
+ *  live via realtime + cache). Only ids from the professional
+ *  palette are accepted; a missing column means migration 0044
+ *  hasn't run yet. */
+export async function updateThemeColor(
+  adminId: string,
+  colorId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireAdmin(adminId);
+    if (!isThemeColorId(colorId)) {
+      return { ok: false, error: "Pick a colour from the list" };
+    }
+    const { error } = await svc()
+      .from("branding")
+      .upsert({ id: 1, theme_color: colorId });
+    if (error) {
+      if (error.message.includes("theme_color")) {
+        return {
+          ok: false,
+          error:
+            "Migration 0044 hasn't been run yet. Run this in the Supabase SQL Editor, then try again: alter table public.branding add column if not exists theme_color text not null default 'gold';",
+        };
+      }
+      return { ok: false, error: "Could not save theme colour" };
+    }
+    await audit(adminId, "branding.theme_color", colorId);
+    revalidateSection("/admin/branding");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Not authorized — only an admin can change the theme colour" };
   }
 }
 

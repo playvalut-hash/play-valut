@@ -394,7 +394,7 @@ export default function NotifySetup({
                   setNote(res.error ?? "Could not turn on notifications.");
                 }
               }}
-              className="rounded-full bg-gold px-4 py-2 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-50"
+              className="rounded-full bg-gold px-4 py-2 text-xs font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
             >
               Turn on notifications
             </button>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { DashboardAnalytics } from "../../../_actions";
 
 const SERIES = [
-  { key: "messages", label: "Messages", color: "#d4af37" },
+  { key: "messages", label: "Messages", color: "var(--color-gold)" },
   { key: "deposits", label: "Deposits", color: "#4ade80" },
   { key: "newPlayers", label: "New players", color: "#38bdf8" },
   { key: "freeplay", label: "Freeplay", color: "#c084fc" },
@@ -25,7 +25,7 @@ function LineChart({ data }: { data: DashboardAnalytics }) {
     H - 24 - (v / max) * (H - 48),
   ] as const);
   const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-  const color = SERIES.find((s) => s.key === active)?.color ?? "#d4af37";
+  const color = SERIES.find((s) => s.key === active)?.color ?? "var(--color-gold)";
   return (
     <div className="rounded-3xl border border-[#232c3e] bg-gradient-to-br from-[#151a26] to-[#0c1424] p-5 shadow-[0_18px_44px_rgba(0,0,0,.35)]">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -81,7 +81,7 @@ function LineChart({ data }: { data: DashboardAnalytics }) {
 
 function PieChart({ data }: { data: DashboardAnalytics }) {
   const parts = [
-    { label: "Messages", value: data.totals.messages30d, color: "#d4af37" },
+    { label: "Messages", value: data.totals.messages30d, color: "var(--color-gold)" },
     { label: "Deposits", value: data.totals.deposits30d, color: "#4ade80" },
     { label: "Freeplay", value: data.totals.freeplay30d, color: "#c084fc" },
     { label: "Guests", value: data.totals.guests, color: "#38bdf8" },

@@ -11,9 +11,11 @@ import {
   updateEmailSignup,
   updateGuestMode,
   updateMarketingPage,
+  updateThemeColor,
   uploadBrandLogo,
 } from "../../../_actions";
 import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
+import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
 import { EyeIcon, ImageIcon, UploadIcon } from "@/components/icons";
 
 /** Live preview: miniature mock of the player sign-in screen. */
@@ -48,7 +50,7 @@ function LivePreview({ branding }: { branding: BrandingRow }) {
           <span className="text-xs text-text-muted">Password</span>
           <EyeIcon className="h-3.5 w-3.5 text-text-muted" />
         </div>
-        <div className="rounded-md bg-gold py-2 text-center text-xs font-semibold text-navy">
+        <div className="rounded-md bg-gold py-2 text-center text-xs font-semibold text-gold-ink">
           Sign In
         </div>
       </div>
@@ -82,6 +84,7 @@ export default function BrandingEditor({
   const [marketingPage, setMarketingPage] = useState(branding.marketingPageEnabled);
   const [emailSignup, setEmailSignup] = useState(branding.emailSignupEnabled);
   const [bubbleColorId, setBubbleColorId] = useState(branding.chatBubbleColor);
+  const [themeColorId, setThemeColorId] = useState(branding.themeColor);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -93,6 +96,7 @@ export default function BrandingEditor({
     marketingPageEnabled: marketingPage,
     emailSignupEnabled: emailSignup,
     chatBubbleColor: bubbleColorId,
+    themeColor: themeColorId,
   };
 
   async function save() {
@@ -204,6 +208,41 @@ export default function BrandingEditor({
     }
   }
 
+
+  async function onPickThemeColor(next: string) {
+    const previous = themeColorId;
+    const previousBubble = bubbleColorId;
+    // Instant preview: the whole admin page (and the live preview
+    // card) recolours now; open player/admin tabs follow via
+    // realtime. If the bubble colour was just following the old
+    // theme, it follows the new one too — an explicitly different
+    // bubble colour is left alone.
+    setThemeColorId(next);
+    applyThemeColor(next);
+    const bubbleFollows = previousBubble === previous;
+    if (bubbleFollows) setBubbleColorId(next);
+    setError(null);
+    try {
+      const res = await updateThemeColor(admin.id, next);
+      if (!res.ok) {
+        setError(res.error);
+        setThemeColorId(previous);
+        applyThemeColor(previous);
+        if (bubbleFollows) setBubbleColorId(previousBubble);
+        return;
+      }
+      if (bubbleFollows && next !== previousBubble) {
+        const bubbleRes = await updateChatBubbleColor(admin.id, next);
+        if (!bubbleRes.ok) setBubbleColorId(previousBubble);
+      }
+    } catch {
+      setError("Could not save theme colour");
+      setThemeColorId(previous);
+      applyThemeColor(previous);
+      if (bubbleFollows) setBubbleColorId(previousBubble);
+    }
+  }
+
   const inputCls =
     "admin-focus w-full rounded-md border border-surface-border bg-surface-input px-2.5 py-2 text-[13px] text-text-primary placeholder:text-text-muted";
   const labelCls = "mb-1 block text-[11px] font-medium text-text-secondary";
@@ -306,10 +345,43 @@ export default function BrandingEditor({
             type="button"
             onClick={save}
             disabled={busy}
-            className="admin-focus mt-5 rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-navy hover:opacity-90 disabled:opacity-50"
+            className="admin-focus mt-5 rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "Saving…" : "Save branding"}
           </button>
+
+          <div className="mt-6 border-t border-surface-border pt-4">
+            <span className={labelCls}>Site theme colour</span>
+            <div className="flex flex-wrap gap-2">
+              {THEME_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => void onPickThemeColor(c.id)}
+                  aria-pressed={themeColorId === c.id}
+                  title={c.label}
+                  className={`admin-focus flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition ${
+                    themeColorId === c.id
+                      ? "border-gold text-text-primary"
+                      : "border-surface-border text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <span
+                    className="h-4 w-4 shrink-0 rounded-full border border-black/30"
+                    style={{ backgroundColor: c.main }}
+                  />
+                  {c.label}
+                  {themeColorId === c.id ? <span aria-hidden>✓</span> : null}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
+              Every gold accent changes to this colour on both sides —
+              buttons, highlights, links, badges and active states,
+              player site and admin site. Applies instantly, saves
+              instantly. Needs migration 0044.
+            </p>
+          </div>
 
           <div className="mt-6 border-t border-surface-border pt-4">
             <span className={labelCls}>Chat bubble colour</span>
@@ -368,7 +440,7 @@ export default function BrandingEditor({
                   type="checkbox"
                   checked={guestMode}
                   onChange={(e) => void onToggleGuestMode(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
+                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
                 />
                 <span className="text-[13px] text-text-primary">
                   {guestMode ? "On — visitors can continue as guests" : "Off — no new guest entry"}
@@ -386,7 +458,7 @@ export default function BrandingEditor({
                   type="checkbox"
                   checked={marketingPage}
                   onChange={(e) => void onToggleMarketingPage(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
+                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
                 />
                 <span className="text-[13px] text-text-primary">
                   {marketingPage ? "On — guests see the marketing page" : "Off — guests go straight to login"}
@@ -405,7 +477,7 @@ export default function BrandingEditor({
                   type="checkbox"
                   checked={emailSignup}
                   onChange={(e) => void onToggleEmailSignup(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
+                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
                 />
                 <span className="text-[13px] text-text-primary">
                   {emailSignup ? "On — players can create an account with email" : "Off — Google and guest only for new players"}

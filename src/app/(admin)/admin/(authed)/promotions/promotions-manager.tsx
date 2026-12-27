@@ -286,7 +286,7 @@ export default function PromotionsManager({
                   Preview — exactly as the player will see it
                 </p>
                 <div className="mt-2 flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-gold px-3.5 py-2.5 text-navy shadow-sm shadow-black/20">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-gold px-3.5 py-2.5 text-gold-ink shadow-sm shadow-black/20">
                     {title.trim() && (
                       <p className="mb-1 whitespace-pre-wrap break-words text-[13.5px] font-bold leading-relaxed">
                         {personalize(title, "Ahmed Khan")}
@@ -342,7 +342,7 @@ export default function PromotionsManager({
                       onChange={(e) =>
                         setChannels((c) => ({ ...c, [key]: e.target.checked }))
                       }
-                      className="mt-0.5 h-4 w-4 accent-[#D4AF37]"
+                      className="mt-0.5 h-4 w-4 accent-gold"
                     />
                     <span>
                       {label}
@@ -364,7 +364,7 @@ export default function PromotionsManager({
                     type="checkbox"
                     checked={override}
                     onChange={(e) => setOverride(e.target.checked)}
-                    className="h-4 w-4 accent-[#D4AF37]"
+                    className="h-4 w-4 accent-gold"
                   />
                   Send anyway (super-admin override)
                 </label>
@@ -392,7 +392,7 @@ export default function PromotionsManager({
               disabled={sending || !body.trim()}
               onClick={onSend}
               className={cn(
-                "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-navy hover:opacity-90 disabled:opacity-40",
+                "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90 disabled:opacity-40",
               )}
             >
               {sending

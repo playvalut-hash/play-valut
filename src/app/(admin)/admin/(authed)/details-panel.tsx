@@ -119,7 +119,7 @@ function Collapsible({
         <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">
           {title}
           {attention && (
-            <span className="rounded-full bg-gold px-1.5 py-px text-[9px] font-extrabold normal-case tracking-normal text-navy">
+            <span className="rounded-full bg-gold px-1.5 py-px text-[9px] font-extrabold normal-case tracking-normal text-gold-ink">
               Action needed
             </span>
           )}
@@ -620,7 +620,7 @@ function AccountCard({
                 <button
                   type="button"
                   onClick={saveEdit}
-                  className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy"
+                  className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink"
                 >
                   Save
                 </button>
@@ -899,7 +899,7 @@ function NotifySection({
               type="button"
               disabled={sending !== null}
               onClick={() => void sendChip("notify")}
-              className="rounded-lg bg-gold px-3 py-2 text-[13px] font-bold text-navy hover:opacity-90 disabled:opacity-50"
+              className="rounded-lg bg-gold px-3 py-2 text-[13px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
             >
               {sending === "notify"
                 ? "Sending…"
@@ -1490,7 +1490,7 @@ depositRejected(note),
               type="button"
               disabled={!noteBody.trim()}
               onClick={addNote}
-              className="rounded-lg bg-gold px-3 py-2 text-navy hover:opacity-90 disabled:opacity-40"
+              className="rounded-lg bg-gold px-3 py-2 text-gold-ink hover:opacity-90 disabled:opacity-40"
               aria-label="Add note"
             >
               <CheckIcon className="h-4 w-4" />
@@ -1710,7 +1710,7 @@ depositRejected(note),
                     setCreating(false);
                   }
                 }}
-                className="rounded-lg bg-gold px-5 py-2.5 text-[14px] font-bold text-navy hover:opacity-90 disabled:opacity-40"
+                className="rounded-lg bg-gold px-5 py-2.5 text-[14px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-40"
               >
                 {creating ? "…" : "Create"}
               </button>

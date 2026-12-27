@@ -94,7 +94,7 @@ export default function Tabs() {
               <span className="block h-[2px] w-5 rounded bg-current" />
             </span>
           </button>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[11px] font-extrabold text-black">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[11px] font-extrabold text-gold-ink">
             PV
           </span>
           <span className="font-display text-base font-extrabold text-text-primary">
@@ -121,7 +121,7 @@ export default function Tabs() {
           }`}
         >
             <div className="mb-3 flex items-center gap-3 px-2 pb-3 pt-1">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-black">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-gold-ink">
                 PV
               </span>
               <span className="flex-1 font-display text-lg font-extrabold text-text-primary">
@@ -167,8 +167,8 @@ export default function Tabs() {
                   setDrawerOpen(false);
                   setActivateOpen(true);
                 }}
-                className="mt-3 rounded-xl px-3 py-2.5 text-left text-sm font-extrabold text-[#241a02] transition hover:brightness-110"
-                style={{ background: "#d4af37" }}
+                className="mt-3 rounded-xl px-3 py-2.5 text-left text-sm font-extrabold text-gold-ink transition hover:brightness-110"
+                style={{ background: "var(--color-gold)" }}
               >
                 Activate account
               </button>
@@ -180,7 +180,7 @@ export default function Tabs() {
         className="hidden w-[clamp(180px,16vw,240px)] shrink-0 flex-col gap-1 border-r border-line bg-bg p-3 md:sticky md:top-0 md:flex md:h-dvh"
       >
         <div className="mb-3 flex items-center gap-3 px-2 pb-3 pt-1">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-black">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-gold-ink">
             PV
           </span>
           <span className="font-display text-lg font-extrabold text-text-primary">
@@ -210,8 +210,8 @@ export default function Tabs() {
           <button
             type="button"
             onClick={() => setActivateOpen(true)}
-            className="mt-3 rounded-xl px-3 py-2.5 text-left text-sm font-extrabold text-[#241a02] transition hover:brightness-110"
-            style={{ background: "#d4af37" }}
+            className="mt-3 rounded-xl px-3 py-2.5 text-left text-sm font-extrabold text-gold-ink transition hover:brightness-110"
+            style={{ background: "var(--color-gold)" }}
           >
             Activate account
           </button>

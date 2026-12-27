@@ -35,11 +35,11 @@ export default function GuestLink() {
       <button
         type="button"
         onClick={handleGuest}
-        className="text-sm font-semibold text-[#d4af37] hover:underline"
+        className="text-sm font-semibold text-gold hover:underline"
       >
         or continue as guest
       </button>
-      {notice ? <span className="mt-1 block text-xs text-[#d4af37]">{notice}</span> : null}
+      {notice ? <span className="mt-1 block text-xs text-gold">{notice}</span> : null}
     </span>
   );
 }

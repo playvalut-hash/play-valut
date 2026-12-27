@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import ThemeSync from "./_theme-sync";
+import { THEME_COLORS, THEME_STORAGE_KEY } from "@/lib/theme-colors";
 
 // Fonts are SELF-HOSTED (Build 40): next/font/google fetched the CSS from
 // Google at build time, and Vercel builds kept failing on that step
@@ -64,6 +66,20 @@ export const viewport = {
   interactiveWidget: "resizes-content" as const,
 };
 
+/**
+ * Applies the cached site theme colour before first paint (no gold
+ * flash on repeat visits). ThemeSync then confirms against the
+ * branding row and follows live changes. Palette inlined from
+ * theme-colors so the two never drift.
+ */
+const THEME_PAINT_SCRIPT = `(function(){try{var id=localStorage.getItem(${JSON.stringify(
+  THEME_STORAGE_KEY,
+)});var map=${JSON.stringify(
+  Object.fromEntries(
+    THEME_COLORS.map((c) => [c.id, [c.main, c.light, c.ink]]),
+  ),
+)};var c=map[id];if(!c)return;var r=document.documentElement.style;r.setProperty("--color-gold",c[0]);r.setProperty("--color-gold-2",c[1]);r.setProperty("--color-gold-light",c[1]);r.setProperty("--color-gold-ink",c[2]);r.setProperty("--color-text-ongold",c[2]);r.setProperty("--color-gold-bg","color-mix(in srgb, "+c[0]+" 13%, transparent)");}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -71,6 +87,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`h-full ${bricolage.variable} ${manrope.variable} ${jetbrains.variable}`}
     >
       <body className="min-h-full bg-navy text-text-primary antialiased">
+        <script dangerouslySetInnerHTML={{ __html: THEME_PAINT_SCRIPT }} />
+        <ThemeSync />
         {children}
       </body>
     </html>

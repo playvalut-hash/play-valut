@@ -214,7 +214,7 @@ export default function AccountRow({
             href={playHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-black transition hover:brightness-110"
+            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-gold-ink transition hover:brightness-110"
           >
             Play {gameName}
             <ArrowRightIcon className="h-4 w-4" />
@@ -222,7 +222,7 @@ export default function AccountRow({
         ) : (
           <Link
             href={playHref}
-            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-black transition hover:brightness-110"
+            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-gold-ink transition hover:brightness-110"
           >
             Play {gameName}
             <ArrowRightIcon className="h-4 w-4" />

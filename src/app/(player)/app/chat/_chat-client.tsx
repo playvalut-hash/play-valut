@@ -423,7 +423,7 @@ function AccountCardMessage({
           {active ? (
             <Link
               href="/app/accounts"
-              className="block rounded-xl bg-gold py-2.5 text-center text-sm font-bold text-black transition hover:brightness-110"
+              className="block rounded-xl bg-gold py-2.5 text-center text-sm font-bold text-gold-ink transition hover:brightness-110"
             >
               Open My Game Account →
             </Link>
@@ -512,7 +512,7 @@ function PickerMessage({
             (optimistic pick is cleared), so the player can try again. */}
         {picked ? (
           <div className="flex items-center gap-2 px-4 py-3">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-black">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink">
               <CheckIcon className="h-3.5 w-3.5 shrink-0" />
             </span>
             <span className="text-sm font-bold text-text-primary">
@@ -659,8 +659,8 @@ function PaymentCardMessage({
         <div
           className="flex items-center gap-3 px-4 py-3"
           style={{
-            background: brandBg ?? "linear-gradient(135deg, #f0cd6a, #d4af37)",
-            color: brandBg ? "#ffffff" : "#241a02",
+            background: brandBg ?? "linear-gradient(135deg, var(--color-gold-2), var(--color-gold))",
+            color: brandBg ? "#ffffff" : "var(--color-gold-ink)",
           }}
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 text-lg font-extrabold">
@@ -733,7 +733,7 @@ function PaymentCardMessage({
               href={safeHref(snapshot.pay_link) ?? ""}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-black transition hover:brightness-110"
+              className="mt-4 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-gold-ink transition hover:brightness-110"
             >
               <LinkIcon className="h-4 w-4" />
               Pay with {methodName}
@@ -773,7 +773,7 @@ function PaymentCardMessage({
                 type="file"
                 accept="image/*"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="mt-1 block w-full text-xs text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-gold file:px-3 file:py-2 file:text-xs file:font-bold file:text-black"
+                className="mt-1 block w-full text-xs text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-gold file:px-3 file:py-2 file:text-xs file:font-bold file:text-gold-ink"
               />
             </label>
             {error ? (
@@ -793,7 +793,7 @@ function PaymentCardMessage({
                 type="button"
                 onClick={handleUpload}
                 disabled={submitting}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black disabled:opacity-60"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-gold-ink disabled:opacity-60"
               >
                 <UploadIcon className="h-4 w-4" />
                 {submitting ? "Uploading…" : "Send screenshot"}
@@ -866,8 +866,8 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
         <div
           className="flex items-center gap-2.5 px-3 py-2.5"
           style={{
-            background: "linear-gradient(135deg, #f0cd6a, #d4af37)",
-            color: "#241a02",
+            background: "linear-gradient(135deg, var(--color-gold-2), var(--color-gold))",
+            color: "var(--color-gold-ink)",
           }}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
@@ -888,7 +888,7 @@ function ActivateCardMessage({ message }: { message: ChatMessage }) {
           </p>
           <a
             href={url}
-            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90"
+            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink hover:opacity-90"
           >
             Activate account
           </a>
@@ -915,8 +915,8 @@ function PermissionCardMessage({ kind }: { kind: ChipKind }) {
         <div
           className="flex items-center gap-2.5 px-3 py-2.5"
           style={{
-            background: "linear-gradient(135deg, #f0cd6a, #d4af37)",
-            color: "#241a02",
+            background: "linear-gradient(135deg, var(--color-gold-2), var(--color-gold))",
+            color: "var(--color-gold-ink)",
           }}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">
@@ -954,7 +954,7 @@ isNotify ? NOTIFY_DONE_TEXT : INSTALL_DONE_TEXT,
                 setNote(res.error ?? "That did not work. Try again.");
               }
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink hover:opacity-90 disabled:opacity-50"
           >
             {done
               ? "Done ✓"
@@ -1776,7 +1776,7 @@ export default function ChatClient({
             <span className="block h-[2px] w-5 rounded bg-current" />
           </span>
         </button>
-        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-black">
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[13px] font-extrabold text-gold-ink">
           PV
           <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-navy bg-success" />
         </span>
@@ -1823,7 +1823,7 @@ export default function ChatClient({
               <button
                 type="button"
                 onClick={() => send("I want a game account")}
-                className="min-h-[48px] rounded-full bg-gold px-6 text-sm font-bold text-black transition hover:brightness-110"
+                className="min-h-[48px] rounded-full bg-gold px-6 text-sm font-bold text-gold-ink transition hover:brightness-110"
               >
                 Get a game account
               </button>
@@ -1956,7 +1956,7 @@ export default function ChatClient({
             type="submit"
             disabled={!input.trim()}
             aria-label="Send message"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-black transition hover:brightness-110 disabled:opacity-50 md:h-12 md:w-12"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition hover:brightness-110 disabled:opacity-50 md:h-12 md:w-12"
           >
             <SendIcon className="h-5 w-5" />
           </button>

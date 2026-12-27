@@ -201,7 +201,7 @@ export default function ShortcutsManager({
                 resetForm();
                 setShowForm(true);
               }}
-              className="admin-focus rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+              className="admin-focus rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90"
             >
               + Add shortcut
             </button>
@@ -348,7 +348,7 @@ export default function ShortcutsManager({
             type="button"
             onClick={save}
             disabled={busy || !key.trim() || !expansion.trim()}
-            className="admin-focus rounded-lg bg-gold px-4 py-2 text-[13px] font-bold text-navy transition hover:brightness-110 disabled:opacity-40"
+            className="admin-focus rounded-lg bg-gold px-4 py-2 text-[13px] font-bold text-gold-ink transition hover:brightness-110 disabled:opacity-40"
           >
             {busy ? "Saving…" : editingId ? "Save changes" : "Add shortcut"}
           </button>
@@ -569,7 +569,7 @@ export default function ShortcutsManager({
                   setViewing(null);
                   startEdit(target);
                 }}
-                className="admin-focus rounded-lg bg-gold px-4 py-2 text-[13px] font-bold text-navy hover:opacity-90"
+                className="admin-focus rounded-lg bg-gold px-4 py-2 text-[13px] font-bold text-gold-ink hover:opacity-90"
               >
                 Edit
               </button>

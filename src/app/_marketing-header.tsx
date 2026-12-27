@@ -24,7 +24,7 @@ export default function MarketingHeader({ brand }: { brand: string }) {
     <header className="sticky top-0 z-40 border-b border-[#232c3e] bg-[#0b0e14]/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-3.5">
         <Link href="#home" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 text-sm font-bold text-[#d4af37]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-sm font-bold text-gold">
             {brand.charAt(0) || "P"}
           </span>
           <span className="text-[15px] font-bold tracking-wide">{brand}</span>
@@ -45,8 +45,8 @@ export default function MarketingHeader({ brand }: { brand: string }) {
         <span className="flex items-center gap-2">
           <Link
             href="/login"
-            className="rounded-lg px-3.5 py-2 text-sm font-bold text-[#241a02] transition hover:brightness-110"
-            style={{ background: "#d4af37" }}
+            className="rounded-lg px-3.5 py-2 text-sm font-bold text-gold-ink transition hover:brightness-110"
+            style={{ background: "var(--color-gold)" }}
           >
             Sign in
           </Link>

@@ -191,7 +191,7 @@ export default function SheetTable({
           <button
             type="button"
             onClick={copyTsv}
-            className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-navy hover:opacity-90"
+            className="admin-focus flex items-center gap-1.5 rounded-md bg-gold px-3 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90"
           >
             {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy as TSV"}
@@ -223,7 +223,7 @@ export default function SheetTable({
               className={cn(
                 "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
                 localPeriod === o.value
-                  ? "bg-gold text-navy"
+                  ? "bg-gold text-gold-ink"
                   : "bg-surface-card text-text-secondary hover:text-text-primary",
               )}
             >
@@ -265,7 +265,7 @@ export default function SheetTable({
             className={cn(
               "admin-focus rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
               statusFilter === key
-                ? "bg-gold text-navy"
+                ? "bg-gold text-gold-ink"
                 : "bg-surface-card text-text-secondary hover:text-text-primary",
             )}
           >

@@ -125,7 +125,7 @@ export default function MenuClient({
               Notifications
             </span>
             {visible.length > 0 ? (
-              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-extrabold text-black">
+              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-extrabold text-gold-ink">
                 {visible.length}
               </span>
             ) : null}

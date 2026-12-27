@@ -133,12 +133,12 @@ export default async function RootPage() {
       <main className="mx-auto w-full max-w-6xl px-5 pb-16">
         {/* ── Home / hero ─────────────────────────────────────────── */}
         <section id="home" className="scroll-mt-20 py-12 text-center sm:py-20">
-          <p className="mx-auto inline-block rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-3 py-1 text-xs font-semibold text-[#d4af37]">
+          <p className="mx-auto inline-block rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-semibold text-gold">
             Sweepstakes game lobby
           </p>
           <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">
             Your game accounts, deposits and support —{" "}
-            <span className="text-[#d4af37]">in one place.</span>
+            <span className="text-gold">in one place.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#a7b2c3]">
             {brand} is the front desk for your sweepstakes games. Get your
@@ -148,14 +148,14 @@ export default async function RootPage() {
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/login"
-              className="w-full rounded-xl px-6 py-3.5 text-center text-base font-bold text-[#241a02] transition hover:brightness-110 sm:w-auto"
-              style={{ background: "#d4af37" }}
+              className="w-full rounded-xl px-6 py-3.5 text-center text-base font-bold text-gold-ink transition hover:brightness-110 sm:w-auto"
+              style={{ background: "var(--color-gold)" }}
             >
               Sign in
             </Link>
             <Link
               href="#games"
-              className="w-full rounded-xl border border-[#232c3e] bg-[#151a26] px-6 py-3.5 text-center text-base font-bold transition hover:border-[#d4af37]/60 sm:w-auto"
+              className="w-full rounded-xl border border-[#232c3e] bg-[#151a26] px-6 py-3.5 text-center text-base font-bold transition hover:border-gold/60 sm:w-auto"
             >
               Browse games
             </Link>
@@ -177,10 +177,10 @@ export default async function RootPage() {
             {showGames.map((g) => (
               <div
                 key={g.id}
-                className="overflow-hidden rounded-2xl border border-[#232c3e] bg-[#151a26] transition hover:border-[#d4af37]/60"
+                className="overflow-hidden rounded-2xl border border-[#232c3e] bg-[#151a26] transition hover:border-gold/60"
               >
                 <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-[#123524] to-[#0a2317]">
-                  <span className="text-2xl font-extrabold tracking-wide text-[#d4af37]">
+                  <span className="text-2xl font-extrabold tracking-wide text-gold">
                     {initials(g.name)}
                   </span>
                   {g.iconUrl ? (
@@ -196,8 +196,8 @@ export default async function RootPage() {
                   <p className="text-sm font-bold">{g.name}</p>
                   <Link
                     href="/login"
-                    className="mt-2.5 inline-block rounded-lg px-4 py-2 text-xs font-bold text-[#241a02] transition hover:brightness-110"
-                    style={{ background: "#d4af37" }}
+                    className="mt-2.5 inline-block rounded-lg px-4 py-2 text-xs font-bold text-gold-ink transition hover:brightness-110"
+                    style={{ background: "var(--color-gold)" }}
                   >
                     Sign in to play
                   </Link>
@@ -216,7 +216,7 @@ export default async function RootPage() {
                 key={s.n}
                 className="rounded-2xl border border-[#232c3e] bg-[#151a26] p-5"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d4af37] text-sm font-extrabold text-[#241a02]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-sm font-extrabold text-gold-ink">
                   {s.n}
                 </span>
                 <h3 className="mt-3 text-base font-bold">{s.title}</h3>
@@ -240,7 +240,7 @@ export default async function RootPage() {
             {showPayments.map((p) => (
               <span
                 key={p}
-                className="rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-4 py-2 text-sm font-semibold text-[#d4af37]"
+                className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-semibold text-gold"
               >
                 {p}
               </span>
@@ -282,8 +282,8 @@ export default async function RootPage() {
               </p>
               <a
                 href="mailto:playvalut@gmail.com"
-                className="mt-4 inline-block rounded-lg px-4 py-2.5 text-sm font-bold text-[#241a02] transition hover:brightness-110"
-                style={{ background: "#d4af37" }}
+                className="mt-4 inline-block rounded-lg px-4 py-2.5 text-sm font-bold text-gold-ink transition hover:brightness-110"
+                style={{ background: "var(--color-gold)" }}
               >
                 playvalut@gmail.com
               </a>
@@ -301,8 +301,8 @@ export default async function RootPage() {
         <section className="py-8 text-center">
           <Link
             href="/login"
-            className="inline-block rounded-xl px-8 py-3.5 text-base font-bold text-[#241a02] transition hover:brightness-110"
-            style={{ background: "#d4af37" }}
+            className="inline-block rounded-xl px-8 py-3.5 text-base font-bold text-gold-ink transition hover:brightness-110"
+            style={{ background: "var(--color-gold)" }}
           >
             Sign in
           </Link>

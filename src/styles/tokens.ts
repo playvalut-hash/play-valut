@@ -55,7 +55,7 @@ export const tokens = {
     /** Soft card lift on dark background. */
     card: "0 4px 16px rgba(0, 0, 0, 0.35)",
     /** Gold buttons / highlighted tiles. */
-    gold: "0 4px 20px rgba(212, 175, 55, 0.25)",
+    gold: "0 4px 20px color-mix(in srgb, var(--color-gold) 25%, transparent)",
     /** Modals and sheets. */
     modal: "0 12px 48px rgba(0, 0, 0, 0.55)",
   },

@@ -48,7 +48,7 @@ export default function ForgotForm() {
           className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[22px] text-gold"
           style={{
             background: "linear-gradient(145deg, #123524, #0a2317)",
-            border: "1px solid rgba(212, 175, 55, 0.45)",
+            border: "1px solid color-mix(in srgb, var(--color-gold) 45%, transparent)",
           }}
           aria-hidden
         >
@@ -113,7 +113,7 @@ export default function ForgotForm() {
               type="submit"
               disabled={busy}
               className="w-full rounded-2xl py-4 text-[16px] font-bold transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-              style={{ background: "#d4af37", color: "#241a02" }}
+              style={{ background: "var(--color-gold)", color: "var(--color-gold-ink)" }}
             >
               {busy ? "Sending…" : "Send reset link"}
             </button>

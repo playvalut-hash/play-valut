@@ -29,6 +29,10 @@ export interface Branding {
    *  Player message bubbles use it on the player site AND the admin
    *  site. Unknown values resolve to gold in bubble-colors. */
   chat_bubble_color: string;
+  /** Site theme colour id (migration 0044, admin Branding). Every
+   *  gold accent on both sides uses it. Unknown resolves to gold
+   *  in theme-colors. */
+  theme_color: string;
 }
 
 export const FALLBACK_BRANDING: Branding = {
@@ -40,6 +44,7 @@ export const FALLBACK_BRANDING: Branding = {
   marketing_page_enabled: true,
   email_signup_enabled: true,
   chat_bubble_color: "gold",
+  theme_color: "gold",
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */
@@ -83,7 +88,7 @@ export function BrandMark({ size = 44 }: { size?: number }) {
         height="28"
         rx="6"
         transform="rotate(45 24 24)"
-        fill={tokens.colors.gold}
+        fill="var(--color-gold)"
       />
       <rect
         x="17"
