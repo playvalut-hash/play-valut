@@ -8,11 +8,22 @@ import { FALLBACK_BRANDING, type Branding } from "./_branding";
 export async function getBranding(): Promise<Branding> {
   try {
     const supabase = await createClient();
-    const { data } = await supabase
+    // email_signup_enabled arrives with migration 0041. Pre-migration
+    // the wider select errors, so retry without it (sign-up stays on,
+    // same as today) instead of losing the whole branding row.
+    const first = await supabase
       .from("branding")
-      .select("brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled")
+      .select("brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled")
       .eq("id", 1)
       .maybeSingle();
+    let data = first.data;
+    if (first.error) {
+      ({ data } = await supabase
+        .from("branding")
+        .select("brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled")
+        .eq("id", 1)
+        .maybeSingle());
+    }
     if (!data) return FALLBACK_BRANDING;
     const row = data as unknown as Partial<Branding>;
     return {
@@ -25,6 +36,8 @@ export async function getBranding(): Promise<Branding> {
       guest_mode_enabled: row.guest_mode_enabled ?? true,
       // Same pre-migration story as guest_mode_enabled (0030).
       marketing_page_enabled: row.marketing_page_enabled ?? true,
+      // Pre-migration (0041) the retry above omits the column.
+      email_signup_enabled: row.email_signup_enabled ?? true,
     };
   } catch {
     return FALLBACK_BRANDING;

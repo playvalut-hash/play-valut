@@ -7,6 +7,7 @@ import type { AdminInfo, BrandingRow } from "../../../_actions";
 import {
   removeBrandLogo,
   updateBranding,
+  updateEmailSignup,
   updateGuestMode,
   updateMarketingPage,
   uploadBrandLogo,
@@ -77,6 +78,7 @@ export default function BrandingEditor({
   const [removing, setRemoving] = useState(false);
   const [guestMode, setGuestMode] = useState(branding.guestModeEnabled);
   const [marketingPage, setMarketingPage] = useState(branding.marketingPageEnabled);
+  const [emailSignup, setEmailSignup] = useState(branding.emailSignupEnabled);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -86,6 +88,7 @@ export default function BrandingEditor({
     signinSubtext: form.signinSubtext || branding.signinSubtext,
     guestModeEnabled: guestMode,
     marketingPageEnabled: marketingPage,
+    emailSignupEnabled: emailSignup,
   };
 
   async function save() {
@@ -163,6 +166,21 @@ export default function BrandingEditor({
     } catch {
       setError("Could not save marketing page setting");
       setMarketingPage(!next);
+    }
+  }
+
+  async function onToggleEmailSignup(next: boolean) {
+    setEmailSignup(next);
+    setError(null);
+    try {
+      const res = await updateEmailSignup(admin.id, next);
+      if (!res.ok) {
+        setError(res.error);
+        setEmailSignup(!next);
+      }
+    } catch {
+      setError("Could not save email sign-up setting");
+      setEmailSignup(!next);
     }
   }
 
@@ -311,6 +329,24 @@ export default function BrandingEditor({
                 still land in the app, and guest entry on the login page
                 follows the guest mode switch above. Needs migration
                 0030.
+              </p>
+              <span className="mb-1 mt-4 block text-[11px] font-medium text-text-secondary">Email sign-up</span>
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={emailSignup}
+                  onChange={(e) => void onToggleEmailSignup(e.target.checked)}
+                  className="admin-focus h-5 w-5 accent-[#d4af37] disabled:opacity-50"
+                />
+                <span className="text-[13px] text-text-primary">
+                  {emailSignup ? "On — players can create an account with email" : "Off — Google and guest only for new players"}
+                </span>
+              </label>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
+                Super admin only. Off hides the Create account email
+                form and link on the sign-in page. Continue with
+                Google, guest entry and existing email sign-in keep
+                working. Needs migration 0041.
               </p>
             </div>
           ) : null}

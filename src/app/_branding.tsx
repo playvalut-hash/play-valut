@@ -20,6 +20,11 @@ export interface Branding {
    *  is sent straight to /login (signed-in players still land in
    *  /app). */
   marketing_page_enabled: boolean;
+  /** Email/password sign-up switch (migration 0041, super-admin
+   *  only). True = login page offers "Create account" with the
+   *  email form. False = that form/link is hidden; Continue with
+   *  Google, guest entry and existing email sign-in keep working. */
+  email_signup_enabled: boolean;
 }
 
 export const FALLBACK_BRANDING: Branding = {
@@ -29,6 +34,7 @@ export const FALLBACK_BRANDING: Branding = {
   signin_subtext: "Sign in to continue your lobby journey",
   guest_mode_enabled: true,
   marketing_page_enabled: true,
+  email_signup_enabled: true,
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */

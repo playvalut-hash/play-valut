@@ -285,6 +285,7 @@ export interface BrandingRow {
   signinSubtext: string;
   guestModeEnabled: boolean;
   marketingPageEnabled: boolean;
+  emailSignupEnabled: boolean;
 }
 
 export interface SheetLogRow {
@@ -3219,6 +3220,8 @@ export async function getBranding(): Promise<BrandingRow> {
     guestModeEnabled: (row.guest_mode_enabled as boolean | null) ?? true,
     // Same pre-migration story as guestModeEnabled (0030).
     marketingPageEnabled: (row.marketing_page_enabled as boolean | null) ?? true,
+    // Same pre-migration story as guestModeEnabled (0041).
+    emailSignupEnabled: (row.email_signup_enabled as boolean | null) ?? true,
   };
 }
 
@@ -3282,6 +3285,37 @@ export async function updateMarketingPage(
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only the super admin can change the marketing page" };
+  }
+}
+
+/** Super-admin-only: flip the email/password sign-up switch. Same
+ *  shape and guards as updateGuestMode (missing column -> run-0041
+ *  message). OFF hides the "Create account" email form/link on the
+ *  player sign-in page; Continue with Google, guest entry and
+ *  existing email sign-in keep working, so nobody is locked out. */
+export async function updateEmailSignup(
+  adminId: string,
+  enabled: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireSuperAdmin(adminId);
+    const { error } = await svc()
+      .from("branding")
+      .upsert({ id: 1, email_signup_enabled: enabled });
+    if (error) {
+      if (error.message.includes("email_signup_enabled")) {
+        return {
+          ok: false,
+          error: "Migration 0041 hasn't been run yet — run it in the SQL Editor, then try again.",
+        };
+      }
+      return { ok: false, error: "Could not save email sign-up setting" };
+    }
+    await audit(adminId, "branding.email_signup", enabled ? "on" : "off");
+    revalidateSection("/admin/branding");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Not authorized — only the super admin can change email sign-up" };
   }
 }
 

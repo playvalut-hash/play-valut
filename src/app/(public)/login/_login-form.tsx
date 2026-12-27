@@ -32,6 +32,7 @@ export default function LoginForm({
   branding,
   oauthError,
   guestModeEnabled,
+  emailSignupEnabled,
   initialMode = "signin",
 }: {
   branding: { brand_name: string; signin_heading: string; signin_subtext: string };
@@ -40,10 +41,16 @@ export default function LoginForm({
    *  button entirely — new guests can't enter, existing ones keep
    *  working and are pushed to activate instead. */
   guestModeEnabled: boolean;
+  /** Email sign-up switch (migration 0041): false hides the Create
+   *  account form/link entirely — Google, guest and existing email
+   *  sign-in remain. */
+  emailSignupEnabled: boolean;
   initialMode?: AuthMode;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [mode, setMode] = useState<AuthMode>(
+    initialMode === "signup" && emailSignupEnabled ? "signup" : "signin",
+  );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,6 +71,7 @@ export default function LoginForm({
 
   function switchMode(next: AuthMode) {
     if (busy || next === mode) return;
+    if (next === "signup" && !emailSignupEnabled) return;
     setMode(next);
     setError(null);
     setNotice(null);
@@ -104,6 +112,7 @@ export default function LoginForm({
 
   async function handleSignUp(e: React.FormEvent) {
     e.preventDefault();
+    if (!emailSignupEnabled) return;
     setError(null);
     setNotice(null);
     const errors = validateSignup({
@@ -395,17 +404,19 @@ export default function LoginForm({
           </button>
         </form>
 
-        <p className="mt-5 text-center text-[14px]" style={{ color: "#a7b2c3" }}>
-          {isSignup ? (
-            <>Already have an account?{" "}
-              <button type="button" onClick={() => switchMode("signin")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign in</button>
-            </>
-          ) : (
-            <>New to PlayVault?{" "}
-              <button type="button" onClick={() => switchMode("signup")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Create account</button>
-            </>
-          )}
-        </p>
+        {isSignup || emailSignupEnabled ? (
+          <p className="mt-5 text-center text-[14px]" style={{ color: "#a7b2c3" }}>
+            {isSignup ? (
+              <>Already have an account?{" "}
+                <button type="button" onClick={() => switchMode("signin")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign in</button>
+              </>
+            ) : (
+              <>New to PlayVault?{" "}
+                <button type="button" onClick={() => switchMode("signup")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Create account</button>
+              </>
+            )}
+          </p>
+        ) : null}
 
         {guestModeEnabled ? (
           <button type="button" onClick={handleGuest} disabled={loading}
