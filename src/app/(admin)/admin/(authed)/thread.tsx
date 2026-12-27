@@ -503,22 +503,25 @@ const MessageItem = memo(function MessageItem({
     );
   }
 
-  // text — support bubbles gold/right; player bubbles use the
-  // admin-picked colour, same as on the player site.
+  // text — own (support) bubbles use the admin-picked colour/right,
+  // same rule as the player site (own = chosen colour); player
+  // bubbles dark/left so the two sides stay unmistakable.
   const mine = msg.sender !== "player"; // support side = admin-typed AND system auto messages (Build 58 separation fix)
-  const playerBubble = bubbleColor(bubbleColorId);
+  const ownBubble = bubbleColor(bubbleColorId);
   return (
     <div className={cn("admin-msg-in flex items-end gap-1.5 py-0.5", mine ? "justify-end" : "justify-start")}>
       {!mine && <Avatar name={playerName} size="sm" />}
       <div
         className={cn(
           "max-w-[78%] rounded-2xl px-3 py-2 shadow-sm shadow-black/20",
-          mine ? "rounded-br-md bg-gold text-navy" : "rounded-bl-md font-medium",
+          mine
+            ? "rounded-br-md font-medium"
+            : "rounded-bl-md border border-surface-border bg-surface-card text-text-primary",
         )}
         style={
           mine
-            ? undefined
-            : { backgroundColor: playerBubble.bg, color: playerBubble.text }
+            ? { backgroundColor: ownBubble.bg, color: ownBubble.text }
+            : undefined
         }
       >
         <p className="whitespace-pre-wrap break-words text-[13.5px] leading-normal">
@@ -527,9 +530,9 @@ const MessageItem = memo(function MessageItem({
         <p
           className={cn(
             "mt-0.5 text-right text-[10px]",
-            mine ? "text-navy/70" : "",
+            mine ? "" : "text-text-muted",
           )}
-          style={mine ? undefined : { color: playerBubble.text, opacity: 0.7 }}
+          style={mine ? { color: ownBubble.text, opacity: 0.7 } : undefined}
           title={fullDateTime(msg.createdAt)}
         >
           {bubbleTime(msg.createdAt)}

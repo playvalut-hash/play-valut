@@ -312,7 +312,7 @@ export default function BrandingEditor({
           </button>
 
           <div className="mt-6 border-t border-surface-border pt-4">
-            <span className={labelCls}>Player chat bubble colour</span>
+            <span className={labelCls}>Chat bubble colour</span>
             <div className="flex flex-wrap gap-2">
               {BUBBLE_COLORS.map((c) => (
                 <button
@@ -355,8 +355,8 @@ export default function BrandingEditor({
               </div>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
-              Player messages use this colour on the player site and
-              the admin site. Saves instantly. Needs migration 0042.
+              Own messages use this colour on both sites, player side and
+              agent side. The other side stays dark. Saves instantly. Needs migration 0042.
             </p>
           </div>
 
