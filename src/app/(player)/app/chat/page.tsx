@@ -3,6 +3,7 @@ import { decryptPassword } from "@/lib/crypto";
 
 import type { AccountCard, ChatMessage } from "../_types";
 import { isAdminOnlyMessage } from "../_types";
+import { getBranding } from "../../../_branding-server";
 import ChatClient from "./_chat-client";
 
 /**
@@ -22,17 +23,22 @@ export default async function ChatPage() {
 
   if (!user) return null; // proxy guarantees a session
 
-  const { data } = await supabase
-    .from("chat_messages")
-    .select(
-      "id, player_id, sender, kind, body, is_read_by_admin, is_read_by_player, created_at",
-    )
-    .eq("player_id", user.id)
-    // LATEST 500, not the OLDEST 500 (Build 42): ascending+limit silently
-    // hid every message past #500 in long threads — the player stopped
-    // seeing new admin messages while the admin still saw them.
-    .order("created_at", { ascending: false })
-    .limit(500);
+  // Branding (bubble colour) rides in the same parallel batch so it
+  // never delays the thread paint.
+  const [branding, { data }] = await Promise.all([
+    getBranding(),
+    supabase
+      .from("chat_messages")
+      .select(
+        "id, player_id, sender, kind, body, is_read_by_admin, is_read_by_player, created_at",
+      )
+      .eq("player_id", user.id)
+      // LATEST 500, not the OLDEST 500 (Build 42): ascending+limit silently
+      // hid every message past #500 in long threads — the player stopped
+      // seeing new admin messages while the admin still saw them.
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
 
   // Side-specific notes: the admin's discussion note never reaches the
   // player app (new kind + legacy wordings, see _types).
@@ -117,6 +123,7 @@ export default async function ChatPage() {
       initialMessages={initialMessages}
       initialCards={initialCards}
       initialShotUrls={initialShotUrls}
+      bubbleColorId={branding.chat_bubble_color}
     />
   );
 }

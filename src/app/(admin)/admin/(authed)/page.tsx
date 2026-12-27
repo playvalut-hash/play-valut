@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import {
   getAdminSession,
+  getBranding,
   getGames,
   getInboxOverview,
   getPaymentMethods,
@@ -22,11 +23,12 @@ export default async function InboxPage({
 }) {
   // Everything in ONE parallel batch — previously the session check ran
   // first and the overview only started after it returned (~1s wasted).
-  const [session, overview, games, methods] = await Promise.all([
+  const [session, overview, games, methods, branding] = await Promise.all([
     getAdminSession(),
     getInboxOverview(),
     getGames(),
     getPaymentMethods(),
+    getBranding(),
   ]);
   if (!session) redirect("/admin/login");
 
@@ -87,6 +89,7 @@ export default async function InboxPage({
         }))}
       methodsCount={methods.filter((m) => m.isActive).length}
       tagOptions={tagOptions}
+      bubbleColorId={branding.chatBubbleColor}
     />
   );
 }

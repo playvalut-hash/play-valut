@@ -8,21 +8,26 @@ import { FALLBACK_BRANDING, type Branding } from "./_branding";
 export async function getBranding(): Promise<Branding> {
   try {
     const supabase = await createClient();
-    // email_signup_enabled arrives with migration 0041. Pre-migration
-    // the wider select errors, so retry without it (sign-up stays on,
-    // same as today) instead of losing the whole branding row.
-    const first = await supabase
-      .from("branding")
-      .select("brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled")
-      .eq("id", 1)
-      .maybeSingle();
-    let data = first.data;
-    if (first.error) {
-      ({ data } = await supabase
+    // email_signup_enabled arrives with migration 0041 and
+    // chat_bubble_color with 0042. Pre-migration the wider select
+    // errors, so retry with fewer columns (sign-up stays on, bubble
+    // stays gold, same as today) instead of losing the whole row.
+    const selects = [
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color",
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled",
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled",
+    ];
+    let data = null;
+    for (const columns of selects) {
+      const res = await supabase
         .from("branding")
-        .select("brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled")
+        .select(columns)
         .eq("id", 1)
-        .maybeSingle());
+        .maybeSingle();
+      if (!res.error) {
+        data = res.data;
+        break;
+      }
     }
     if (!data) return FALLBACK_BRANDING;
     const row = data as unknown as Partial<Branding>;
@@ -38,6 +43,8 @@ export async function getBranding(): Promise<Branding> {
       marketing_page_enabled: row.marketing_page_enabled ?? true,
       // Pre-migration (0041) the retry above omits the column.
       email_signup_enabled: row.email_signup_enabled ?? true,
+      // Pre-migration (0042) the retry above omits the column.
+      chat_bubble_color: row.chat_bubble_color ?? "gold",
     };
   } catch {
     return FALLBACK_BRANDING;

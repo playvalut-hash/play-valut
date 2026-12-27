@@ -7,11 +7,13 @@ import type { AdminInfo, BrandingRow } from "../../../_actions";
 import {
   removeBrandLogo,
   updateBranding,
+  updateChatBubbleColor,
   updateEmailSignup,
   updateGuestMode,
   updateMarketingPage,
   uploadBrandLogo,
 } from "../../../_actions";
+import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { EyeIcon, ImageIcon, UploadIcon } from "@/components/icons";
 
 /** Live preview: miniature mock of the player sign-in screen. */
@@ -79,6 +81,7 @@ export default function BrandingEditor({
   const [guestMode, setGuestMode] = useState(branding.guestModeEnabled);
   const [marketingPage, setMarketingPage] = useState(branding.marketingPageEnabled);
   const [emailSignup, setEmailSignup] = useState(branding.emailSignupEnabled);
+  const [bubbleColorId, setBubbleColorId] = useState(branding.chatBubbleColor);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -89,6 +92,7 @@ export default function BrandingEditor({
     guestModeEnabled: guestMode,
     marketingPageEnabled: marketingPage,
     emailSignupEnabled: emailSignup,
+    chatBubbleColor: bubbleColorId,
   };
 
   async function save() {
@@ -181,6 +185,22 @@ export default function BrandingEditor({
     } catch {
       setError("Could not save email sign-up setting");
       setEmailSignup(!next);
+    }
+  }
+
+  async function onPickBubbleColor(next: string) {
+    const previous = bubbleColorId;
+    setBubbleColorId(next);
+    setError(null);
+    try {
+      const res = await updateChatBubbleColor(admin.id, next);
+      if (!res.ok) {
+        setError(res.error);
+        setBubbleColorId(previous);
+      }
+    } catch {
+      setError("Could not save bubble colour");
+      setBubbleColorId(previous);
     }
   }
 
@@ -290,6 +310,55 @@ export default function BrandingEditor({
           >
             {busy ? "Saving…" : "Save branding"}
           </button>
+
+          <div className="mt-6 border-t border-surface-border pt-4">
+            <span className={labelCls}>Player chat bubble colour</span>
+            <div className="flex flex-wrap gap-2">
+              {BUBBLE_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => void onPickBubbleColor(c.id)}
+                  aria-pressed={bubbleColorId === c.id}
+                  title={c.label}
+                  className={`admin-focus flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition ${
+                    bubbleColorId === c.id
+                      ? "border-gold text-text-primary"
+                      : "border-surface-border text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <span
+                    className="h-4 w-4 shrink-0 rounded-full border border-black/30"
+                    style={{ backgroundColor: c.bg }}
+                  />
+                  {c.label}
+                  {bubbleColorId === c.id ? <span aria-hidden>✓</span> : null}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 max-w-[320px] space-y-1.5 rounded-lg bg-near-black p-3">
+              <div className="flex justify-end">
+                <p
+                  className="max-w-[85%] rounded-2xl rounded-br-[5px] px-3 py-2 text-[13px] font-semibold"
+                  style={{
+                    backgroundColor: bubbleColor(bubbleColorId).bg,
+                    color: bubbleColor(bubbleColorId).text,
+                  }}
+                >
+                  Hi, I want a game account please
+                </p>
+              </div>
+              <div className="flex justify-start">
+                <p className="max-w-[85%] rounded-2xl rounded-bl-[5px] border border-surface-border bg-surface-card px-3 py-2 text-[13px] text-text-primary">
+                  Sure, one moment
+                </p>
+              </div>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
+              Player messages use this colour on the player site and
+              the admin site. Saves instantly. Needs migration 0042.
+            </p>
+          </div>
 
           {admin.role === "super_admin" ? (
             <div className="mt-6 border-t border-surface-border pt-4">

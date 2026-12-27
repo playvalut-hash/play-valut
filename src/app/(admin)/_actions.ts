@@ -43,6 +43,7 @@ import {
   depositRejected,
   singleGameTitle,
 } from "@/lib/auto-messages";
+import { isBubbleColorId } from "@/lib/bubble-colors";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -298,6 +299,7 @@ export interface BrandingRow {
   guestModeEnabled: boolean;
   marketingPageEnabled: boolean;
   emailSignupEnabled: boolean;
+  chatBubbleColor: string;
 }
 
 export interface SheetLogRow {
@@ -3232,6 +3234,8 @@ export async function getBranding(): Promise<BrandingRow> {
     marketingPageEnabled: (row.marketing_page_enabled as boolean | null) ?? true,
     // Same pre-migration story as guestModeEnabled (0041).
     emailSignupEnabled: (row.email_signup_enabled as boolean | null) ?? true,
+    // Same pre-migration story as guestModeEnabled (0042).
+    chatBubbleColor: (row.chat_bubble_color as string | null) ?? "gold",
   };
 }
 
@@ -3326,6 +3330,39 @@ export async function updateEmailSignup(
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only the super admin can change email sign-up" };
+  }
+}
+
+/** Admin: pick the player chat bubble colour. Applies to player
+ *  message bubbles on the player site AND the admin site. Only ids
+ *  from the professional palette are accepted; a missing column
+ *  means migration 0042 hasn't run yet. */
+export async function updateChatBubbleColor(
+  adminId: string,
+  colorId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireAdmin(adminId);
+    if (!isBubbleColorId(colorId)) {
+      return { ok: false, error: "Pick a colour from the list" };
+    }
+    const { error } = await svc()
+      .from("branding")
+      .upsert({ id: 1, chat_bubble_color: colorId });
+    if (error) {
+      if (error.message.includes("chat_bubble_color")) {
+        return {
+          ok: false,
+          error: "Migration 0042 hasn't been run yet — run it in the SQL Editor, then try again.",
+        };
+      }
+      return { ok: false, error: "Could not save bubble colour" };
+    }
+    await audit(adminId, "branding.chat_bubble_color", colorId);
+    revalidateSection("/admin/branding");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Not authorized — only an admin can change the bubble colour" };
   }
 }
 

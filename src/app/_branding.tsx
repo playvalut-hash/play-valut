@@ -25,6 +25,10 @@ export interface Branding {
    *  email form. False = that form/link is hidden; Continue with
    *  Google, guest entry and existing email sign-in keep working. */
   email_signup_enabled: boolean;
+  /** Player chat bubble colour id (migration 0042, admin Branding).
+   *  Player message bubbles use it on the player site AND the admin
+   *  site. Unknown values resolve to gold in bubble-colors. */
+  chat_bubble_color: string;
 }
 
 export const FALLBACK_BRANDING: Branding = {
@@ -35,6 +39,7 @@ export const FALLBACK_BRANDING: Branding = {
   guest_mode_enabled: true,
   marketing_page_enabled: true,
   email_signup_enabled: true,
+  chat_bubble_color: "gold",
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */

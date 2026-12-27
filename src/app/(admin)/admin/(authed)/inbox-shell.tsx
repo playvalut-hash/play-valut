@@ -194,6 +194,7 @@ export default function InboxShell({
   methods,
   methodsCount,
   tagOptions,
+  bubbleColorId = "gold",
 }: {
   admin: AdminInfo;
   overview: PlayerOverview[];
@@ -213,6 +214,7 @@ export default function InboxShell({
   }>;
   methodsCount: number;
   tagOptions: string[];
+  bubbleColorId?: string;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -1150,6 +1152,7 @@ export default function InboxShell({
                 onShowDetails={() => setMobilePanel("details")}
                 panelCollapsed={panelCollapsed}
                 onTogglePanel={togglePanel}
+                bubbleColorId={bubbleColorId}
               />
             )}
           </>

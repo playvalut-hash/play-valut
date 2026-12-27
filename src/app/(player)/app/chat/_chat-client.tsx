@@ -14,6 +14,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import { validateDepositAmount } from "@/lib/utils";
+import { bubbleColor } from "@/lib/bubble-colors";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import {
   chatPick,
@@ -977,6 +978,7 @@ function MessageView({
   receipt,
   resolvedCard,
   resolvedShotUrl,
+  bubbleColorId,
 }: {
   message: ChatMessage;
   onPicked: (kind: ChatMessage["kind"]) => void;
@@ -991,6 +993,7 @@ function MessageView({
   receipt?: "sent" | "seen";
   resolvedCard?: AccountCard | null;
   resolvedShotUrl?: string | null;
+  bubbleColorId?: string;
 }) {
   const mine = message.sender === "player";
 
@@ -1053,8 +1056,10 @@ function MessageView({
     return <ActivateCardMessage message={message} />;
   }
 
-  // text — own messages gold/right, support messages dark/left, each
-  // with a small sender label so the two sides are unmistakable.
+  // text — own messages in the admin-picked bubble colour/right,
+  // support messages dark/left, each with a small sender label so
+  // the two sides are unmistakable.
+  const own = bubbleColor(bubbleColorId);
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
       <p
@@ -1067,14 +1072,18 @@ function MessageView({
       <div
         className={`max-w-[min(82%,680px)] rounded-2xl px-[13px] py-[9px] text-[14.5px] leading-[1.45] shadow-sm shadow-black/20 ${
           mine
-            ? "rounded-br-[5px] bg-gold font-semibold text-gold-ink"
+            ? "rounded-br-[5px] font-semibold"
             : "rounded-bl-[5px] border border-line bg-card-2 text-ink"
         }`}
+        style={mine ? { backgroundColor: own.bg, color: own.text } : undefined}
       >
         <p className="whitespace-pre-wrap break-words">
           {renderLinkedText(str(message.body["text"]))}
         </p>
-        <p className="mt-1 text-right text-[10px] text-ink-3">
+        <p
+          className="mt-1 text-right text-[10px] text-ink-3"
+          style={mine ? { color: own.text, opacity: 0.7 } : undefined}
+        >
           {formatTime(message.created_at)}
         </p>
       </div>
@@ -1098,11 +1107,13 @@ export default function ChatClient({
   initialMessages,
   initialCards,
   initialShotUrls,
+  bubbleColorId = "gold",
 }: {
   playerId: string;
   initialMessages: ChatMessage[];
   initialCards: Record<string, AccountCard>;
   initialShotUrls: Record<string, string>;
+  bubbleColorId?: string;
 }) {
   // Thread arrives server-rendered (see page.tsx) — no loading spinner.
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -1843,6 +1854,7 @@ export default function ChatClient({
               onPicked={handlePicked}
               onPickSettled={handlePickSettled}
               onDepositSend={sendDeposit}
+              bubbleColorId={bubbleColorId}
               receipt={
                 m.id === lastOwnTextId
                   ? m.is_read_by_admin

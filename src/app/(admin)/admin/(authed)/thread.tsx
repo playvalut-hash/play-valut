@@ -28,6 +28,7 @@ import {
   ImageIcon,
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
+import { bubbleColor } from "@/lib/bubble-colors";
 import { useShortcutMap } from "./use-shortcut-map";
 import ScreenshotViewer from "./screenshot-viewer";
 import {
@@ -317,6 +318,7 @@ const MessageItem = memo(function MessageItem({
   onMutated,
   receipt,
   accountsLiveNonce = 0,
+  bubbleColorId,
 }: {
   admin: AdminInfo;
   playerName: string;
@@ -326,6 +328,8 @@ const MessageItem = memo(function MessageItem({
   receipt?: "delivered" | "seen";
   /** Bumps on game_accounts changes: remounts credential cards. */
   accountsLiveNonce?: number;
+  /** Admin-picked player bubble colour (same as player site). */
+  bubbleColorId?: string;
 }) {
   if (msg.kind === "system") {
     const chip = parseChip(msg.text);
@@ -499,18 +503,23 @@ const MessageItem = memo(function MessageItem({
     );
   }
 
-  // text
+  // text — support bubbles gold/right; player bubbles use the
+  // admin-picked colour, same as on the player site.
   const mine = msg.sender !== "player"; // support side = admin-typed AND system auto messages (Build 58 separation fix)
+  const playerBubble = bubbleColor(bubbleColorId);
   return (
     <div className={cn("admin-msg-in flex items-end gap-1.5 py-0.5", mine ? "justify-end" : "justify-start")}>
       {!mine && <Avatar name={playerName} size="sm" />}
       <div
         className={cn(
           "max-w-[78%] rounded-2xl px-3 py-2 shadow-sm shadow-black/20",
-          mine
-            ? "rounded-br-md bg-gold text-navy"
-            : "rounded-bl-md border border-surface-border bg-surface-card text-text-primary",
+          mine ? "rounded-br-md bg-gold text-navy" : "rounded-bl-md font-medium",
         )}
+        style={
+          mine
+            ? undefined
+            : { backgroundColor: playerBubble.bg, color: playerBubble.text }
+        }
       >
         <p className="whitespace-pre-wrap break-words text-[13.5px] leading-normal">
           {msg.text}
@@ -518,8 +527,9 @@ const MessageItem = memo(function MessageItem({
         <p
           className={cn(
             "mt-0.5 text-right text-[10px]",
-            mine ? "text-navy/70" : "text-text-muted",
+            mine ? "text-navy/70" : "",
           )}
+          style={mine ? undefined : { color: playerBubble.text, opacity: 0.7 }}
           title={fullDateTime(msg.createdAt)}
         >
           {bubbleTime(msg.createdAt)}
@@ -562,6 +572,7 @@ export default function ThreadView({
   onShowDetails,
   panelCollapsed,
   onTogglePanel,
+  bubbleColorId = "gold",
 }: {
   admin: AdminInfo;
   player: PlayerOverview;
@@ -595,6 +606,7 @@ export default function ThreadView({
   /** Desktop: details-panel collapse (Build 50). */
   panelCollapsed?: boolean;
   onTogglePanel?: () => void;
+  bubbleColorId?: string;
 }) {
   const [draft, setDraft] = useState("");
   // Composer send queue: rapid sends must never wait on the send
@@ -1189,6 +1201,7 @@ export default function ThreadView({
               onViewShot={viewShot}
               onMutated={changed}
               accountsLiveNonce={accountsLiveNonce}
+              bubbleColorId={bubbleColorId}
               receipt={
                 m.id === lastAdminTextId
                   ? m.readByPlayer
