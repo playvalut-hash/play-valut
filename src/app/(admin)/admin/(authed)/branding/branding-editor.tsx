@@ -412,9 +412,9 @@ export default function BrandingEditor({
                 </span>
               </label>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
-                Super admin only. Off hides the Create account email
-                form and link on the sign-in page. Continue with
-                Google, guest entry and existing email sign-in keep
+                Super admin only. Off hides the email sign-up form;
+                the Sign up option opens a Google-only sign-up
+                window. Guest entry and existing email sign-in keep
                 working. Needs migration 0041.
               </p>
             </div>

@@ -40,16 +40,15 @@ export default function LoginForm({
    *  button entirely — new guests can't enter, existing ones keep
    *  working and are pushed to activate instead. */
   guestModeEnabled: boolean;
-  /** Email sign-up switch (migration 0041): false hides the Create
-   *  account form/link entirely — Google, guest and existing email
-   *  sign-in remain. */
+  /** Email sign-up switch (migration 0041): false hides the email
+   *  sign-up form — the bottom "Sign up" option still opens the
+   *  sign-up window, with Google as the only create path. Guest and
+   *  existing email sign-in remain. */
   emailSignupEnabled: boolean;
   initialMode?: AuthMode;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>(
-    initialMode === "signup" && emailSignupEnabled ? "signup" : "signin",
-  );
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -70,7 +69,6 @@ export default function LoginForm({
 
   function switchMode(next: AuthMode) {
     if (busy || next === mode) return;
-    if (next === "signup" && !emailSignupEnabled) return;
     setMode(next);
     setError(null);
     setNotice(null);
@@ -247,6 +245,8 @@ export default function LoginForm({
   }
 
   const isSignup = mode === "signup";
+  // Email sign-up off: the sign-up window is Google-only, no form.
+  const showEmailForm = !isSignup || emailSignupEnabled;
 
   return (
     <div
@@ -292,9 +292,15 @@ export default function LoginForm({
             <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28v-3.1H1.29a12 12 0 0 0 0 10.76l3.98-3.1z" />
             <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.62l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77z" />
           </svg>
-          {busy === "google" ? "Connecting to Google…" : "Continue with Google"}
+          {busy === "google"
+            ? "Connecting to Google…"
+            : isSignup
+              ? "Sign up with Google"
+              : "Continue with Google"}
         </button>
 
+        {showEmailForm && (
+        <>
         <div className="my-3 flex items-center gap-3" aria-hidden>
           <span className="h-px flex-1" style={{ background: "#232c3e" }} />
           <span className="text-[11px] font-medium" style={{ color: "#6d7a8f" }}>or</span>
@@ -393,17 +399,14 @@ export default function LoginForm({
               : <>{isSignup ? "Create account" : "Sign in"}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12h15M13 5l7 7-7 7" /></svg></>}
           </button>
         </form>
+        </>
+        )}
 
-        <div className="mt-3 flex items-center justify-between text-xs">
-          {!isSignup ? (
+        {!isSignup && (
+          <div className="mt-3 text-xs">
             <Link href="/forgot" className="font-medium text-text-muted hover:text-gold">Forgot password?</Link>
-          ) : <span />}
-          {isSignup ? (
-            <button type="button" onClick={() => switchMode("signin")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign in</button>
-          ) : emailSignupEnabled ? (
-            <button type="button" onClick={() => switchMode("signup")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Create account</button>
-          ) : <span />}
-        </div>
+          </div>
+        )}
 
         {guestModeEnabled ? (
           <button type="button" onClick={handleGuest} disabled={loading}
@@ -412,6 +415,20 @@ export default function LoginForm({
             {busy === "guest" ? "Entering as guest…" : "Continue as guest"}
           </button>
         ) : null}
+
+        <p className="mt-3 text-center text-xs" style={{ color: "#a7b2c3" }}>
+          {isSignup ? (
+            <>
+              Already have an account?{" "}
+              <button type="button" onClick={() => switchMode("signin")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign in</button>
+            </>
+          ) : (
+            <>
+              Don&apos;t have an account?{" "}
+              <button type="button" onClick={() => switchMode("signup")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign up</button>
+            </>
+          )}
+        </p>
 
         <p className="mt-3 text-center text-[11px]" style={{ color: "#6d7a8f" }}>
           <Link href="/terms" className="underline hover:text-gold">Terms</Link> · <Link href="/privacy" className="underline hover:text-gold">Privacy</Link>

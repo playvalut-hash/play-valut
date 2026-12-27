@@ -22,11 +22,7 @@ export default async function LoginPage({
       oauthError={oauthError}
       guestModeEnabled={branding.guest_mode_enabled}
       emailSignupEnabled={branding.email_signup_enabled}
-      initialMode={
-        params.mode === "signup" && branding.email_signup_enabled
-          ? "signup"
-          : "signin"
-      }
+      initialMode={params.mode === "signup" ? "signup" : "signin"}
     />
   );
 }
