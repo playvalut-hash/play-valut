@@ -281,10 +281,23 @@ export default function PromotionsManager({
               onInsert={() => insertAtCursor(bodyRef.current, body, setBody, "{name}", 2000)}
             />
             {body.trim() && (
-              <p className="mt-2 rounded-xl bg-navy px-3 py-2 text-[13px] text-text-secondary">
-                <span className="font-semibold text-gold">Preview: </span>
-                {personalize(body, "Ahmed Khan")}
-              </p>
+              <div className="mt-3 rounded-xl bg-navy px-3 py-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                  Preview — exactly as the player will see it
+                </p>
+                <div className="mt-2 flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-gold px-3.5 py-2.5 text-navy shadow-sm shadow-black/20">
+                    {title.trim() && (
+                      <p className="mb-1 whitespace-pre-wrap break-words text-[13.5px] font-bold leading-relaxed">
+                        {personalize(title, "Ahmed Khan")}
+                      </p>
+                    )}
+                    <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed">
+                      {personalize(body, "Ahmed Khan")}
+                    </p>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
@@ -434,7 +447,7 @@ export default function PromotionsManager({
                       .join(" + ")}
                   </p>
                 </div>
-                <p className="mt-1 line-clamp-2 whitespace-pre-line text-[13px] text-text-secondary">
+                <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-text-secondary">
                   {p.body}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">

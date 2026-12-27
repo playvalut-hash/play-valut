@@ -1065,7 +1065,7 @@ function MessageView({
             : "rounded-bl-[5px] border border-line bg-card-2 text-ink"
         }`}
       >
-        <p className="whitespace-pre-line break-words">
+        <p className="whitespace-pre-wrap break-words">
           {renderLinkedText(str(message.body["text"]))}
         </p>
         <p className="mt-1 text-right text-[10px] text-ink-3">
