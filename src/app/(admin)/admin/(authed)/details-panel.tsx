@@ -29,6 +29,10 @@ import {
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
 import {
+  gameMenuPlacement,
+  type GameMenuPlacement,
+} from "@/lib/game-menu-placement";
+import {
   getPlayerNotifyState,
   sendPermissionChip,
 } from "../../_promo-actions";
@@ -296,12 +300,20 @@ function AccountCard({
   // Optimistic status: flips to "active" the moment Approve is tapped.
   const [optimisticActive, setOptimisticActive] = useState(false);
   const displayStatus = optimisticActive ? "active" : account.status;
-  // View existing account (2026-12-26): expand this card and scroll it
-  // into view so the agent lands on the account, Resend included.
+  // View existing account (2026-12-26): expand this card, highlight
+  // it, and scroll UP to it in the Game accounts section. User
+  // correction (late): View must NOT jump into the chat — the chat
+  // card may be far up the thread and Resend lives in this card's
+  // Actions menu anyway.
+  const [highlighted, setHighlighted] = useState(false);
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const onView = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== account.id) return;
       setExpanded(true);
+      setHighlighted(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setHighlighted(false), 2400);
       requestAnimationFrame(() => {
         document
           .getElementById(`account-card-${account.id}`)
@@ -309,7 +321,10 @@ function AccountCard({
       });
     };
     window.addEventListener("pv:view-account", onView);
-    return () => window.removeEventListener("pv:view-account", onView);
+    return () => {
+      window.removeEventListener("pv:view-account", onView);
+      if (timer) clearTimeout(timer);
+    };
   }, [account.id]);
 
   async function approve() {
@@ -400,7 +415,12 @@ function AccountCard({
   return (
     <div
       id={`account-card-${account.id}`}
-      className="rounded-xl border border-surface-border bg-navy p-3"
+      className={cn(
+        "rounded-xl border bg-navy p-3 transition-shadow",
+        highlighted
+          ? "border-gold shadow-[0_0_0_2px_var(--color-gold)]"
+          : "border-surface-border",
+      )}
     >
       <button
         type="button"
@@ -963,8 +983,28 @@ export default function DetailsPanel({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [gameMenuOpen, setGameMenuOpen] = useState(false);
+  const [gameMenuPos, setGameMenuPos] = useState<GameMenuPlacement | null>(
+    null,
+  );
   const gameMenuRef = useRef<HTMLDivElement>(null);
-  // Close the custom game picker on outside click / Escape.
+  const gameTriggerRef = useRef<HTMLButtonElement>(null);
+  // The picker menu is position:fixed (the panel scroll container
+  // would clip a wider absolute menu) and opens up or down by
+  // available space — user report 2026-12-26 late: it only opened
+  // downward and was too narrow ("Juwa 77…" truncated).
+  function placeGameMenu() {
+    const rect = gameTriggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setGameMenuPos(
+      gameMenuPlacement(
+        rect,
+        { width: window.innerWidth, height: window.innerHeight },
+        games.length,
+      ),
+    );
+  }
+  // Close the custom game picker on outside click / Escape, and keep
+  // it glued to the trigger while the panel scrolls or resizes.
   useEffect(() => {
     if (!gameMenuOpen) return;
     function onPointerDown(e: PointerEvent) {
@@ -975,13 +1015,28 @@ export default function DetailsPanel({
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") setGameMenuOpen(false);
     }
+    function onReposition() {
+      const rect = gameTriggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setGameMenuPos(
+        gameMenuPlacement(
+          rect,
+          { width: window.innerWidth, height: window.innerHeight },
+          games.length,
+        ),
+      );
+    }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onReposition);
+    window.addEventListener("scroll", onReposition, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onReposition);
+      window.removeEventListener("scroll", onReposition, true);
     };
-  }, [gameMenuOpen]);
+  }, [gameMenuOpen, games.length]);
   // Only games the player does NOT already have can be created (Build 62).
   const creatableGames = games.filter(
     (g) => !detail.accounts.some((a) => a.gameId === g.id),
@@ -994,13 +1049,18 @@ export default function DetailsPanel({
 
   function viewExistingAccount(accountId: string) {
     setGameMenuOpen(false);
+    // Scroll UP to the account in the Game accounts section only —
+    // no chat jump (user correction 2026-12-26 late: the chat card
+    // sits far up a long thread and Resend is in the account card's
+    // Actions menu). The section may be collapsed, so open it first
+    // and dispatch after the card mounts.
     window.dispatchEvent(new CustomEvent("pv:open-accounts"));
-    window.dispatchEvent(
-      new CustomEvent("pv:view-account", { detail: accountId }),
-    );
-    window.dispatchEvent(
-      new CustomEvent("pv:jump-account", { detail: accountId }),
-    );
+    const dispatchView = () =>
+      window.dispatchEvent(
+        new CustomEvent("pv:view-account", { detail: accountId }),
+      );
+    requestAnimationFrame(() => requestAnimationFrame(dispatchView));
+    setTimeout(dispatchView, 160);
   }
   // Portal reset needs the super admin role or the password_reset
   // grant; game account passwords any admin can already edit.
@@ -1466,10 +1526,14 @@ export default function DetailsPanel({
         <div className="flex gap-2">
           <div ref={gameMenuRef} className="relative min-w-0 flex-1">
             <button
+              ref={gameTriggerRef}
               type="button"
               aria-haspopup="listbox"
               aria-expanded={gameMenuOpen}
-              onClick={() => setGameMenuOpen((open) => !open)}
+              onClick={() => {
+                if (!gameMenuOpen) placeGameMenu();
+                setGameMenuOpen((open) => !open);
+              }}
               className="flex w-full items-center justify-between gap-2 rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-left text-[14px] text-text-primary hover:border-gold/50"
             >
               <span className="min-w-0 truncate">
@@ -1484,11 +1548,17 @@ export default function DetailsPanel({
                 )}
               />
             </button>
-            {gameMenuOpen && (
+            {gameMenuOpen && gameMenuPos && (
               <div
                 role="listbox"
                 aria-label="Games"
-                className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-surface-border bg-navy py-1 shadow-xl"
+                style={{
+                  left: gameMenuPos.left,
+                  top: gameMenuPos.top,
+                  width: gameMenuPos.width,
+                  maxHeight: gameMenuPos.maxHeight,
+                }}
+                className="fixed z-[80] overflow-y-auto rounded-lg border border-surface-border bg-navy py-1 shadow-xl"
               >
                 {games.map((g) => {
                   const ownedAccount =
