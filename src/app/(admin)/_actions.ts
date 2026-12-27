@@ -24,6 +24,7 @@ import { maskEmail } from "@/lib/email";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { validateImageFile } from "@/lib/uploads";
 import { background } from "@/lib/background";
+import { compareInboxPlayers } from "@/lib/inbox-order";
 import {
   logAccountEvent,
   logPlayerAccountsDeleted,
@@ -1564,14 +1565,11 @@ export async function getInboxOverview(opts?: {
     };
   });
 
-  // Most recent activity first within the page; never-messaged
-  // players at the bottom of their page.
-  overview.sort((a, b) => {
-    if (!a.lastMessageAt && !b.lastMessageAt) return 0;
-    if (!a.lastMessageAt) return 1;
-    if (!b.lastMessageAt) return -1;
-    return b.lastMessageAt.localeCompare(a.lastMessageAt);
-  });
+  // Most recent activity first within the page, where account
+  // creation counts as activity: a just-registered player with no
+  // messages surfaces at the top of All ("No messages yet") instead
+  // of sinking below every older conversation (2026-12-26 bug).
+  overview.sort(compareInboxPlayers);
   return overview;
 }
 
@@ -4680,7 +4678,7 @@ export async function importShortcuts(
       description: i.description || null,
       created_by: me.id,
     }));
-    let { error } = await svc().from("text_shortcuts").insert(rows);
+    const { error } = await svc().from("text_shortcuts").insert(rows);
     if (error) {
       // One bad row should not block the rest: insert one by one.
       let added = 0;

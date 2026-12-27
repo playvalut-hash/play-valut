@@ -17,6 +17,7 @@ import {
 } from "../../_actions";
 import { cn } from "@/lib/utils";
 import { mergeThreadMessages } from "@/lib/thread-merge";
+import { compareInboxPlayers } from "@/lib/inbox-order";
 import { ChatIcon, ChevronDownIcon, SearchIcon } from "@/components/icons";
 import ThreadView from "./thread";
 import DetailsPanel from "./details-panel";
@@ -63,7 +64,9 @@ const PlayerRow = memo(function PlayerRow({
               {player.displayName}
             </p>
             <span className="shrink-0 text-[10px] text-text-muted">
-              {timeAgo(player.lastMessageAt)}
+              {/* No-message rows show signup age ("now" for a fresh
+                  registration) so the top row explains itself. */}
+              {timeAgo(player.lastMessageAt ?? player.createdAt)}
             </span>
           </div>
           <p className="truncate text-[11px] text-text-secondary">
@@ -636,12 +639,9 @@ export default function InboxShell({
         setOverview((prev) => {
           const byId = new Map(prev.map((p) => [p.id, p]));
           for (const r of rows) byId.set(r.id, r);
-          return [...byId.values()].sort((a, b) => {
-            if (!a.lastMessageAt && !b.lastMessageAt) return 0;
-            if (!a.lastMessageAt) return 1;
-            if (!b.lastMessageAt) return -1;
-            return b.lastMessageAt.localeCompare(a.lastMessageAt);
-          });
+          // Same activity order as the server: signup counts, so a
+          // new no-message registration merges in at the top.
+          return [...byId.values()].sort(compareInboxPlayers);
         });
         return;
       }
@@ -805,7 +805,10 @@ export default function InboxShell({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return overview.filter((p) => {
+    // Always render in activity order (signup counts as activity),
+    // whatever order pages/merges appended rows in — a new registered
+    // player is at the top of All, not only under Active.
+    return [...overview].sort(compareInboxPlayers).filter((p) => {
       if (filter === "unread" && p.unreadCount === 0) return false;
       if (
         filter === "action" &&

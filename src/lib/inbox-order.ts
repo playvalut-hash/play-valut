@@ -1,0 +1,42 @@
+/**
+ * Admin inbox ordering (2026-12-26 bug): a newly registered player
+ * with no messages yet only showed under the Active filter, buried at
+ * the bottom of All — the sort treated "no message" as oldest.
+ *
+ * Rule: sort by latest activity, where account creation counts as
+ * activity. A player who just registered (no messages) therefore
+ * surfaces at the top of All with "No messages yet", above players
+ * whose last message is older than the signup. A player who messaged
+ * recently still outranks an older no-message signup.
+ *
+ * Presence (last_seen_at) deliberately does NOT count: the heartbeat
+ * stamps every 25s, so browsing players would churn the list on every
+ * poll. WhatsApp/Meta order by conversation activity, not by who has
+ * the app open — signup is the one no-message event that must surface.
+ */
+
+export interface InboxOrderable {
+  id: string;
+  createdAt: string;
+  lastMessageAt: string | null;
+}
+
+/** Latest activity timestamp: last message, or signup when newer/none. */
+export function inboxActivityAt(player: InboxOrderable): string {
+  if (!player.lastMessageAt) return player.createdAt;
+  return player.lastMessageAt > player.createdAt
+    ? player.lastMessageAt
+    : player.createdAt;
+}
+
+/** Newest activity first; ties break to the newer signup, then id. */
+export function compareInboxPlayers(
+  a: InboxOrderable,
+  b: InboxOrderable,
+): number {
+  const byActivity = inboxActivityAt(b).localeCompare(inboxActivityAt(a));
+  if (byActivity !== 0) return byActivity;
+  const byCreated = b.createdAt.localeCompare(a.createdAt);
+  if (byCreated !== 0) return byCreated;
+  return a.id.localeCompare(b.id);
+}
