@@ -312,35 +312,6 @@ export default function LoginForm({
               : branding.signin_subtext || "Sign in to continue to your games and support chat."}
         </p>
 
-        {/* Mode toggle */}
-        {!otpEmail && (
-        <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl border p-1" style={{ background: "#0c1424", borderColor: "#232c3e" }} role="tablist" aria-label="Sign in or create account">
-          {(
-            [
-              ["signin", "Sign in"],
-              ["signup", "Create account"],
-            ] as Array<[AuthMode, string]>
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={mode === value}
-              onClick={() => switchMode(value)}
-              disabled={loading}
-              className="rounded-xl py-2.5 text-[14px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60"
-              style={
-                mode === value
-                  ? { background: "#d4af37", color: "#241a02" }
-                  : { color: "#a7b2c3" }
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        )}
-
         {notice && <div role="status" className="mt-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold">{notice}</div>}
         {error && <div role="alert" className="mt-5 rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">{error}</div>}
 
