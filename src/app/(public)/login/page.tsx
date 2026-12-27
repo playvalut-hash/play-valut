@@ -11,11 +11,18 @@ export const instant = false;
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; mode?: string }>;
 }) {
   const branding = await getBranding();
   const params = await searchParams;
   const oauthError = params.error === "oauth";
 
-  return <LoginForm branding={branding} oauthError={oauthError} guestModeEnabled={branding.guest_mode_enabled} />;
+  return (
+    <LoginForm
+      branding={branding}
+      oauthError={oauthError}
+      guestModeEnabled={branding.guest_mode_enabled}
+      initialMode={params.mode === "signup" ? "signup" : "signin"}
+    />
+  );
 }

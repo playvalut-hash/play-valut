@@ -5,11 +5,34 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
+import {
+  friendlyAuthError,
+  fullName,
+  validateSignup,
+  type AuthMode,
+  type SignupErrors,
+} from "@/lib/auth-form";
+
+const inputWrap =
+  "flex items-center gap-3 rounded-2xl border px-4 py-3.5 transition focus-within:border-gold/60";
+const inputStyle = { background: "#0c1424", borderColor: "#232c3e" } as const;
+const labelCls = "mb-1.5 block text-[13px] font-semibold";
+const labelStyle = { color: "#cbd5e1" } as const;
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-[13px] text-[#ff6b5e]">
+      {message}
+    </p>
+  );
+}
 
 export default function LoginForm({
   branding,
   oauthError,
   guestModeEnabled,
+  initialMode = "signin",
 }: {
   branding: { brand_name: string; signin_heading: string; signin_subtext: string };
   oauthError: boolean;
@@ -17,17 +40,32 @@ export default function LoginForm({
    *  button entirely — new guests can't enter, existing ones keep
    *  working and are pushed to activate instead. */
   guestModeEnabled: boolean;
+  initialMode?: AuthMode;
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<SignupErrors>({});
   const [busy, setBusy] = useState<null | "email" | "google" | "guest">(null);
   const loading = busy !== null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
     oauthError ? "Google sign-in isn't set up yet — use email instead." : null,
   );
+
+  function switchMode(next: AuthMode) {
+    if (busy || next === mode) return;
+    setMode(next);
+    setError(null);
+    setNotice(null);
+    setFieldErrors({});
+  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -45,11 +83,76 @@ export default function LoginForm({
         password,
       });
       if (signInError) {
-        setError("Invalid email or password. Please try again.");
+        setError(friendlyAuthError(signInError.message, "signin"));
         return;
       }
       router.push("/app");
       router.refresh();
+    } catch {
+      setError("Could not sign you in. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleSignUp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const errors = validateSignup({
+      firstName,
+      lastName,
+      email,
+      password,
+      confirmPassword,
+    });
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const name = fullName(firstName, lastName);
+    setBusy("email");
+    try {
+      const supabase = createClient();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          // The DB trigger copies display_name into the players row,
+          // so the player's real name is saved from the first moment.
+          data: {
+            display_name: name,
+            full_name: name,
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+          },
+        },
+      });
+      if (signUpError) {
+        setError(friendlyAuthError(signUpError.message, "signup"));
+        return;
+      }
+      // Supabase returns a user with no identities when the email is
+      // already registered (it hides this to prevent enumeration).
+      if (data.user && (data.user.identities?.length ?? 0) === 0) {
+        setError(
+          "An account with this email already exists. Sign in instead.",
+        );
+        return;
+      }
+      if (data.session) {
+        router.push("/app");
+        router.refresh();
+        return;
+      }
+      setNotice(
+        "Account created! Check your email and tap the confirmation link, then sign in.",
+      );
+      setMode("signin");
+      setPassword("");
+      setConfirmPassword("");
+    } catch {
+      setError("Could not create your account. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -80,9 +183,7 @@ export default function LoginForm({
    *  The session IS a real session, so the proxy lets it straight into
    *  /app — games and chat work exactly like a signed-in player. The
    *  guest later converts the SAME user (linkIdentity / updateUser),
-   *  so the chat carries over instead of being lost. Until anonymous
-   *  sign-ins are enabled in the Supabase dashboard this fails soft
-   *  with the same graceful notice as the Google button. */
+   *  so the chat carries over instead of being lost. */
   async function handleGuest() {
     if (busy) return;
     setError(null);
@@ -104,6 +205,8 @@ export default function LoginForm({
     }
   }
 
+  const isSignup = mode === "signup";
+
   return (
     <div
       className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10 sm:px-6"
@@ -122,17 +225,46 @@ export default function LoginForm({
           Play<span className="text-gold">Vault</span>
         </div>
         <h1 className="mt-6 text-center text-[26px] font-extrabold leading-tight" style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}>
-          {branding.signin_heading || "Welcome back"}
+          {isSignup ? "Create your account" : branding.signin_heading || "Welcome back"}
         </h1>
         <p className="mt-2 text-center text-[14px] leading-relaxed" style={{ color: "#a7b2c3" }}>
-          {branding.signin_subtext || "Sign in to continue to your games and support chat."}
+          {isSignup
+            ? "Join PlayVault to get your game accounts, bonuses and instant support."
+            : branding.signin_subtext || "Sign in to continue to your games and support chat."}
         </p>
+
+        {/* Mode toggle */}
+        <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl border p-1" style={{ background: "#0c1424", borderColor: "#232c3e" }} role="tablist" aria-label="Sign in or create account">
+          {(
+            [
+              ["signin", "Sign in"],
+              ["signup", "Create account"],
+            ] as Array<[AuthMode, string]>
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => switchMode(value)}
+              disabled={loading}
+              className="rounded-xl py-2.5 text-[14px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60"
+              style={
+                mode === value
+                  ? { background: "#d4af37", color: "#241a02" }
+                  : { color: "#a7b2c3" }
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         {notice && <div role="status" className="mt-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold">{notice}</div>}
         {error && <div role="alert" className="mt-5 rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">{error}</div>}
 
         <button type="button" onClick={handleGoogle} disabled={loading}
-          className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-[15px] font-bold text-[#1f2937] shadow transition hover:bg-[#f3f4f6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-[15px] font-bold text-[#1f2937] shadow transition hover:bg-[#f3f4f6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
           <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Google">
             <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z" />
             <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z" />
@@ -141,47 +273,124 @@ export default function LoginForm({
           </svg>
           {busy === "google" ? "Connecting to Google…" : "Continue with Google"}
         </button>
-        <p className="mt-2.5 text-center text-[12px]" style={{ color: "#6d7a8f" }}>New here? Google creates your account on first sign-in.</p>
 
         <div className="my-6 flex items-center gap-3" aria-hidden>
           <span className="h-px flex-1" style={{ background: "#232c3e" }} />
-          <span className="text-[12px] font-medium" style={{ color: "#6d7a8f" }}>or continue with email</span>
+          <span className="text-[12px] font-medium" style={{ color: "#6d7a8f" }}>
+            {isSignup ? "or create account with email" : "or continue with email"}
+          </span>
           <span className="h-px flex-1" style={{ background: "#232c3e" }} />
         </div>
 
-        <form onSubmit={handleSignIn} className="space-y-4">
+        <form onSubmit={isSignup ? handleSignUp : handleSignIn} className="space-y-4" noValidate>
+          {isSignup && (
+            <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
+              <div>
+                <label htmlFor="signup-first-name" className={labelCls} style={labelStyle}>First name</label>
+                <div className={inputWrap} style={inputStyle}>
+                  <input id="signup-first-name" type="text" value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First name" autoComplete="given-name"
+                    aria-invalid={!!fieldErrors.firstName}
+                    aria-describedby={fieldErrors.firstName ? "err-first-name" : undefined}
+                    className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]" style={{ color: "#eef2f7" }} />
+                </div>
+                <FieldError id="err-first-name" message={fieldErrors.firstName} />
+              </div>
+              <div>
+                <label htmlFor="signup-last-name" className={labelCls} style={labelStyle}>Last name</label>
+                <div className={inputWrap} style={inputStyle}>
+                  <input id="signup-last-name" type="text" value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Last name" autoComplete="family-name"
+                    aria-invalid={!!fieldErrors.lastName}
+                    aria-describedby={fieldErrors.lastName ? "err-last-name" : undefined}
+                    className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]" style={{ color: "#eef2f7" }} />
+                </div>
+                <FieldError id="err-last-name" message={fieldErrors.lastName} />
+              </div>
+            </div>
+          )}
+
           <div>
-            <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-semibold" style={{ color: "#cbd5e1" }}>Email address</label>
-            <div className="flex items-center gap-3 rounded-2xl border px-4 py-3.5 transition focus-within:border-gold/60" style={{ background: "#0c1424", borderColor: "#232c3e" }}>
+            <label htmlFor="login-email" className={labelCls} style={labelStyle}>Email address</label>
+            <div className={inputWrap} style={inputStyle}>
               <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
               </span>
               <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" inputMode="email"
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? "err-email" : undefined}
                 className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]" style={{ color: "#eef2f7" }} />
             </div>
+            <FieldError id="err-email" message={fieldErrors.email} />
           </div>
+
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <label htmlFor="login-password" className="text-[13px] font-semibold" style={{ color: "#cbd5e1" }}>Password</label>
-              <Link href="/forgot" className="text-[13px] font-medium text-text-muted hover:text-gold">Forgot password?</Link>
+              <label htmlFor="login-password" className="text-[13px] font-semibold" style={labelStyle}>Password</label>
+              {!isSignup && (
+                <Link href="/forgot" className="text-[13px] font-medium text-text-muted hover:text-gold">Forgot password?</Link>
+              )}
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border px-4 py-3.5 transition focus-within:border-gold/60" style={{ background: "#0c1424", borderColor: "#232c3e" }}>
+            <div className={inputWrap} style={inputStyle}>
               <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
               </span>
-              <input id="login-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password"
+              <input id="login-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+                placeholder={isSignup ? "Create a password" : "Enter your password"}
+                autoComplete={isSignup ? "new-password" : "current-password"}
+                aria-invalid={!!fieldErrors.password}
+                aria-describedby={fieldErrors.password ? "err-password" : undefined}
                 className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]" style={{ color: "#eef2f7" }} />
               <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="shrink-0 p-1" style={{ color: "#6d7a8f" }}>
                 {showPassword ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
               </button>
             </div>
+            <FieldError id="err-password" message={fieldErrors.password} />
           </div>
+
+          {isSignup && (
+            <div>
+              <label htmlFor="signup-confirm-password" className={labelCls} style={labelStyle}>Confirm password</label>
+              <div className={inputWrap} style={inputStyle}>
+                <span className="shrink-0" style={{ color: "#6d7a8f" }} aria-hidden>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                </span>
+                <input id="signup-confirm-password" type={showConfirm ? "text" : "password"} value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat your password" autoComplete="new-password"
+                  aria-invalid={!!fieldErrors.confirmPassword}
+                  aria-describedby={fieldErrors.confirmPassword ? "err-confirm" : undefined}
+                  className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-[#6d7a8f]" style={{ color: "#eef2f7" }} />
+                <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"} className="shrink-0 p-1" style={{ color: "#6d7a8f" }}>
+                  {showConfirm ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+                </button>
+              </div>
+              <FieldError id="err-confirm" message={fieldErrors.confirmPassword} />
+            </div>
+          )}
+
           <button type="submit" disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             style={{ background: "#d4af37", color: "#241a02" }}>
-            {busy === "email" ? "Signing in…" : <>Continue with email<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12h15M13 5l7 7-7 7" /></svg></>}
+            {busy === "email"
+              ? isSignup ? "Creating account…" : "Signing in…"
+              : <>{isSignup ? "Create account" : "Sign in"}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12h15M13 5l7 7-7 7" /></svg></>}
           </button>
         </form>
+
+        <p className="mt-5 text-center text-[14px]" style={{ color: "#a7b2c3" }}>
+          {isSignup ? (
+            <>Already have an account?{" "}
+              <button type="button" onClick={() => switchMode("signin")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Sign in</button>
+            </>
+          ) : (
+            <>New to PlayVault?{" "}
+              <button type="button" onClick={() => switchMode("signup")} disabled={loading} className="font-bold text-gold hover:underline disabled:opacity-60">Create account</button>
+            </>
+          )}
+        </p>
 
         {guestModeEnabled ? (
           <button type="button" onClick={handleGuest} disabled={loading}
