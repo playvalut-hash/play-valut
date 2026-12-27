@@ -4632,6 +4632,9 @@ export interface TextShortcut {
   description: string | null;
   isEnabled: boolean;
   triggerMode: "instant" | "space";
+  category: string;
+  pinned: boolean;
+  autoSend: boolean;
   updatedAt: string;
 }
 
@@ -4662,11 +4665,16 @@ type ShortcutRow = {
   description: string | null;
   is_enabled: boolean;
   trigger_mode?: string | null;
+  category?: string | null;
+  pinned?: boolean | null;
+  auto_send?: boolean | null;
   updated_at: string;
 };
 
 const SHORTCUT_COLUMNS =
   "id, key, expansion, description, is_enabled, trigger_mode, updated_at";
+const SHORTCUT_COLUMNS_FULL =
+  "id, key, expansion, description, is_enabled, trigger_mode, category, pinned, auto_send, updated_at";
 const SHORTCUT_COLUMNS_LEGACY =
   "id, key, expansion, description, is_enabled, updated_at";
 
@@ -4678,6 +4686,9 @@ function toTextShortcut(r: ShortcutRow): TextShortcut {
     description: r.description,
     isEnabled: r.is_enabled,
     triggerMode: r.trigger_mode === "space" ? "space" : "instant",
+    category: r.category ?? "",
+    pinned: r.pinned === true,
+    autoSend: r.auto_send === true,
     updatedAt: r.updated_at,
   };
 }
@@ -4693,11 +4704,18 @@ export async function getShortcuts(adminId: string): Promise<TextShortcut[]> {
   await requirePermission(adminId, "shortcuts_manage");
   let { data, error } = (await svc()
     .from("text_shortcuts")
-    .select(SHORTCUT_COLUMNS)
+    .select(SHORTCUT_COLUMNS_FULL)
     .order("key", { ascending: true })) as {
     data: ShortcutRow[] | null;
     error: { message: string } | null;
   };
+  if (error) {
+    // Pre-migration 0036/0037: no category/pinned/auto_send yet.
+    ({ data, error } = await svc()
+      .from("text_shortcuts")
+      .select(SHORTCUT_COLUMNS)
+      .order("key", { ascending: true }));
+  }
   if (error) {
     // Pre-migration 0035: no trigger_mode column yet.
     ({ data, error } = await svc()

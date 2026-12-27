@@ -42,6 +42,7 @@ export default function ShortcutsManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TextShortcut | null>(null);
+  const [viewing, setViewing] = useState<TextShortcut | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -107,7 +108,8 @@ export default function ShortcutsManager({
       (s) =>
         s.key.toLowerCase().includes(q) ||
         s.expansion.toLowerCase().includes(q) ||
-        (s.description ?? "").toLowerCase().includes(q),
+        (s.description ?? "").toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q),
     );
   }, [localShortcuts, query]);
 
@@ -174,21 +176,14 @@ export default function ShortcutsManager({
 
   return (
     <div ref={scrollRef} className="admin-thin-scroll h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl p-4 md:p-6">
+      <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-xl font-extrabold text-text-primary">
             Text Shortcuts
           </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
-            Type a shortcut in any player chat and it expands into the full
-            text — each shortcut can fire on the key alone or after a space,
-            your choice per shortcut — e.g.{" "}
-            <code className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[12px] text-gold">
-              ty
-            </code>{" "}
-            → “Thank you!”. Every staff member can use the enabled shortcuts;
-            only managers can change them here.
+          <p className="mt-1 text-[12.5px] text-text-muted">
+            {localShortcuts.length} shortcut{localShortcuts.length === 1 ? "" : "s"} · type the key in chat and it expands into the full text.
           </p>
         </div>
         {!showForm && (
@@ -371,16 +366,21 @@ export default function ShortcutsManager({
       </section>
       )}
 
-      {/* Search + list */}
-      <div className="mt-6">
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search shortcuts…"
-          aria-label="Search shortcuts"
-          className="admin-focus w-full rounded-full border border-surface-border bg-surface-input px-4 py-2.5 text-[13px] text-text-primary placeholder:text-text-muted"
-        />
+      {/* Search + compact table */}
+      <div className="mt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search key, text or category…"
+            aria-label="Search shortcuts"
+            className="admin-focus min-w-[220px] flex-1 rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted sm:max-w-sm"
+          />
+          <span className="text-[12px] text-text-muted">
+            {filtered.length} of {localShortcuts.length}
+          </span>
+        </div>
         {filtered.length === 0 ? (
           <p className="mt-6 text-center text-[13px] text-text-muted">
             {shortcuts.length === 0
@@ -388,80 +388,202 @@ export default function ShortcutsManager({
               : "No shortcuts match your search."}
           </p>
         ) : (
-          <ul className="mt-3 space-y-2">
-            {filtered.map((s) => (
-              <li
-                key={s.id}
-                className={cn(
-                  "rounded-2xl border border-surface-border bg-surface-card px-4 py-3",
-                  !s.isEnabled && "opacity-55",
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <code className="mt-0.5 shrink-0 rounded-md bg-gold/15 px-2 py-1 font-mono text-[12.5px] font-bold text-gold">
-                    {s.key}
-                  </code>
-                  <span className="mt-1 shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-[10.5px] font-bold text-text-muted">
-                    {s.triggerMode === "space" ? "key + space" : "instant"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {s.expansion.split(/^%%%$/m).length > 1 ? (
-                      <div className="space-y-1.5">
-                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-gold">
-                          {s.expansion.split(/^%%%$/m).length} replies · random
+          <div className="admin-thin-scroll mt-3 overflow-x-auto rounded-xl border border-surface-border bg-surface-card">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-surface-border bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                  <th scope="col" className="px-3 py-2.5">Key</th>
+                  <th scope="col" className="px-3 py-2.5">Trigger</th>
+                  <th scope="col" className="px-3 py-2.5">Text</th>
+                  <th scope="col" className="px-3 py-2.5">Category</th>
+                  <th scope="col" className="px-3 py-2.5">Status</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((s) => {
+                  const variants = s.expansion.split(/^%%%$/m);
+                  const preview = variants[0].replace(/\s+/g, " ").trim();
+                  return (
+                    <tr
+                      key={s.id}
+                      className={cn(
+                        "border-b border-surface-border/60 transition last:border-0 hover:bg-surface-elevated/40",
+                        !s.isEnabled && "opacity-50",
+                      )}
+                    >
+                      <td className="whitespace-nowrap px-3 py-2 align-middle">
+                        <code className="rounded-md bg-gold/15 px-2 py-1 font-mono text-[12.5px] font-bold text-gold">
+                          {s.key}
+                        </code>
+                        {s.pinned && (
+                          <span className="ml-1.5 rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-gold">
+                            Pinned
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 align-middle">
+                        <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+                          {s.triggerMode === "space" ? "Key + space" : "Instant"}
                         </span>
-                        {s.expansion.split(/^%%%$/m).map((reply, i) => (
-                          <p key={i} className="whitespace-pre-wrap rounded-lg bg-surface-elevated/60 px-2.5 py-1.5 text-[13px] leading-relaxed text-text-primary">
-                            {reply.replace(/^\n|\n$/g, "")}
-                          </p>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text-primary">
-                        {s.expansion}
-                      </p>
-                    )}
-                    {s.description && (
-                      <p className="mt-0.5 text-[11.5px] text-text-muted">
-                        {s.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-center gap-2 pl-1">
-                  <button
-                    type="button"
-                    onClick={() => toggle(s)}
-                    aria-pressed={s.isEnabled}
-                    className={cn(
-                      "admin-focus rounded-full px-2.5 py-1 text-[11.5px] font-bold",
-                      s.isEnabled
-                        ? "bg-emerald-500/15 text-emerald-400"
-                        : "bg-surface-elevated text-text-muted",
-                    )}
-                  >
-                    {s.isEnabled ? "Enabled" : "Disabled"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(s)}
-                    className="admin-focus rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-text-secondary hover:text-text-primary"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(s)}
-                    className="admin-focus rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-red-400 hover:text-red-300"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                        {s.autoSend && (
+                          <span className="ml-1.5 rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+                            Auto-send
+                          </span>
+                        )}
+                      </td>
+                      <td className="max-w-[420px] px-3 py-2 align-middle">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-[13px] text-text-primary" title={preview}>
+                            {preview}
+                          </span>
+                          {variants.length > 1 && (
+                            <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-gold">
+                              {variants.length} replies
+                            </span>
+                          )}
+                        </div>
+                        {s.description && (
+                          <p className="truncate text-[11px] text-text-muted">{s.description}</p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 align-middle text-[12.5px] text-text-secondary">
+                        {s.category || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 align-middle">
+                        <button
+                          type="button"
+                          onClick={() => toggle(s)}
+                          aria-pressed={s.isEnabled}
+                          aria-label={`${s.isEnabled ? "Disable" : "Enable"} shortcut ${s.key}`}
+                          className={cn(
+                            "admin-focus inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold",
+                            s.isEnabled
+                              ? "bg-emerald-500/15 text-emerald-400"
+                              : "bg-surface-elevated text-text-muted",
+                          )}
+                        >
+                          <span className={cn("h-1.5 w-1.5 rounded-full", s.isEnabled ? "bg-emerald-400" : "bg-text-muted")} />
+                          {s.isEnabled ? "Enabled" : "Disabled"}
+                        </button>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right align-middle">
+                        <button
+                          type="button"
+                          onClick={() => setViewing(s)}
+                          className="admin-focus rounded-md px-2 py-1 text-[12px] font-semibold text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(s)}
+                          className="admin-focus rounded-md px-2 py-1 text-[12px] font-semibold text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(s)}
+                          className="admin-focus rounded-md px-2 py-1 text-[12px] font-semibold text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
+
+      {/* View shortcut (full exact text) */}
+      {viewing && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Shortcut ${viewing.key}`}
+          onClick={() => setViewing(null)}
+        >
+          <div
+            className="admin-thin-scroll max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-surface-border bg-surface-card p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="rounded-md bg-gold/15 px-2 py-1 font-mono text-[13px] font-bold text-gold">
+                  {viewing.key}
+                </code>
+                <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+                  {viewing.triggerMode === "space" ? "Key + space" : "Instant"}
+                </span>
+                {viewing.category && (
+                  <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+                    {viewing.category}
+                  </span>
+                )}
+                {viewing.pinned && (
+                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">Pinned</span>
+                )}
+                {viewing.autoSend && (
+                  <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-semibold text-text-secondary">Auto-send</span>
+                )}
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", viewing.isEnabled ? "bg-emerald-500/15 text-emerald-400" : "bg-surface-elevated text-text-muted")}>
+                  {viewing.isEnabled ? "Enabled" : "Disabled"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewing(null)}
+                aria-label="Close"
+                className="admin-focus rounded-md px-2 py-1 text-[14px] text-text-muted hover:text-text-primary"
+              >
+                ✕
+              </button>
+            </div>
+            {viewing.description && (
+              <p className="mt-2 text-[12px] text-text-muted">{viewing.description}</p>
+            )}
+            <div className="mt-3 space-y-2">
+              {viewing.expansion.split(/^%%%$/m).map((reply, i, all) => (
+                <div key={i}>
+                  {all.length > 1 && (
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                      Reply {i + 1} of {all.length} · random
+                    </p>
+                  )}
+                  <p className="whitespace-pre-wrap rounded-lg bg-surface-elevated/60 px-3 py-2.5 text-[13px] leading-relaxed text-text-primary">
+                    {reply.replace(/^\n|\n$/g, "")}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewing;
+                  setViewing(null);
+                  startEdit(target);
+                }}
+                className="admin-focus rounded-lg bg-gold px-4 py-2 text-[13px] font-bold text-navy hover:opacity-90"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewing(null)}
+                className="admin-focus rounded-lg border border-surface-border px-4 py-2 text-[13px] font-semibold text-text-secondary hover:text-text-primary"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete confirmation (small popup, Build 44 pattern) */}
       {pendingDelete && (
