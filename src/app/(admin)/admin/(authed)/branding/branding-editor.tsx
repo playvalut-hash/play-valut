@@ -211,16 +211,12 @@ export default function BrandingEditor({
 
   async function onPickThemeColor(next: string) {
     const previous = themeColorId;
-    const previousBubble = bubbleColorId;
     // Instant preview: the whole admin page (and the live preview
     // card) recolours now; open player/admin tabs follow via
-    // realtime. If the bubble colour was just following the old
-    // theme, it follows the new one too — an explicitly different
-    // bubble colour is left alone.
+    // realtime. Theme and chat bubble colours are independent:
+    // changing the theme never touches the bubble colour.
     setThemeColorId(next);
     applyThemeColor(next);
-    const bubbleFollows = previousBubble === previous;
-    if (bubbleFollows) setBubbleColorId(next);
     setError(null);
     try {
       const res = await updateThemeColor(admin.id, next);
@@ -228,18 +224,12 @@ export default function BrandingEditor({
         setError(res.error);
         setThemeColorId(previous);
         applyThemeColor(previous);
-        if (bubbleFollows) setBubbleColorId(previousBubble);
         return;
-      }
-      if (bubbleFollows && next !== previousBubble) {
-        const bubbleRes = await updateChatBubbleColor(admin.id, next);
-        if (!bubbleRes.ok) setBubbleColorId(previousBubble);
       }
     } catch {
       setError("Could not save theme colour");
       setThemeColorId(previous);
       applyThemeColor(previous);
-      if (bubbleFollows) setBubbleColorId(previousBubble);
     }
   }
 
