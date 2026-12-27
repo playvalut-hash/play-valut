@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyAuthError, fullName, validateSignup } from "../auth-form";
+import { friendlyAuthError, friendlyOtpError, fullName, normalizeOtpCode, validateOtpCode, validateSignup } from "../auth-form";
 
 const good = {
   firstName: "Ali",
@@ -61,5 +61,24 @@ describe("friendlyAuthError", () => {
     expect(friendlyAuthError("Invalid login credentials", "signin")).toContain(
       "Invalid email or password",
     );
+  });
+});
+
+describe("email OTP code", () => {
+  it("keeps only 6 digits", () => {
+    expect(normalizeOtpCode("12 34-56 78")).toBe("123456");
+    expect(normalizeOtpCode("abc")).toBe("");
+  });
+  it("validates code plainly", () => {
+    expect(validateOtpCode("")).toContain("6-digit");
+    expect(validateOtpCode("123")).toContain("6 digits");
+    expect(validateOtpCode("123456")).toBeNull();
+  });
+  it("explains wrong and expired codes", () => {
+    expect(friendlyOtpError("Token has expired")).toContain("expired");
+    expect(friendlyOtpError("Invalid token")).toContain("not correct");
+  });
+  it("email-not-confirmed points to the code, not a link", () => {
+    expect(friendlyAuthError("Email not confirmed", "signin")).toContain("6-digit code");
   });
 });

@@ -7,7 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
 import {
   friendlyAuthError,
+  friendlyOtpError,
   fullName,
+  normalizeOtpCode,
+  validateOtpCode,
   validateSignup,
   type AuthMode,
   type SignupErrors,
@@ -52,7 +55,12 @@ export default function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SignupErrors>({});
-  const [busy, setBusy] = useState<null | "email" | "google" | "guest">(null);
+  const [busy, setBusy] = useState<null | "email" | "google" | "guest" | "verify" | "resend">(null);
+  // Email-code step: after Create account (confirmation on) the same
+  // page asks for the 6-digit code instead of a confirmation link.
+  const [otpEmail, setOtpEmail] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
   const loading = busy !== null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
@@ -84,6 +92,11 @@ export default function LoginForm({
       });
       if (signInError) {
         setError(friendlyAuthError(signInError.message, "signin"));
+        if (signInError.message.toLowerCase().includes("email not confirmed")) {
+          setOtpEmail(email.trim());
+          setOtpCode("");
+          setOtpError(null);
+        }
         return;
       }
       router.push("/app");
@@ -145,14 +158,78 @@ export default function LoginForm({
         router.refresh();
         return;
       }
-      setNotice(
-        "Account created! Check your email and tap the confirmation link, then sign in.",
-      );
-      setMode("signin");
-      setPassword("");
-      setConfirmPassword("");
+      // Confirmation is on: stay on this page and ask for the
+      // 6-digit code from the email (template must show {{ .Token }}).
+      setOtpEmail(email.trim());
+      setOtpCode("");
+      setOtpError(null);
+      setNotice(`We sent a 6-digit code to ${email.trim()}. Enter it below to verify your account.`);
     } catch {
       setError("Could not create your account. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleVerifyOtp(codeOverride?: string) {
+    if (busy || !otpEmail) return;
+    const code = normalizeOtpCode(codeOverride ?? otpCode);
+    const problem = validateOtpCode(code);
+    setOtpError(problem);
+    if (problem) return;
+    setError(null);
+    setBusy("verify");
+    try {
+      const supabase = createClient();
+      // Signup confirmations verify as type "signup"; some projects
+      // issue the same code as type "email" — accept either.
+      let result = await supabase.auth.verifyOtp({ email: otpEmail, token: code, type: "signup" });
+      if (result.error) {
+        const retry = await supabase.auth.verifyOtp({ email: otpEmail, token: code, type: "email" });
+        if (!retry.error) result = retry;
+      }
+      if (result.error) {
+        setOtpError(friendlyOtpError(result.error.message));
+        return;
+      }
+      if (!result.data.session && password) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: otpEmail, password });
+        if (signInError) {
+          setMode("signin");
+          setOtpEmail(null);
+          setNotice("Email verified! Sign in with your email and password.");
+          return;
+        }
+      }
+      router.push("/app");
+      router.refresh();
+    } catch {
+      setOtpError("Could not verify the code. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleResendOtp() {
+    if (busy || !otpEmail) return;
+    setOtpError(null);
+    setError(null);
+    setBusy("resend");
+    try {
+      const supabase = createClient();
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: otpEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (resendError) {
+        setOtpError(friendlyOtpError(resendError.message));
+        return;
+      }
+      setOtpCode("");
+      setNotice(`A new 6-digit code was sent to ${otpEmail}.`);
+    } catch {
+      setOtpError("Could not resend the code. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -225,15 +302,18 @@ export default function LoginForm({
           Play<span className="text-gold">Vault</span>
         </div>
         <h1 className="mt-6 text-center text-[26px] font-extrabold leading-tight" style={{ fontFamily: "var(--font-display)", color: "#eef2f7" }}>
-          {isSignup ? "Create your account" : branding.signin_heading || "Welcome back"}
+          {otpEmail ? "Verify your email" : isSignup ? "Create your account" : branding.signin_heading || "Welcome back"}
         </h1>
         <p className="mt-2 text-center text-[14px] leading-relaxed" style={{ color: "#a7b2c3" }}>
-          {isSignup
-            ? "Join PlayVault to get your game accounts, bonuses and instant support."
-            : branding.signin_subtext || "Sign in to continue to your games and support chat."}
+          {otpEmail
+            ? `Enter the 6-digit code sent to ${otpEmail}.`
+            : isSignup
+              ? "Join PlayVault to get your game accounts, bonuses and instant support."
+              : branding.signin_subtext || "Sign in to continue to your games and support chat."}
         </p>
 
         {/* Mode toggle */}
+        {!otpEmail && (
         <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl border p-1" style={{ background: "#0c1424", borderColor: "#232c3e" }} role="tablist" aria-label="Sign in or create account">
           {(
             [
@@ -259,10 +339,67 @@ export default function LoginForm({
             </button>
           ))}
         </div>
+        )}
 
         {notice && <div role="status" className="mt-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold">{notice}</div>}
         {error && <div role="alert" className="mt-5 rounded-xl border border-[#ff6b5e]/40 bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#ff6b5e]">{error}</div>}
 
+
+        {otpEmail ? (
+          <form
+            className="mt-6 space-y-4"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); void handleVerifyOtp(); }}
+          >
+            <div>
+              <label htmlFor="otp-code" className={labelCls} style={labelStyle}>Verification code</label>
+              <div className={inputWrap} style={inputStyle}>
+                <input
+                  id="otp-code"
+                  type="text"
+                  value={otpCode}
+                  onChange={(e) => {
+                    const next = normalizeOtpCode(e.target.value);
+                    setOtpCode(next);
+                    setOtpError(null);
+                    if (next.length === 6) void handleVerifyOtp(next);
+                  }}
+                  placeholder="123456"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  autoFocus
+                  aria-invalid={!!otpError}
+                  aria-describedby={otpError ? "err-otp" : undefined}
+                  className="w-full min-w-0 bg-transparent text-center text-[24px] font-bold tracking-[0.45em] outline-none placeholder:text-[#6d7a8f]"
+                  style={{ color: "#eef2f7" }}
+                />
+              </div>
+              <FieldError id="err-otp" message={otpError ?? undefined} />
+              <p className="mt-2 text-center text-[13px]" style={{ color: "#a7b2c3" }}>
+                Didn&apos;t get the code? Check spam, or resend below.
+              </p>
+            </div>
+            <button type="submit" disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-bold transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ background: "#d4af37", color: "#241a02" }}>
+              {busy === "verify" ? "Verifying…" : "Verify code"}
+            </button>
+            <button type="button" onClick={() => void handleResendOtp()} disabled={loading}
+              className="w-full rounded-2xl border py-3 text-[14px] font-semibold transition hover:border-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ borderColor: "#232c3e", color: "#eef2f7" }}>
+              {busy === "resend" ? "Sending new code…" : "Resend code"}
+            </button>
+            <p className="text-center text-[14px]" style={{ color: "#a7b2c3" }}>
+              Wrong email?{" "}
+              <button type="button" disabled={loading}
+                onClick={() => { setOtpEmail(null); setOtpCode(""); setOtpError(null); setNotice(null); setError(null); }}
+                className="font-bold text-gold hover:underline disabled:opacity-60">
+                Go back
+              </button>
+            </p>
+          </form>
+        ) : (
+        <>
         <button type="button" onClick={handleGoogle} disabled={loading}
           className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-[15px] font-bold text-[#1f2937] shadow transition hover:bg-[#f3f4f6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
           <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Google">
@@ -403,6 +540,8 @@ export default function LoginForm({
         <p className="mt-6 text-center text-[12px] leading-relaxed" style={{ color: "#6d7a8f" }}>
           By continuing you agree to our <Link href="/terms" className="underline hover:text-gold">Terms</Link> and <Link href="/privacy" className="underline hover:text-gold">Privacy Policy</Link>.
         </p>
+        </>
+        )}
       </main>
     </div>
   );

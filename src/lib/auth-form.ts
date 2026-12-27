@@ -44,7 +44,7 @@ export function friendlyAuthError(message: string, mode: AuthMode): string {
   if (m.includes("invalid login credentials"))
     return "Invalid email or password. Please try again.";
   if (m.includes("email not confirmed"))
-    return "Please confirm your email first — check your inbox for the confirmation link.";
+    return "Please verify your email first — enter the 6-digit code we sent you.";
   if (m.includes("password") && (m.includes("weak") || m.includes("short") || m.includes("least")))
     return "Password is too weak. Use at least 6 characters.";
   if (m.includes("invalid email") || m.includes("unable to validate email"))
@@ -54,4 +54,27 @@ export function friendlyAuthError(message: string, mode: AuthMode): string {
   return mode === "signup"
     ? "Could not create your account. Please try again."
     : "Could not sign you in. Please try again.";
+}
+
+/** Keep only digits, max 6 — the email verification code. */
+export function normalizeOtpCode(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 6);
+}
+
+export function validateOtpCode(value: string): string | null {
+  const code = normalizeOtpCode(value);
+  if (!code) return "Enter the 6-digit code from your email.";
+  if (code.length !== 6) return "The code must be 6 digits.";
+  return null;
+}
+
+/** Plain language for OTP verify / resend failures. */
+export function friendlyOtpError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("expired")) return "That code has expired. Tap Resend code for a new one.";
+  if (m.includes("invalid") || m.includes("token") || m.includes("otp"))
+    return "That code is not correct. Check your email and try again.";
+  if (m.includes("rate limit") || m.includes("too many") || m.includes("security purposes"))
+    return "Too many attempts. Please wait a minute and try again.";
+  return "Could not verify the code. Please try again.";
 }

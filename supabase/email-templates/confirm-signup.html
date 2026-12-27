@@ -1,0 +1,9 @@
+<!-- Supabase Dashboard -> Authentication -> Email Templates -> Confirm signup
+     Subject: Your PlayVault verification code
+     Paste the HTML below. {{ .Token }} is the 6-digit code.
+     Without {{ .Token }} in the template, the email only has a link
+     and no code will appear. -->
+<h2>Verify your PlayVault account</h2>
+<p>Welcome to PlayVault! Enter this 6-digit code on the sign-up page to verify your email:</p>
+<p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:24px 0;">{{ .Token }}</p>
+<p>This code expires soon. If you did not create a PlayVault account, ignore this email.</p>
