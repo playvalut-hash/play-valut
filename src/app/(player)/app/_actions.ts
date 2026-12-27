@@ -763,13 +763,6 @@ export async function sendChatMessage(
       }
       break;
     }
-    case "cashout": {
-      // No auto-flow — an agent handles it manually.
-      await insertSystemMessage(user.id, "text", {
-        text: "Got you! For cashouts I'll have one of our agents help you out personally — just a moment while I get them 👍",
-      });
-      break;
-    }
     case "silent":
     default:
       break;

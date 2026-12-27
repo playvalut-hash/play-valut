@@ -133,9 +133,24 @@ describe("chat intent matcher", () => {
     expect(matchChatIntent("shukriya, game chahiye", GAMES)).toBe("silent");
   });
 
-  it("routes cashout mentions to the cashout intent (manual handling)", () => {
-    expect(matchChatIntent("paisa nikalna hai", GAMES)).toBe("cashout");
-    expect(matchChatIntent("I want to withdraw", GAMES)).toBe("cashout");
+  it("cashout mentions trigger NOTHING automatic (agent deals personally)", () => {
+    // User rule 2026-12-27: cashout / rules / how much — no auto
+    // reply, no payment card, no rules. Always silent.
+    expect(matchChatIntent("how much cashout rules", GAMES)).toBe("silent");
+    expect(matchChatIntent("cashout", GAMES)).toBe("silent");
+    expect(matchChatIntent("cash out rules?", GAMES)).toBe("silent");
+    expect(matchChatIntent("paisa nikalna hai", GAMES)).toBe("silent");
+    expect(matchChatIntent("I want to withdraw", GAMES)).toBe("silent");
+    expect(matchChatIntent("redeem karna hai", GAMES)).toBe("silent");
+    // Even mixed with other triggers, cashout wins — no pay list.
+    expect(matchChatIntent("deposit ke baad cashout kaise hoga", GAMES)).toBe(
+      "silent",
+    );
+    expect(matchChatIntent("hi, cashout rules batao", GAMES)).toBe("silent");
+    expect(matchChatIntent("thank you, cashout?", GAMES)).toBe("silent");
+    // Explicit deposit intent still works on its own.
+    expect(matchChatIntent("deposit karna hai", GAMES)).toBe("deposit");
+    expect(matchChatIntent("how much deposit?", GAMES)).toBe("deposit");
   });
 
   it("stays silent on anything else", () => {

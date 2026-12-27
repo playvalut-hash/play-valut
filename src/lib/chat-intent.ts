@@ -5,8 +5,11 @@
  * (e.g. "Game Vault") is ALWAYS an account request — never the games list.
  *
  * R5: unmatched messages → 'silent' (admin is still notified server-side).
- * R6: 'cashout' → no auto-flow; the message goes to the admin inbox for
- * manual handling.
+ * R6 (user rule 2026-12-27): ANY cashout mention → 'silent'. No auto
+ * reply, no payment card, no rules — an agent deals with it personally.
+ * The cashout guard runs before every other intent, so a message like
+ * "how much cashout rules" or "deposit cashout" can never trigger a
+ * pay list / payment card either.
  */
 
 export type ChatIntent =
@@ -16,7 +19,6 @@ export type ChatIntent =
   | "thanks"
   | "closing"
   | "greeting"
-  | "cashout"
   | "silent";
 
 /**
@@ -139,9 +141,14 @@ const GREETING_PATTERNS: RegExp[] = [
   /\bsup\b/,
 ];
 
-const CASHOUT_PATTERNS: RegExp[] = [
+/**
+ * Cashout guard — NOT an intent. A match forces 'silent' before any
+ * auto-reply / pay-list logic runs (see R6 above).
+ */
+const CASHOUT_GUARD_PATTERNS: RegExp[] = [
   /cash\s?out/,
-  /withdraw/,
+  /withdraw(al)?/,
+  /cash\s?back\s+(rules?|kaise|how)/,
   /paisa\s+nikal/,
   /pese\s+nikal/,
   /paise\s+nikal/,
@@ -205,6 +212,11 @@ export function matchChatIntent(
   const text = normalize(message);
   if (!text) return "silent";
 
+  // Cashout guard FIRST: nothing automatic, ever — not even when the
+  // same message also says deposit / thanks / a game name. The admin
+  // is still notified server-side and an agent replies personally.
+  if (matchesAny(text, CASHOUT_GUARD_PATTERNS)) return "silent";
+
   // IMPORTANT guard: exact game name → account request (never the games list).
   const loweredNames = gameNames.map((n) => normalize(n));
   if (loweredNames.includes(text)) return "account_request";
@@ -215,7 +227,6 @@ export function matchChatIntent(
     // the canned reply never swallows a real question (see isBareThanks).
     return isBareThanks(text) ? "thanks" : "silent";
   }
-  if (matchesAny(text, CASHOUT_PATTERNS)) return "cashout";
   if (matchesAny(text, DEPOSIT_PATTERNS)) return "deposit";
   if (matchesAny(text, GREETING_PATTERNS)) return "greeting";
   if (matchesAny(text, ACCOUNT_PATTERNS)) return "account_request";
