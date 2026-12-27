@@ -26,7 +26,7 @@ function chain(
   record: boolean,
 ) {
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "neq", "in", "order", "single", "maybeSingle", "update", "insert", "delete"]) {
+  for (const m of ["select", "eq", "neq", "in", "order", "limit", "single", "maybeSingle", "update", "insert", "delete"]) {
     q[m] = (...args: unknown[]) => {
       if (record) serviceCalls.push({ table, method: m, args });
       return q;
@@ -107,9 +107,11 @@ describe("player sibling cleanup (M4/M11)", () => {
       { data: [{ id: "juwa", name: "Juwa" }], error: null },
     ];
     serviceQueues["chat_messages"] = [
+      { data: { id: "request-1" }, error: null }, // player request
       { data: { id: "note-1" }, error: null }, // setup note
       { data: null, error: { message: "db down" } }, // card fails
       { data: [], error: null }, // note delete
+      { data: [], error: null }, // request delete
     ];
     await expect(requestGameAccount("juwa")).rejects.toThrow(
       "Could not send account card",
@@ -123,7 +125,7 @@ describe("player sibling cleanup (M4/M11)", () => {
       serviceCalls.filter(
         (c) => c.table === "chat_messages" && c.method === "delete",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
   it("generate lands the player straight in support chat", async () => {
@@ -135,12 +137,62 @@ describe("player sibling cleanup (M4/M11)", () => {
       { data: [{ id: "juwa", name: "Juwa" }], error: null },
     ];
     serviceQueues["chat_messages"] = [
+      { data: { id: "request-1" }, error: null },
       { data: { id: "note-1" }, error: null },
       { data: { id: "card-1" }, error: null },
     ];
     await expect(requestGameAccount("juwa")).rejects.toThrow(
       "REDIRECT:/app/chat",
     );
+    // Player's own request lands first, then the support reply, then
+    // the card — a proper conversation on both sides (2026-12-26).
+    const inserts = serviceCalls
+      .filter((c) => c.table === "chat_messages" && c.method === "insert")
+      .map((c) => c.args[0] as Record<string, unknown>);
+    expect(inserts).toHaveLength(3);
+    expect(inserts[0]).toMatchObject({
+      sender: "player",
+      kind: "text",
+      body: { text: "Hi, I want a Juwa account please 🙏" },
+      is_read_by_admin: false,
+      is_read_by_player: true,
+    });
+    expect(inserts[1]).toMatchObject({ sender: "system", kind: "text" });
+    expect(inserts[2]).toMatchObject({ sender: "system", kind: "account" });
+  });
+
+  it("re-selecting an existing account does not duplicate a fresh request message", async () => {
+    serverQueues["game_accounts"] = [
+      { data: { id: "acc-1", status: "active" }, error: null },
+    ];
+    serviceQueues["games"] = [
+      { data: [{ id: "juwa", name: "Juwa" }], error: null },
+    ];
+    serviceQueues["chat_messages"] = [
+      // Dedupe lookup: the same request landed seconds ago.
+      {
+        data: [
+          {
+            body: { text: "Hi, I want a Juwa account please 🙏" },
+            created_at: new Date().toISOString(),
+          },
+        ],
+        error: null,
+      },
+      { data: { id: "card-1" }, error: null }, // saved card resurfaces
+      { data: { id: "note-1" }, error: null }, // player note
+      { data: { id: "admin-note-1" }, error: null }, // admin note
+    ];
+    await expect(requestGameAccount("juwa")).rejects.toThrow(
+      "REDIRECT:/app/chat",
+    );
+    const playerInserts = serviceCalls.filter(
+      (c) =>
+        c.table === "chat_messages" &&
+        c.method === "insert" &&
+        (c.args[0] as Record<string, unknown>).sender === "player",
+    );
+    expect(playerInserts).toHaveLength(0);
   });
 
   it("a failed deposit insert removes the uploaded screenshot", async () => {

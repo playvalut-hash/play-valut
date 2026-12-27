@@ -297,13 +297,90 @@ async function broadcastAgentTyping(playerId: string): Promise<void> {
 }
 
 /**
- * Deliver an account through chat: setup note first, then the credential card.
- * Existing accounts return the saved card — never a duplicate (R1, R2).
+ * The player's own request message (2026-12-26): when a game is picked
+ * from the lobby / games chip instead of typed, the thread used to show
+ * only support messages — the player never saw their request go out and
+ * the admin saw no player message at all. This puts a real player-side
+ * message in first, so it reads like a proper conversation on both
+ * sides and the player can just keep typing after it.
  */
-async function deliverAccount(playerId: string, game: Game): Promise<void> {
+function accountRequestText(game: Game): string {
+  return `Hi, I want a ${game.name} account please 🙏`;
+}
+
+async function insertPlayerRequestMessage(
+  playerId: string,
+  game: Game,
+): Promise<{ id: string | null; error: unknown }> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("chat_messages")
+    .insert({
+      player_id: playerId,
+      sender: "player",
+      kind: "text",
+      body: { text: accountRequestText(game) },
+      is_read_by_admin: false,
+      is_read_by_player: true,
+    })
+    .select("id")
+    .single();
+  return { id: (data as { id: string } | null)?.id ?? null, error };
+}
+
+/**
+ * True when the same request message already landed moments ago —
+ * a double tap / retry on an existing account must not stack copies.
+ * Fail-soft: a lookup hiccup skips the announcement rather than
+ * risking a duplicate.
+ */
+async function recentRequestMessageExists(
+  playerId: string,
+  game: Game,
+): Promise<boolean> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("chat_messages")
+    .select("body, created_at")
+    .eq("player_id", playerId)
+    .eq("sender", "player")
+    .eq("kind", "text")
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error) return true;
+  const cutoff = Date.now() - 2 * 60 * 1000;
+  const rows = (data ?? []) as {
+    body: { text?: string } | null;
+    created_at: string;
+  }[];
+  return rows.some(
+    (r) =>
+      r.body?.text === accountRequestText(game) &&
+      new Date(r.created_at).getTime() >= cutoff,
+  );
+}
+
+/**
+ * Deliver an account through chat: player request (when the game was
+ * picked, not typed), setup note, then the credential card.
+ * Existing accounts return the saved card — never a duplicate (R1, R2).
+ * `announceRequest` is false when the player already typed the request
+ * themselves (sendChatMessage) — their message is already in thread.
+ */
+async function deliverAccount(
+  playerId: string,
+  game: Game,
+  announceRequest = false,
+): Promise<void> {
   const { accountId, status, created } = await createOrReturnAccount(playerId, game.id);
 
   if (!created) {
+    // Re-selecting a game they already have: still show their request
+    // going out (deduped against a double tap / retry), before the
+    // saved card resurfaces.
+    if (announceRequest && !(await recentRequestMessageExists(playerId, game))) {
+      await insertPlayerRequestMessage(playerId, game);
+    }
     // Account exists: surface the saved card again (well-formatted card,
     // same component as a new account — not a duplicate account, just
     // the card message at this point in the thread), then the
@@ -354,7 +431,18 @@ async function deliverAccount(playerId: string, game: Game): Promise<void> {
   // (if it landed) and the just-created account, then surfaces.
   // The !created path above needs no rollback — that account pre-existed.
   let noteId: string | null = null;
+  let requestId: string | null = null;
   try {
+    // Player's own request first (only on the created path, so a retry
+    // that returns the existing account can never duplicate it), then
+    // the support reply — a proper back-and-forth on both sides.
+    if (announceRequest) {
+      const request = await insertPlayerRequestMessage(playerId, game);
+      if (request.error || !request.id) {
+        throw new Error("Could not send account request");
+      }
+      requestId = request.id;
+    }
     const note = await insertSystemMessage(playerId, "text", {
       text: `On it! Getting your ${game.name} account ready — give me just a sec 👍`,
     });
@@ -375,6 +463,9 @@ async function deliverAccount(playerId: string, game: Game): Promise<void> {
     const service = createServiceClient();
     if (noteId) {
       await service.from("chat_messages").delete().eq("id", noteId);
+    }
+    if (requestId) {
+      await service.from("chat_messages").delete().eq("id", requestId);
     }
     await service.from("game_accounts").delete().eq("id", accountId);
     throw err;
@@ -413,7 +504,7 @@ export async function requestGameAccount(rawGameId: string): Promise<void> {
   // note + account card there — no Browse-games loop, no manual
   // Chat tap (2026-12-26).
   const userId = user.id;
-  await background(() => deliverAccount(userId, game));
+  await background(() => deliverAccount(userId, game, true));
   redirect("/app/chat");
 }
 
@@ -732,7 +823,7 @@ export async function chatPick(
     const games = await fetchActiveGames();
     const game = games.find((g) => g.id === pickId);
     if (!game) return { ok: false, error: "Unknown game." };
-    deliver = () => deliverAccount(user.id, game);
+    deliver = () => deliverAccount(user.id, game, true);
   } else {
     const methods = await fetchActiveMethods();
     const method = methods.find((m) => m.id === pickId);
