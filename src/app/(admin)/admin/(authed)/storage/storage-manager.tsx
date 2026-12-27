@@ -92,6 +92,25 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
             </div>
           )}
         </div>
+
+        <div className="mt-4 rounded-xl border border-surface-border bg-surface-card p-4">
+          <h2 className="text-sm font-bold text-text-primary">
+            Database backup
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+            One JSON file with every registered customer (name + email),
+            all game accounts, and the last 10 days of chat, deposits and
+            screenshots (signed links, valid 1 hour). Keep it somewhere
+            safe, e.g. Google Drive. Game passwords stay encrypted.
+          </p>
+          <a
+            href="/api/backup/export"
+            download
+            className="admin-focus mt-3 inline-block rounded-md bg-gold px-4 py-2 text-sm font-bold text-navy transition hover:brightness-110"
+          >
+            Download backup now
+          </a>
+        </div>
       </div>
     </div>
   );
