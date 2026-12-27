@@ -962,8 +962,26 @@ export default function DetailsPanel({
   );
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [existingBusy, setExistingBusy] = useState<string | null>(null);
-  const [existingNotice, setExistingNotice] = useState<string | null>(null);
+  const [gameMenuOpen, setGameMenuOpen] = useState(false);
+  const gameMenuRef = useRef<HTMLDivElement>(null);
+  // Close the custom game picker on outside click / Escape.
+  useEffect(() => {
+    if (!gameMenuOpen) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!gameMenuRef.current?.contains(e.target as Node)) {
+        setGameMenuOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setGameMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [gameMenuOpen]);
   // Only games the player does NOT already have can be created (Build 62).
   const creatableGames = games.filter(
     (g) => !detail.accounts.some((a) => a.gameId === g.id),
@@ -971,20 +989,11 @@ export default function DetailsPanel({
   const effectiveGame = creatableGames.some((g) => g.id === selectedGame)
     ? selectedGame
     : (creatableGames[0]?.id ?? "");
-  // Owned games stay SELECTABLE in the dropdown (2026-12-26 fix): the
-  // option used to be disabled, so picking "Juwa 777 — already has
-  // account" did nothing and no View ever appeared. Selecting one now
-  // surfaces View + Resend for that exact account right under the
-  // dropdown; Create only ever acts on a creatable game.
-  const selectedOwnedAccount =
-    detail.accounts.find(
-      (a) => a.gameId === selectedGame && !a.id.startsWith("optimistic-"),
-    ) ?? null;
-  const dropdownGame = games.some((g) => g.id === selectedGame)
-    ? selectedGame
-    : effectiveGame;
+  const effectiveGameName =
+    games.find((g) => g.id === effectiveGame)?.name ?? "Select a game";
 
   function viewExistingAccount(accountId: string) {
+    setGameMenuOpen(false);
     window.dispatchEvent(new CustomEvent("pv:open-accounts"));
     window.dispatchEvent(
       new CustomEvent("pv:view-account", { detail: accountId }),
@@ -992,23 +1001,6 @@ export default function DetailsPanel({
     window.dispatchEvent(
       new CustomEvent("pv:jump-account", { detail: accountId }),
     );
-  }
-
-  async function resendExistingAccount(a: AdminAccountView) {
-    setExistingBusy(a.id);
-    setExistingNotice(null);
-    setCreateError(null);
-    try {
-      const res = await resendGameAccountCard(admin.id, a.id);
-      if (res.ok) {
-        setExistingNotice(`${a.gameName} account card sent again.`);
-        void onMutated?.();
-      } else {
-        setCreateError(res.error ?? "Could not send account card");
-      }
-    } finally {
-      setExistingBusy(null);
-    }
   }
   // Portal reset needs the super admin role or the password_reset
   // grant; game account passwords any admin can already edit.
@@ -1464,78 +1456,101 @@ export default function DetailsPanel({
 
       {/* Create game account — minimized by default */}
       <Collapsible title="Create game account">
-        {creatableGames.length === 0 ? (
-          <>
-            <p className="text-[12px] leading-relaxed text-text-muted">
-              This player already has an account for every game.
-            </p>
-            <div className="mt-2 space-y-1.5">
-              {detail.accounts
-                .filter((a) => !a.id.startsWith("optimistic-"))
-                .map((a) => (
-                  <div
-                    key={a.id}
-                    className="flex items-center gap-2 rounded-lg border border-surface-border bg-navy px-3 py-2"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
-                      {a.gameName}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => viewExistingAccount(a.id)}
-                      className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      disabled={existingBusy === a.id}
-                      onClick={() => void resendExistingAccount(a)}
-                      className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-40"
-                    >
-                      {existingBusy === a.id ? "Sending…" : "Resend"}
-                    </button>
-                  </div>
-                ))}
-              {existingNotice && (
-                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[12px] text-emerald-300">
-                  {existingNotice}
-                </p>
-              )}
-              {createError && (
-                <p role="alert" className="text-[12px] font-medium text-red-400">
-                  {createError}
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex gap-2">
-              <select
-                value={dropdownGame}
-                onChange={(e) => setSelectedGame(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-[14px] text-text-primary"
+        {/* Custom game picker (2026-12-26 correction): a native
+            <select> cannot hold a button inside an <option>, and the
+            View/Resend row under the dropdown duplicated the list.
+            Owned games now carry a small View button INSIDE their
+            dropdown row; there is no row below the dropdown. Owned
+            games are not create-selectable; Resend stays on the
+            account card's Actions menu. */}
+        <div className="flex gap-2">
+          <div ref={gameMenuRef} className="relative min-w-0 flex-1">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={gameMenuOpen}
+              onClick={() => setGameMenuOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-left text-[14px] text-text-primary hover:border-gold/50"
+            >
+              <span className="min-w-0 truncate">
+                {creatableGames.length === 0
+                  ? "All games — already has account"
+                  : effectiveGameName}
+              </span>
+              <ChevronDownIcon
+                className={cn(
+                  "h-4 w-4 shrink-0 text-text-muted transition-transform",
+                  gameMenuOpen && "rotate-180",
+                )}
+              />
+            </button>
+            {gameMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Games"
+                className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-surface-border bg-navy py-1 shadow-xl"
               >
-                {/* Every active game shows here (DB-driven, so a newly
-                    added active game appears automatically). Games the
-                    player already has are labelled, NOT disabled:
-                    selecting one shows View + Resend for the existing
-                    account below instead of doing nothing. */}
                 {games.map((g) => {
-                  const owned = detail.accounts.some(
-                    (a) => a.gameId === g.id,
+                  const ownedAccount =
+                    detail.accounts.find(
+                      (a) =>
+                        a.gameId === g.id && !a.id.startsWith("optimistic-"),
+                    ) ?? null;
+                  const creatingAccount = detail.accounts.some(
+                    (a) => a.gameId === g.id && a.id.startsWith("optimistic-"),
                   );
+                  if (ownedAccount || creatingAccount) {
+                    return (
+                      <div
+                        key={g.id}
+                        className="flex items-center gap-2 px-3 py-2 text-[13px] text-text-muted"
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {g.name} — already has account
+                        </span>
+                        {ownedAccount ? (
+                          <button
+                            type="button"
+                            onClick={() => viewExistingAccount(ownedAccount.id)}
+                            className="shrink-0 rounded-md border border-surface-border px-2 py-0.5 text-[11px] font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
+                          >
+                            View
+                          </button>
+                        ) : (
+                          <span className="shrink-0 text-[11px] font-semibold">
+                            Creating…
+                          </span>
+                        )}
+                      </div>
+                    );
+                  }
                   return (
-                    <option key={g.id} value={g.id}>
-                      {owned ? `${g.name} — already has account` : g.name}
-                    </option>
+                    <button
+                      key={g.id}
+                      type="button"
+                      role="option"
+                      aria-selected={g.id === effectiveGame}
+                      onClick={() => {
+                        setSelectedGame(g.id);
+                        setGameMenuOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center px-3 py-2 text-left text-[13px] hover:bg-gold/10",
+                        g.id === effectiveGame
+                          ? "font-semibold text-gold"
+                          : "text-text-primary",
+                      )}
+                    >
+                      <span className="min-w-0 truncate">{g.name}</span>
+                    </button>
                   );
                 })}
-              </select>
+              </div>
+            )}
+          </div>
               <button
                 type="button"
-                disabled={creating || !effectiveGame || !!selectedOwnedAccount}
+                disabled={creating || !effectiveGame}
                 onClick={async () => {
                   const gameId = effectiveGame;
                   const game = games.find((g) => g.id === gameId);
@@ -1595,115 +1610,23 @@ export default function DetailsPanel({
               >
                 {creating ? "…" : "Create"}
               </button>
-            </div>
-
-            {selectedOwnedAccount && (
-              <div className="mt-2 flex items-center gap-2 rounded-lg border border-gold/40 bg-gold/5 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
-                  {selectedOwnedAccount.gameName} — already has account
-                  <span className="ml-2 font-mono text-[12px] font-normal text-text-muted">
-                    {selectedOwnedAccount.username}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => viewExistingAccount(selectedOwnedAccount.id)}
-                  className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
-                >
-                  View
-                </button>
-                <button
-                  type="button"
-                  disabled={existingBusy === selectedOwnedAccount.id}
-                  onClick={() => void resendExistingAccount(selectedOwnedAccount)}
-                  className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-40"
-                >
-                  {existingBusy === selectedOwnedAccount.id ? "Sending…" : "Resend"}
-                </button>
-              </div>
-            )}
-
-            {/* Already-owned games (2026-12-26): View jumps straight to
-                the existing account card (section opens, card expands,
-                chat card highlights) and Resend sends that same card
-                again — no closing Create and hunting in Accounts. */}
-            {detail.accounts.filter((a) => !a.id.startsWith("optimistic-")).length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                  Already has account
-                </p>
-                {detail.accounts
-                  .filter((a) => !a.id.startsWith("optimistic-"))
-                  .map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-center gap-2 rounded-lg border border-surface-border bg-navy px-3 py-2"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
-                        {a.gameName}
-                        <span className="ml-2 font-mono text-[12px] font-normal text-text-muted">
-                          {a.username}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.dispatchEvent(new CustomEvent("pv:open-accounts"));
-                          window.dispatchEvent(
-                            new CustomEvent("pv:view-account", { detail: a.id }),
-                          );
-                          window.dispatchEvent(
-                            new CustomEvent("pv:jump-account", { detail: a.id }),
-                          );
-                        }}
-                        className="rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-gold"
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        disabled={existingBusy === a.id}
-                        onClick={async () => {
-                          setExistingBusy(a.id);
-                          setExistingNotice(null);
-                          setCreateError(null);
-                          try {
-                            const res = await resendGameAccountCard(admin.id, a.id);
-                            if (res.ok) {
-                              setExistingNotice(`${a.gameName} account card sent again.`);
-                              void onMutated?.();
-                            } else {
-                              setCreateError(res.error ?? "Could not send account card");
-                            }
-                          } finally {
-                            setExistingBusy(null);
-                          }
-                        }}
-                        className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy hover:opacity-90 disabled:opacity-40"
-                      >
-                        {existingBusy === a.id ? "Sending…" : "Resend"}
-                      </button>
-                    </div>
-                  ))}
-                {existingNotice && (
-                  <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[12px] text-emerald-300">
-                    {existingNotice}
-                  </p>
-                )}
-              </div>
-            )}
-            {createError && (
-              <p role="alert" className="mt-2 text-[12px] font-medium text-red-400">
-                {createError}
-              </p>
-            )}
-            <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-              Generates the username &amp; password and sends the login to the player as a
-              card in this chat. Once the account is ready on the game, verify it from
-              that card — the player then gets the “account ready” message.
-            </p>
-          </>
+        </div>
+        {creatableGames.length === 0 && (
+          <p className="mt-2 text-[12px] leading-relaxed text-text-muted">
+            This player already has an account for every game. Open the
+            list and tap View on a game to jump to that account.
+          </p>
         )}
+        {createError && (
+          <p role="alert" className="mt-2 text-[12px] font-medium text-red-400">
+            {createError}
+          </p>
+        )}
+        <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
+          Generates the username &amp; password and sends the login to the player as a
+          card in this chat. Once the account is ready on the game, verify it from
+          that card — the player then gets the “account ready” message.
+        </p>
       </Collapsible>
 
       {/* Moderation — permission-gated (Build 43) */}
