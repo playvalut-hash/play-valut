@@ -15,6 +15,8 @@
 
 import { useEffect, useState } from "react";
 
+import { shouldShowNotifyBanner } from "@/lib/notify-banner";
+
 import {
   reportNotifyState,
   savePushSubscriptionAction,
@@ -32,7 +34,42 @@ declare global {
 }
 
 const DISMISS_KEY = "pv-notify-banner-dismissed-at";
-const DISMISS_DAYS = 3;
+const GRANTED_KEY = "pv-notify-granted";
+
+/** Any stored dismissal counts forever — the X survives sessions. */
+function bannerDismissed(): boolean {
+  try {
+    return localStorage.getItem(DISMISS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function grantSeen(): boolean {
+  try {
+    return localStorage.getItem(GRANTED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function markGranted() {
+  try {
+    localStorage.setItem(GRANTED_KEY, String(Date.now()));
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+  } catch {
+    /* private mode — live permission check still hides the banner */
+  }
+}
+
+function bannerAllowed(): boolean {
+  return shouldShowNotifyBanner({
+    permission: permissionNow(),
+    installed: isInstalled(),
+    dismissed: bannerDismissed(),
+    grantedSeen: grantSeen(),
+  });
+}
 
 function isInstalled(): boolean {
   if (typeof window === "undefined") return false;
@@ -112,6 +149,7 @@ export async function requestNotifyPermission(): Promise<{
       event: result === "granted" ? "granted" : result === "denied" ? "denied" : undefined,
     }).catch(() => {});
     if (result === "granted") {
+      markGranted();
       await subscribePush();
       return { ok: true };
     }
@@ -166,9 +204,9 @@ export async function promptInstall(): Promise<{ ok: boolean; error?: string }> 
 
 export default function NotifySetup() {
   const [showBanner, setShowBanner] = useState(false);
-  const [canInstall, setCanInstall] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,16 +215,10 @@ export default function NotifySetup() {
       e.preventDefault();
       window.__pvInstallPrompt = e as BeforeInstallPromptEvent;
       if (cancelled) return;
-      setCanInstall(true);
       // Install prompt often arrives after first paint — surface the
-      // banner then too, unless recently dismissed or installed.
-      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
-      if (
-        !isInstalled() &&
-        Date.now() - dismissedAt >= DISMISS_DAYS * 24 * 60 * 60 * 1000
-      ) {
-        setShowBanner(true);
-      }
+      // banner then too, but never after a grant or a dismissal.
+      // (This event re-firing on every screen was the repeat bug.)
+      if (bannerAllowed()) setShowBanner(true);
     };
     const onInstalled = () => {
       window.__pvInstallPrompt = null;
@@ -194,7 +226,6 @@ export default function NotifySetup() {
         () => {},
       );
       if (!cancelled) {
-        setCanInstall(false);
         setShowBanner(false);
       }
     };
@@ -211,6 +242,7 @@ export default function NotifySetup() {
       }
       const permission = permissionNow();
       const installed = isInstalled();
+      if (permission === "granted") markGranted();
       // Report current state on every app open (server dedupes).
       void reportNotifyState({
         permission: permission ?? undefined,
@@ -230,7 +262,12 @@ export default function NotifySetup() {
             void reportNotifyState({ permission: p, installed: isInstalled() }).catch(
               () => {},
             );
-            if (p === "granted") void subscribePush();
+            if (p === "granted") {
+              markGranted();
+              void subscribePush();
+              if (!cancelled) setShowBanner(false);
+            }
+            if (p === "denied" && !cancelled) setShowBanner(false);
           }
         };
       } catch {
@@ -238,13 +275,7 @@ export default function NotifySetup() {
       }
 
       if (cancelled) return;
-      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
-      const recentlyDismissed =
-        Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000;
-      const wantsNotify = permission === "default";
-      if (!recentlyDismissed && (wantsNotify || (!installed && canInstall))) {
-        setShowBanner(true);
-      }
+      if (bannerAllowed()) setShowBanner(true);
     })();
 
     return () => {
@@ -252,16 +283,17 @@ export default function NotifySetup() {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
-    // canInstall is read once for the initial banner decision; the
-    // install button also appears via the chat card / menu paths.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
   if (!showBanner) return null;
 
   const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    } catch {
+      /* still hide for this session */
+    }
     setShowBanner(false);
   };
 
@@ -280,6 +312,7 @@ export default function NotifySetup() {
             offers and support replies reach you instantly.
           </p>
           {note && <p className="mt-1.5 text-xs text-gold">{note}</p>}
+          {!done && (
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -289,6 +322,8 @@ export default function NotifySetup() {
                 const res = await requestNotifyPermission();
                 setBusy(false);
                 if (res.ok) {
+                  markGranted();
+                  setDone(true);
                   setNote("Notifications are on. Thank you!");
                   setTimeout(() => setShowBanner(false), 1600);
                 } else {
@@ -299,7 +334,7 @@ export default function NotifySetup() {
             >
               Turn on notifications
             </button>
-            {(!isInstalled() || canInstall) && (
+            {!isInstalled() && (
               <button
                 type="button"
                 disabled={busy}
@@ -316,6 +351,7 @@ export default function NotifySetup() {
               </button>
             )}
           </div>
+          )}
         </div>
         <button
           type="button"
