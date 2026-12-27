@@ -41,6 +41,28 @@ describe("site theme colours", () => {
     }
   });
 
+  it("forest is the premium dark green theme with exact palette", () => {
+    expect(isThemeColorId("forest")).toBe(true);
+    const vars = themeCssVars("forest");
+    // Exact colours: main #062B20, secondary #0B3D2E, accent #35B779.
+    expect(vars["--color-bg"]).toBe("#062b20");
+    expect(vars["--color-navy"]).toBe("#062b20");
+    expect(vars["--color-card"]).toContain("11, 61, 46"); // #0B3D2E
+    expect(vars["--color-surface-card"]).toContain("11, 61, 46");
+    expect(vars["--color-gold"]).toBe("#35b779");
+    expect(vars["--color-gold-2"]).toBe("#35b779");
+    expect(vars["--pv-body-gradient"]).toContain("#0b3d2e");
+    // Bubble colour is independent: no bubble vars in theme output.
+    expect(Object.keys(vars).some((k) => k.includes("bubble"))).toBe(false);
+  });
+
+  it("switching away from forest resets surfaces to default navy", () => {
+    const vars = themeCssVars("gold");
+    expect(vars["--color-bg"]).toBe("#0c1424");
+    expect(vars["--color-card"]).toBe("#151a26");
+    expect(vars["--pv-body-gradient"]).toBe("none");
+  });
+
   it("css vars override the whole gold token family", () => {
     const vars = themeCssVars("blue");
     expect(vars["--color-gold"]).toBe("#2563eb");

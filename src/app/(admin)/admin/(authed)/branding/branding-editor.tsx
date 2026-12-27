@@ -358,7 +358,7 @@ export default function BrandingEditor({
                 >
                   <span
                     className="h-4 w-4 shrink-0 rounded-full border border-black/30"
-                    style={{ backgroundColor: c.main }}
+                    style={{ background: c.swatch ?? c.main }}
                   />
                   {c.label}
                   {themeColorId === c.id ? <span aria-hidden>✓</span> : null}
@@ -368,8 +368,9 @@ export default function BrandingEditor({
             <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
               Every gold accent changes to this colour on both sides —
               buttons, highlights, links, badges and active states,
-              player site and admin site. Applies instantly, saves
-              instantly. Needs migration 0044.
+              player site and admin site. Forest also turns the
+              sidebar and backgrounds premium dark green. Applies
+              instantly, saves instantly. Needs migration 0044.
             </p>
           </div>
 

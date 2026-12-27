@@ -22,6 +22,8 @@ export interface ThemeColor {
   main: string;
   light: string;
   ink: string;
+  /** Picker swatch (defaults to main; Forest shows its deep gradient). */
+  swatch?: string;
 }
 
 export const THEME_COLORS: readonly ThemeColor[] = [
@@ -34,7 +36,75 @@ export const THEME_COLORS: readonly ThemeColor[] = [
   { id: "rose", label: "Rose", main: "#be123c", light: "#fb7185", ink: "#ffffff" },
   { id: "orange", label: "Orange", main: "#c2410c", light: "#fb923c", ink: "#ffffff" },
   { id: "slate", label: "Slate", main: "#475569", light: "#cbd5e1", ink: "#ffffff" },
+  // Premium dark green (user, 2026-12-27, reference sidebar): deep
+  // forest surfaces (#062B20 / #083829 / #0B3D2E) with a muted
+  // emerald accent — matte and luxurious, no neon. Unlike the
+  // accent-only options above, Forest also recolours the surface
+  // tokens (see FOREST_SURFACE_VARS) on both sides. The chat bubble
+  // colour stays independent, as with every theme.
+  {
+    id: "forest",
+    label: "Forest",
+    main: "#35b779",
+    light: "#35b779",
+    ink: "#041f17",
+    swatch: "linear-gradient(135deg, #0b3d2e 0%, #083829 55%, #062b20 100%)",
+  },
 ] as const;
+
+/**
+ * Surface tokens (backgrounds, panels, lines, text). Accent-only
+ * themes keep the default navy surfaces; Forest swaps in the deep
+ * green palette with translucent emerald panels. Every theme
+ * returns the full set so switching away from Forest resets the
+ * surfaces instead of leaving green behind.
+ */
+export const DEFAULT_SURFACE_VARS: Record<string, string> = {
+  "--color-bg": "#0c1424",
+  "--color-bg-2": "#111a2e",
+  "--color-card": "#151a26",
+  "--color-card-2": "#1b2231",
+  "--color-line": "#232c3e",
+  "--color-line-2": "#303c54",
+  "--color-ink": "#eef2f7",
+  "--color-ink-2": "#a7b2c3",
+  "--color-ink-3": "#6d7a8f",
+  "--color-chip": "#1c2434",
+  "--color-navy": "#0b0e14",
+  "--color-near-black": "#04060a",
+  "--color-text-primary": "#eef2f7",
+  "--color-text-secondary": "#a7b2c3",
+  "--color-text-muted": "#6d7a8f",
+  "--color-surface-card": "#151a26",
+  "--color-surface-elevated": "#1b2231",
+  "--color-surface-border": "#232c3e",
+  "--color-surface-input": "#151a26",
+  "--pv-body-gradient": "none",
+};
+
+export const FOREST_SURFACE_VARS: Record<string, string> = {
+  "--color-bg": "#062b20",
+  "--color-bg-2": "#083829",
+  "--color-card": "rgba(11, 61, 46, 0.78)",
+  "--color-card-2": "rgba(8, 56, 41, 0.88)",
+  "--color-line": "rgba(53, 183, 121, 0.16)",
+  "--color-line-2": "rgba(53, 183, 121, 0.3)",
+  "--color-ink": "#eef7f1",
+  "--color-ink-2": "#b7d3c2",
+  "--color-ink-3": "#8fb3a0",
+  "--color-chip": "rgba(11, 61, 46, 0.85)",
+  "--color-navy": "#062b20",
+  "--color-near-black": "#041f17",
+  "--color-text-primary": "#eef7f1",
+  "--color-text-secondary": "#b7d3c2",
+  "--color-text-muted": "#8fb3a0",
+  "--color-surface-card": "rgba(11, 61, 46, 0.78)",
+  "--color-surface-elevated": "rgba(13, 74, 56, 0.92)",
+  "--color-surface-border": "rgba(53, 183, 121, 0.16)",
+  "--color-surface-input": "rgba(6, 43, 32, 0.85)",
+  "--pv-body-gradient":
+    "radial-gradient(1100px 620px at 18% -8%, rgba(53, 183, 121, 0.16), transparent 60%), linear-gradient(165deg, #0b3d2e 0%, #062b20 52%, #041f17 100%)",
+};
 
 export const DEFAULT_THEME_COLOR = "gold";
 
@@ -57,6 +127,7 @@ export function themeColor(value: unknown): ThemeColor {
 export function themeCssVars(value: unknown): Record<string, string> {
   const c = themeColor(value);
   return {
+    ...(c.id === "forest" ? FOREST_SURFACE_VARS : DEFAULT_SURFACE_VARS),
     "--color-gold": c.main,
     "--color-gold-2": c.light,
     "--color-gold-light": c.light,
@@ -74,6 +145,7 @@ export function applyThemeColor(value: unknown): ThemeColor {
     for (const [name, v] of Object.entries(themeCssVars(c.id))) {
       root.setProperty(name, v);
     }
+    document.documentElement.dataset.theme = c.id;
   }
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, c.id);
