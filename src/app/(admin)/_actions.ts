@@ -672,6 +672,23 @@ export async function getUnreadNotificationCount(): Promise<number> {
   }
 }
 
+/**
+ * Exact unread player-message count for the sidebar Inbox badge and tab
+ * title. This intentionally uses the same definition as each inbox row:
+ * sender=player and is_read_by_admin=false. It is separate from the bell,
+ * which counts notification alerts (deposits, moderation, etc.).
+ */
+export async function getUnreadMessageCount(): Promise<number> {
+  await requireSessionAdmin();
+  const { count, error } = await svc()
+    .from("chat_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("sender", "player")
+    .eq("is_read_by_admin", false);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 export async function markNotificationRead(
   adminId: string,
   notificationId: string,

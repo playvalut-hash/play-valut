@@ -6,7 +6,13 @@ import { playNotifySound } from "@/lib/notify-sounds";
 import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
-import { adminHeartbeat, getNotifications, getUnreadNotificationCount } from "../../_actions";
+import {
+  adminHeartbeat,
+  getNotifications,
+  getUnreadMessageCount,
+  getUnreadNotificationCount,
+} from "../../_actions";
+import { adminTabTitle } from "@/lib/unread-badge";
 import { AdminProvider } from "./admin-context";
 import SideNav from "./side-nav";
 import TopBar from "./top-bar";
@@ -86,7 +92,12 @@ export default function AdminShell({
   // no loader existed at all. It now fetches on mount, polls every 30s,
   // and pages through older alerts instead of capping at 30.
   const [notifications, setNotifications] = useState<NotificationView[]>([]);
+  // Bell count: notification alerts only.
   const [unreadCount, setUnreadCount] = useState(0);
+  // Sidebar Inbox + tab-title count: unread player messages only. Keeping
+  // the two definitions separate prevents a deposit/moderation alert from
+  // looking like an unread chat message (and vice versa).
+  const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
   const [notifHasMore, setNotifHasMore] = useState(false);
   const [notifLoadingMore, setNotifLoadingMore] = useState(false);
 
@@ -98,6 +109,14 @@ export default function AdminShell({
       setNotifHasMore(rows.length >= 30);
     } catch {
       // keep current bell state on transient errors
+    }
+  }, []);
+
+  const refreshInboxUnreadCount = useCallback(async () => {
+    try {
+      setInboxUnreadCount(await getUnreadMessageCount());
+    } catch {
+      // keep current badge on transient errors
     }
   }, []);
 
@@ -139,22 +158,43 @@ export default function AdminShell({
     let cancelled = false;
     async function initial() {
       try {
-        const { rows, count } = await fetchFirstNotificationPage();
+        const [{ rows, count }, messageCount] = await Promise.all([
+          fetchFirstNotificationPage(),
+          getUnreadMessageCount(),
+        ]);
         if (cancelled) return;
         setNotifications(rows);
         setUnreadCount(count);
+        setInboxUnreadCount(messageCount);
         setNotifHasMore(rows.length >= 30);
       } catch {
-        // keep empty bell on transient errors
+        // Keep empty counts on transient errors; polls below reconcile.
+        void refreshInboxUnreadCount();
       }
     }
     void initial();
-    const iv = setInterval(() => void refreshNotifications(), 10_000);
+    const bellIv = setInterval(() => void refreshNotifications(), 10_000);
+    // Exact-count safety net for reads/deletes by another admin or a
+    // missed realtime event. Realtime below is the instant path.
+    const inboxIv = setInterval(() => void refreshInboxUnreadCount(), 5_000);
+    const onInboxRead = (event: Event) => {
+      const cleared = Number(
+        (event as CustomEvent<{ count?: number }>).detail?.count ?? 0,
+      );
+      if (cleared > 0) {
+        setInboxUnreadCount((c) => Math.max(0, c - cleared));
+      }
+      // Reconcile after markThreadRead lands server-side.
+      window.setTimeout(() => void refreshInboxUnreadCount(), 600);
+    };
+    window.addEventListener("pv:inbox-read", onInboxRead);
     return () => {
       cancelled = true;
-      clearInterval(iv);
+      clearInterval(bellIv);
+      clearInterval(inboxIv);
+      window.removeEventListener("pv:inbox-read", onInboxRead);
     };
-  }, [refreshNotifications]);
+  }, [refreshNotifications, refreshInboxUnreadCount]);
   // New-message alerts (2026-12-25): sound + desktop notification
   // even when this window is minimized or behind another profile.
   // Clicking the notification lands straight on that player's chat.
@@ -167,6 +207,14 @@ export default function AdminShell({
   }, []);
   useEffect(() => {
     let channel: { unsubscribe: () => void } | null = null;
+    let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleInboxReconcile = () => {
+      if (reconcileTimer) clearTimeout(reconcileTimer);
+      reconcileTimer = setTimeout(() => {
+        reconcileTimer = null;
+        void refreshInboxUnreadCount();
+      }, 700);
+    };
     async function setup() {
       try {
         const { createClient } = await import("@/lib/supabase/client");
@@ -182,6 +230,13 @@ export default function AdminShell({
               const msgId = String(rec.id ?? "");
               if (msgId && alertedRef.current.has(msgId)) return;
               if (msgId) alertedRef.current.add(msgId);
+              // Badge moves instantly, even minimized/on another section.
+              // If this exact chat is open, InboxShell's read-clear event
+              // and the exact reconcile below settle it back down.
+              if (rec.is_read_by_admin !== true) {
+                setInboxUnreadCount((c) => c + 1);
+              }
+              scheduleInboxReconcile();
               const playerId = String(rec.player_id ?? "");
               // Already looking at this chat? No alert needed.
               const here = new URLSearchParams(window.location.search).get("player");
@@ -196,6 +251,16 @@ export default function AdminShell({
                 void showDesktopAlert("PlayVault — new message", body, chatAlertTag(playerId), playerId, router);
               }
             },
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "chat_messages" },
+            () => scheduleInboxReconcile(),
+          )
+          .on(
+            "postgres_changes",
+            { event: "DELETE", schema: "public", table: "chat_messages" },
+            () => scheduleInboxReconcile(),
           )
           .on(
             "postgres_changes",
@@ -223,15 +288,18 @@ export default function AdminShell({
       }
     }
     void setup();
-    return () => channel?.unsubscribe();
-  }, [refreshNotifications, router]);
+    return () => {
+      if (reconcileTimer) clearTimeout(reconcileTimer);
+      channel?.unsubscribe();
+    };
+  }, [refreshInboxUnreadCount, refreshNotifications, router]);
 
-  // Tab title carries the unread count so a background tab still
-  // shows how many alerts are waiting.
+  // Tab title carries the same unread-message count as the sidebar
+  // Inbox badge, so a background tab matches what the admin sees inside.
+  // The bell keeps its own notification-alert count.
   useEffect(() => {
-    const base = "PlayVault Admin";
-    document.title = unreadCount > 0 ? `(${unreadCount}) ${base}` : base;
-  }, [unreadCount]);
+    document.title = adminTabTitle(inboxUnreadCount);
+  }, [inboxUnreadCount]);
 
   // Agent presence heartbeat (migration 0038, fail-soft).
   useEffect(() => {
@@ -382,6 +450,7 @@ export default function AdminShell({
                 <SideNav
                   role={session.role}
                   collapsed={collapsed}
+                  inboxUnreadCount={inboxUnreadCount}
                   canShortcuts={
                     session.role === "super_admin" ||
                     session.permissions.shortcuts_manage

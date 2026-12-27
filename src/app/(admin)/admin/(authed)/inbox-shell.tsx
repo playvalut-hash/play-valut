@@ -328,8 +328,18 @@ export default function InboxShell({
   // player's unread badge in the list instantly, don't wait for the
   // overview refetch / realtime cycle to catch up.
   const clearUnreadLocal = useCallback((id: string) => {
-    setOverview((prev) =>
-      prev.map((p) => (p.id === id && p.unreadCount !== 0 ? { ...p, unreadCount: 0 } : p)),
+    const cleared =
+      overviewRef.current.find((p) => p.id === id)?.unreadCount ?? 0;
+    if (cleared === 0) return;
+    const next = overviewRef.current.map((p) =>
+      p.id === id ? { ...p, unreadCount: 0 } : p,
+    );
+    overviewRef.current = next;
+    setOverview(next);
+    // Sidebar badge/tab title clear in the same instant as the row badge;
+    // AdminShell also reconciles against the exact server count.
+    window.dispatchEvent(
+      new CustomEvent("pv:inbox-read", { detail: { count: cleared } }),
     );
   }, []);
 
