@@ -244,8 +244,8 @@ export default async function GameDetailPage({
             <form action={generateAction}>
               <GenerateButton />
               <p className="mt-2.5 text-center text-xs text-text-muted">
-                Free to create — your login lands in chat and under My Game
-                Accounts, usually within a few minutes.
+                Free to create — we will take you straight to support chat,
+                where your login lands within a few minutes.
               </p>
             </form>
             {hasPlay ? (

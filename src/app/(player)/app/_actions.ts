@@ -384,7 +384,8 @@ async function deliverAccount(playerId: string, game: Game): Promise<void> {
 /**
  * "Generate my account" from a game detail page.
  * New account → setup note + Creating… card in chat, then straight to
- * My Game Accounts (F7). Existing → saved card, no duplicate (R1).
+ * support chat so the player can talk to the agent immediately
+ * (2026-12-26). Existing → saved card, no duplicate (R1).
  */
 export async function requestGameAccount(rawGameId: string): Promise<void> {
   const parsed = gameIdSchema.safeParse(rawGameId);
@@ -408,10 +409,12 @@ export async function requestGameAccount(rawGameId: string): Promise<void> {
   if (!game) redirect("/app");
 
   // Delivery (incl. pacing sleep) runs in background; the player
-  // lands on My Game Accounts instantly and realtime brings the card.
+  // lands in support chat instantly and realtime brings the setup
+  // note + account card there — no Browse-games loop, no manual
+  // Chat tap (2026-12-26).
   const userId = user.id;
   await background(() => deliverAccount(userId, game));
-  redirect("/app/accounts");
+  redirect("/app/chat");
 }
 
 /** Sign out of the player app. */

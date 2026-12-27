@@ -229,9 +229,14 @@ export default function AccountRow({
           </Link>
         )
       ) : (
-        <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2.5 text-center text-xs font-semibold text-gold-light">
-          Support is setting up your login — it will appear here and in chat.
-        </p>
+        <Link
+          href="/app/chat"
+          className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold/10 px-3 py-2.5 text-center text-xs font-semibold text-gold-light transition hover:bg-gold/20"
+        >
+          <ClockIcon className="h-4 w-4 shrink-0" />
+          Account is being created — view status in chat
+          <ArrowRightIcon className="h-4 w-4 shrink-0" />
+        </Link>
       )}
     </article>
   );

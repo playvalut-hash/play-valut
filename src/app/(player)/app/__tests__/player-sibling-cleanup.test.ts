@@ -126,6 +126,23 @@ describe("player sibling cleanup (M4/M11)", () => {
     ).toHaveLength(1);
   });
 
+  it("generate lands the player straight in support chat", async () => {
+    serverQueues["game_accounts"] = [
+      { data: null, error: null },
+      { data: { id: "acc-1" }, error: null },
+    ];
+    serviceQueues["games"] = [
+      { data: [{ id: "juwa", name: "Juwa" }], error: null },
+    ];
+    serviceQueues["chat_messages"] = [
+      { data: { id: "note-1" }, error: null },
+      { data: { id: "card-1" }, error: null },
+    ];
+    await expect(requestGameAccount("juwa")).rejects.toThrow(
+      "REDIRECT:/app/chat",
+    );
+  });
+
   it("a failed deposit insert removes the uploaded screenshot", async () => {
     serviceQueues["payment_methods"] = [
       { data: [{ id: "cashapp", name: "Cash App" }], error: null },
