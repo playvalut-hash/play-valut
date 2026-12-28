@@ -1990,7 +1990,17 @@ export default function ChatClient({
                 type="button"
                 onClick={() => {
                   setInput((prev) => prev + emoji);
+                  setEmojiOpen(false);
                   broadcastTyping();
+                  // Keep typing where the player left off: focus back
+                  // into the composer with the caret after the emoji.
+                  requestAnimationFrame(() => {
+                    const el = composerRef.current;
+                    if (!el) return;
+                    el.focus();
+                    const end = el.value.length;
+                    el.setSelectionRange(end, end);
+                  });
                 }}
                 className="flex h-10 items-center justify-center rounded-lg text-xl transition hover:bg-gold/15"
               >
