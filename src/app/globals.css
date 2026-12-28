@@ -10,9 +10,9 @@
   --color-card-2: #1b2231;
   --color-line: #232c3e;
   --color-line-2: #303c54;
-  --color-ink: #eef2f7;
-  --color-ink-2: #a7b2c3;
-  --color-ink-3: #6d7a8f;
+  --color-ink: #f5f9ff;
+  --color-ink-2: #c9d5e6;
+  --color-ink-3: #9db0c9;
   --color-gold: #35b779;
   --color-gold-2: #35b779;
   --color-gold-ink: #041f17;
@@ -33,9 +33,9 @@
   --color-danger: #ff6b5e;
   --color-teal: #2bb3a3;
 
-  --color-text-primary: #eef2f7;
-  --color-text-secondary: #a7b2c3;
-  --color-text-muted: #6d7a8f;
+  --color-text-primary: #f5f9ff;
+  --color-text-secondary: #c9d5e6;
+  --color-text-muted: #9db0c9;
   --color-text-ongold: var(--color-gold-ink);
 
   --color-surface-card: #151a26;
@@ -44,6 +44,15 @@
   --color-surface-input: #151a26;
 
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  /* Typography lift (2026-12-28): small text was low-quality/hard
+     to read. Every text-xs/sm/base across player + admin grows a
+     step; layout sizes (buttons, bars) are untouched. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
   --font-display: var(--font-bricolage), var(--font-manrope), sans-serif;
   --font-mono: var(--font-jetbrains), monospace;
 }
@@ -60,7 +69,12 @@ body {
   /* No background-attachment:fixed — it forces a full repaint on
      every mobile scroll frame and made the installed app hang. */
   font-family: var(--font-sans);
-  font-size: 15.5px;
+  font-size: 16px;
+  /* Bold, clean, bright everywhere (2026-12-28) — screenshot-menu
+     readability. Explicit font-normal utilities still win where a
+     screen deliberately asks for regular weight. */
+  font-weight: 600;
+  letter-spacing: 0.01em;
   overscroll-behavior-y: none;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -71,6 +85,7 @@ h2,
 h3,
 .display {
   font-family: var(--font-display);
+  font-weight: 800;
   letter-spacing: -0.01em;
 }
 
@@ -184,9 +199,9 @@ h3,
    * removed once, but this global !important rule kept freezing it
    * anyway (0.01ms duration → the card sat at its static position
    * under the OFFERS heading, exactly as reported). */
-  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y),
-  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y)::before,
-  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y)::after {
+  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y):not(.pv-marquee-track),
+  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y):not(.pv-marquee-track)::before,
+  *:not(.pv-ticker-item-x):not(.pv-ticker-item-y):not(.pv-marquee-track)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -318,4 +333,45 @@ h3,
 /* Skeleton blocks */
 .pv-skel {
   background: color-mix(in srgb, var(--color-gold) 9%, var(--color-bg-2));
+}
+
+/* ── Home hero marquees (2026-12-28) ────────────────────────────────────
+   Promo ticker, games row and bottom ticker: one duplicated track
+   translating -50% on the GPU (transform only, no layout work).
+   Hover pauses (games row requirement; tickers too, so text can be
+   read), the React side pauses offscreen / hidden tab via
+   .pv-marquee-paused, and reduced-motion freezes them still. */
+@keyframes pv-marquee-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.pv-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.pv-marquee-track {
+  display: flex;
+  width: max-content;
+  animation-name: pv-marquee-x;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.pv-marquee:hover .pv-marquee-track,
+.pv-marquee:focus-within .pv-marquee-track,
+.pv-marquee-paused .pv-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pv-marquee-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes pv-headline-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pv-headline-in {
+  animation: pv-headline-in 450ms ease-out both;
 }

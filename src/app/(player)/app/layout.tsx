@@ -13,6 +13,7 @@ import Tabs, { TabBarSpacer, TopBar } from "./_tabs";
 import { DesktopOffersRail, MobileOffersTicker } from "./_offers-ticker";
 import TickerSync from "./_ticker-sync";
 import FloatingContactButtons from "./_floating-contact";
+import FloatingChat from "./_floating-chat";
 
 /** All pages here are auth-gated: skip prerendering. */
 export const instant = false;
@@ -173,6 +174,12 @@ export default async function PlayerLayout({
         {/* Floating WhatsApp/Facebook/Telegram buttons (admin
             Branding toggles + links); guest and registered both. */}
         <FloatingContactButtons links={branding.contact_links} />
+        {/* Floating green chat button + overlay inbox (2026-12-28):
+            unread badge while on the dashboard, full chat inside. */}
+        <FloatingChat
+          playerId={blockedInfo.playerId}
+          bubbleColorId={branding.chat_bubble_color}
+        />
       </div>
     </div>
   );

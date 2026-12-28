@@ -54,6 +54,11 @@ import {
   validateContactValue,
   type ContactLinks,
 } from "@/lib/contact-links";
+import {
+  normalizeHeroConfig,
+  validateHeroConfig,
+  type HeroConfig,
+} from "@/lib/hero";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -313,6 +318,7 @@ export interface BrandingRow {
   themeColor: string;
   spinPrizes: SpinPrize[];
   contactLinks: ContactLinks;
+  hero: HeroConfig;
   recentSpins: Array<{
     playerName: string;
     prizeLabel: string;
@@ -3312,6 +3318,8 @@ export async function getBranding(): Promise<BrandingRow> {
         enabled: (row.telegram_enabled as boolean | null) ?? true,
       },
     },
+    // Player-home hero (0048); built-in defaults pre-migration.
+    hero: normalizeHeroConfig(row.hero_config),
     recentSpins: await recentSpinWins(),
   };
 }
@@ -3603,6 +3611,43 @@ export async function updateContactLinks(
     return {
       ok: false,
       error: "Not authorized — only an admin can change contact buttons",
+    };
+  }
+}
+
+/** Admin: player-home hero (promo ticker, rotating headlines,
+ *  bottom ticker, hero sound + mute default). Add-more lines,
+ *  exact text; plain validation errors at Save; missing column
+ *  means migration 0048 hasn't run yet. */
+export async function updateHeroConfig(
+  adminId: string,
+  input: HeroConfig,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireAdmin(adminId);
+    const validated = validateHeroConfig(input);
+    if (!validated.ok) return validated;
+    const { error } = await svc()
+      .from("branding")
+      .upsert({ id: 1, hero_config: validated.config });
+    if (error) {
+      if (error.message.includes("hero_config")) {
+        return {
+          ok: false,
+          error:
+            "Migration 0048 hasn't been run yet. Run the hero SQL in the Supabase SQL Editor, then try again.",
+        };
+      }
+      return { ok: false, error: "Could not save hero settings" };
+    }
+    await audit(adminId, "branding.hero");
+    revalidateSection("/admin/branding");
+    revalidatePath("/app");
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: "Not authorized — only an admin can change hero settings",
     };
   }
 }

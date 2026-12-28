@@ -578,6 +578,61 @@ export async function playAgain(rawGameId: string): Promise<void> {
   redirect("/app/chat");
 }
 
+/**
+ * Hero games-marquee tap (2026-12-28): lands directly in support
+ * chat with the player's own message, exactly like Generate /
+ * Play Again. Already has the account -> "I want to play <game>"
+ * + short load reply (playAgain). No account yet -> "Hi, I want a
+ * <game> account please" + setup/card delivery (requestGameAccount,
+ * which never duplicates an existing account). Both dedupe double
+ * taps and notify the agent.
+ */
+export async function heroGameTap(rawGameId: string): Promise<void> {
+  const parsed = gameIdSchema.safeParse(rawGameId);
+  if (!parsed.success) redirect("/app");
+  const gameId = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: owned } = await supabase
+    .from("game_accounts")
+    .select("id")
+    .eq("player_id", user.id)
+    .eq("game_id", gameId)
+    .maybeSingle();
+
+  if (owned) return playAgain(gameId);
+  return requestGameAccount(gameId);
+}
+
+/** Unread support messages for the floating chat badge. Counts
+ *  admin/system messages the player has not read yet; admin-only
+ *  notes never count. Fail-soft 0 — a badge must never break home. */
+export async function getUnreadChatCount(): Promise<number> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return 0;
+    const { count, error } = await supabase
+      .from("chat_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("player_id", user.id)
+      .neq("sender", "player")
+      .neq("kind", "admin_note")
+      .eq("is_read_by_player", false);
+    if (error) return 0;
+    return count ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Sign out of the player app. */
 export async function signOut(): Promise<void> {
   const supabase = await createClient();

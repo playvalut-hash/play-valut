@@ -12,6 +12,7 @@ import {
   updateChatBubbleColor,
   updateEmailSignup,
   updateGuestMode,
+  updateHeroConfig,
   updateMarketingPage,
   updateThemeColor,
   uploadBrandLogo,
@@ -19,6 +20,8 @@ import {
 import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
 import type { ContactChannelId, ContactLinks } from "@/lib/contact-links";
+import { HERO_SOUNDS, type HeroConfig } from "@/lib/hero";
+import { playNotifySound } from "@/lib/notify-sounds";
 import {
   EyeIcon,
   FacebookIcon,
@@ -131,6 +134,10 @@ export default function BrandingEditor({
   const [contactBusy, setContactBusy] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSaved, setContactSaved] = useState(false);
+  const [hero, setHero] = useState<HeroConfig>(branding.hero);
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [heroError, setHeroError] = useState<string | null>(null);
+  const [heroSaved, setHeroSaved] = useState(false);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -145,6 +152,7 @@ export default function BrandingEditor({
     themeColor: themeColorId,
     spinPrizes: branding.spinPrizes,
     contactLinks,
+    hero,
     recentSpins: branding.recentSpins,
   };
 
@@ -173,6 +181,64 @@ export default function BrandingEditor({
     }
     setContactSaved(true);
     router.refresh();
+  }
+
+  async function onSaveHero() {
+    setHeroBusy(true);
+    setHeroError(null);
+    setHeroSaved(false);
+    const res = await updateHeroConfig(admin.id, hero);
+    setHeroBusy(false);
+    if (!res.ok) {
+      setHeroError(res.error);
+      return;
+    }
+    setHeroSaved(true);
+    router.refresh();
+  }
+
+  function heroLines(key: "ticker" | "headlines" | "bottom", label: string, hint: string) {
+    const lines = hero[key];
+    const setLines = (next: string[]) => {
+      setHero((prev) => ({ ...prev, [key]: next }));
+      setHeroSaved(false);
+    };
+    return (
+      <div className="mt-4">
+        <span className={labelCls}>{label}</span>
+        <p className="mb-2 text-[11px] leading-relaxed text-text-muted">{hint}</p>
+        <div className="space-y-2">
+          {lines.map((line, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input
+                value={line}
+                onChange={(e) =>
+                  setLines(lines.map((l, j) => (j === i ? e.target.value : l)))
+                }
+                aria-label={`${label} line ${i + 1}`}
+                className={inputCls}
+              />
+              <button
+                type="button"
+                onClick={() => setLines(lines.filter((_, j) => j !== i))}
+                disabled={lines.length <= 1}
+                aria-label={`Remove ${label} line ${i + 1}`}
+                className="admin-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-surface-border text-text-muted hover:text-danger disabled:opacity-30"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setLines([...lines, ""])}
+          className="admin-focus mt-2 rounded-md border border-surface-border px-3 py-1.5 text-[12px] font-semibold text-text-secondary hover:text-gold"
+        >
+          + Add more
+        </button>
+      </div>
+    );
   }
 
   async function onLogoFile(file: File | undefined) {
@@ -517,6 +583,79 @@ export default function BrandingEditor({
                 </ul>
               </div>
             ) : null}
+          </div>
+
+          <div className="mt-6 border-t border-surface-border pt-4">
+            <span className={labelCls}>Home hero</span>
+            <p className="text-[11px] leading-relaxed text-text-muted">
+              The moving promo ticker, rotating headline, moving games
+              row and bottom ticker on the player home. Text shows
+              exactly as typed. Add as many lines as you like. Needs
+              migration 0048.
+            </p>
+            {heroLines("ticker", "Promo ticker (top, moving)", "Moves across the top of the player home, one line after another.")}
+            {heroLines("headlines", "Headline variations", "The big hero wording rotates through these. The last word shows in the accent colour. 5 built in — edit or add more.")}
+            {heroLines("bottom", "Bottom ticker (offers / winners)", "Moves under the games row. Put offers or winner lines here.")}
+            <div className="mt-4">
+              <span className={labelCls}>Hero sound</span>
+              <div className="flex flex-wrap gap-2">
+                {HERO_SOUNDS.map((sound) => (
+                  <button
+                    key={sound.id}
+                    type="button"
+                    aria-pressed={hero.sound === sound.id}
+                    onClick={() => {
+                      setHero((prev) => ({ ...prev, sound: sound.id }));
+                      setHeroSaved(false);
+                      playNotifySound(sound.id);
+                    }}
+                    className={`admin-focus rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
+                      hero.sound === sound.id
+                        ? "border-gold text-text-primary"
+                        : "border-surface-border text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {sound.label}
+                    {hero.sound === sound.id ? <span aria-hidden> ✓</span> : null}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-text-muted">
+                Tap a sound to hear it. Players hear it when they unmute
+                with the speaker button on the ticker.
+              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <ToggleSwitch
+                  label="Start muted"
+                  checked={hero.mutedDefault}
+                  onChange={(next) => {
+                    setHero((prev) => ({ ...prev, mutedDefault: next }));
+                    setHeroSaved(false);
+                  }}
+                />
+                <span className="text-[13px] text-text-primary">
+                  {hero.mutedDefault ? "On — hero starts muted" : "Off — hero sound on by default"}
+                </span>
+              </div>
+            </div>
+            {heroError ? (
+              <p role="alert" className="mt-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] font-semibold text-danger">
+                {heroError}
+              </p>
+            ) : null}
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void onSaveHero()}
+                disabled={heroBusy}
+                className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
+              >
+                {heroBusy ? "Saving…" : "Save hero"}
+              </button>
+              {heroSaved ? (
+                <span className="text-[12px] font-semibold text-gold">Saved</span>
+              ) : null}
+            </div>
           </div>
 
           <div className="mt-6 border-t border-surface-border pt-4">

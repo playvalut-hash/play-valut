@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_HERO,
+  HERO_SOUNDS,
+  normalizeHeroConfig,
+  splitHeadline,
+  validateHeroConfig,
+} from "../hero";
+
+describe("hero config", () => {
+  it("defaults have 5 headline variations and 5 sounds", () => {
+    expect(DEFAULT_HERO.headlines).toHaveLength(5);
+    expect(HERO_SOUNDS).toHaveLength(5);
+    expect(DEFAULT_HERO.ticker.length).toBeGreaterThan(0);
+    expect(DEFAULT_HERO.bottom.length).toBeGreaterThan(0);
+  });
+
+  it("null / malformed config falls back to defaults (pre-migration)", () => {
+    expect(normalizeHeroConfig(null)).toEqual(DEFAULT_HERO);
+    expect(normalizeHeroConfig("junk")).toEqual(DEFAULT_HERO);
+    expect(normalizeHeroConfig({ ticker: "nope", sound: "nope" }).ticker).toEqual(
+      DEFAULT_HERO.ticker,
+    );
+    expect(normalizeHeroConfig({ sound: "nope" }).sound).toBe(DEFAULT_HERO.sound);
+  });
+
+  it("keeps admin text exactly, drops blank lines", () => {
+    const cfg = normalizeHeroConfig({
+      ticker: ["  🎁 120% BONUS  ", "", "   "],
+      headlines: ["PLAY LIKE A LEGEND!"],
+      bottom: ["🏆 da*** WON $160"],
+      sound: "magic",
+      mutedDefault: false,
+    });
+    expect(cfg.ticker).toEqual(["  🎁 120% BONUS  "]);
+    expect(cfg.headlines).toEqual(["PLAY LIKE A LEGEND!"]);
+    expect(cfg.bottom).toEqual(["🏆 da*** WON $160"]);
+    expect(cfg.sound).toBe("magic");
+    expect(cfg.mutedDefault).toBe(false);
+  });
+
+  it("validate rejects empty lists and bad sound with plain errors", () => {
+    const base = structuredClone(DEFAULT_HERO);
+    expect(validateHeroConfig({ ...base, ticker: ["  "] }).ok).toBe(false);
+    expect(validateHeroConfig({ ...base, headlines: [] }).ok).toBe(false);
+    expect(validateHeroConfig({ ...base, sound: "airhorn" }).ok).toBe(false);
+    expect(validateHeroConfig(base).ok).toBe(true);
+  });
+
+  it("splitHeadline accents the last word", () => {
+    expect(splitHeadline("NON-STOP THRILLS!")).toEqual(["NON-STOP ", "THRILLS!"]);
+    expect(splitHeadline("PLAY LIKE A LEGEND!")).toEqual([
+      "PLAY LIKE A ",
+      "LEGEND!",
+    ]);
+    expect(splitHeadline("JACKPOT!")).toEqual(["", "JACKPOT!"]);
+  });
+});

@@ -3,6 +3,7 @@ import {
   EMPTY_CONTACT_LINKS,
   type ContactLinks,
 } from "@/lib/contact-links";
+import { DEFAULT_HERO, type HeroConfig } from "@/lib/hero";
 
 /**
  * Client-safe branding helpers (types, logo URL builder, brand lockup).
@@ -41,6 +42,10 @@ export interface Branding {
    *  WhatsApp / Facebook page / Telegram link + on/off each.
    *  Empty or switched-off channels never render. */
   contact_links: ContactLinks;
+  /** Player-home hero (migration 0048, admin Branding): promo
+   *  ticker, rotating headlines, bottom ticker, hero sound/mute.
+   *  Built-in defaults pre-migration. */
+  hero: HeroConfig;
 }
 
 export const FALLBACK_BRANDING: Branding = {
@@ -54,6 +59,7 @@ export const FALLBACK_BRANDING: Branding = {
   chat_bubble_color: "gold",
   theme_color: "forest",
   contact_links: EMPTY_CONTACT_LINKS,
+  hero: DEFAULT_HERO,
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */

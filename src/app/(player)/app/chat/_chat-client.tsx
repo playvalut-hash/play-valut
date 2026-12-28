@@ -1129,12 +1129,19 @@ export default function ChatClient({
   initialCards,
   initialShotUrls,
   bubbleColorId: initialBubbleColorId = "gold",
+  embedded = false,
+  onClose,
 }: {
   playerId: string;
   initialMessages: ChatMessage[];
   initialCards: Record<string, AccountCard>;
   initialShotUrls: Record<string, string>;
   bubbleColorId?: string;
+  /** Floating-chat overlay (2026-12-28): the panel owns the height,
+   *  so the viewport measure is skipped and the header shows a
+   *  close button instead of back/menu. */
+  embedded?: boolean;
+  onClose?: () => void;
 }) {
   // Thread arrives server-rendered (see page.tsx) — no loading spinner.
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -1589,6 +1596,7 @@ export default function ChatClient({
   const chatRootRef = useRef<HTMLDivElement>(null);
   const [chatRootH, setChatRootH] = useState<number | null>(null);
   useEffect(() => {
+    if (embedded) return;
     const vv = window.visualViewport;
     let lastH = 0;
     const update = () => {
@@ -1627,7 +1635,7 @@ export default function ChatClient({
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", update);
     };
-  }, [chatAwayRef, threadScrollRef]);
+  }, [chatAwayRef, threadScrollRef, embedded]);
 
   // The first measured height lands after mount: jump to the newest
   // message then, so the thread always opens at the bottom.
@@ -1821,18 +1829,29 @@ export default function ChatClient({
     <div
       ref={chatRootRef}
       className="flex min-h-0 flex-1 flex-col"
-      style={chatRootH ? { height: chatRootH, flex: "none" } : undefined}
+      style={!embedded && chatRootH ? { height: chatRootH, flex: "none" } : undefined}
     >
       {/* Support card header. On phones it replaces the top bar, so
           back and menu live here and the chat gets the full screen. */}
       <header className="pv-bar z-10 flex shrink-0 items-center gap-2 border-b border-line px-2 py-2.5 md:gap-3 md:px-5 md:py-3">
-        <Link
-          href="/app"
-          aria-label="Back to home"
-          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden"
-        >
-          <ChevronLeftIcon className="h-6 w-6" />
-        </Link>
+        {embedded ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close chat"
+            className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10"
+          >
+            <ChevronLeftIcon className="h-6 w-6" />
+          </button>
+        ) : (
+          <Link
+            href="/app"
+            aria-label="Back to home"
+            className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden"
+          >
+            <ChevronLeftIcon className="h-6 w-6" />
+          </Link>
+        )}
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/15 text-gold">
           <HeadsetIcon className="h-5 w-5" />
           <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-bg bg-success" />
@@ -1846,11 +1865,21 @@ export default function ChatClient({
             within minutes
           </p>
         </div>
+        {embedded ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close chat"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10"
+          >
+            <XIcon className="h-6 w-6" />
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open navigation menu"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden"
+          className={`${embedded ? "hidden" : "flex"} h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-primary transition hover:bg-gold/10 md:hidden`}
         >
           <span className="flex flex-col gap-[5px]" aria-hidden="true">
             <span className="block h-[2px] w-5 rounded bg-current" />

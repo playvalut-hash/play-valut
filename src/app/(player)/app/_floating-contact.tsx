@@ -12,7 +12,8 @@ import { FacebookIcon, TelegramIcon, WhatsAppIcon } from "@/components/icons";
 /**
  * Floating contact buttons, WhatsApp-Gemini style: a small stack
  * of round brand icons pinned above the mobile tab bar (bottom
- * right on desktop too). Each opens the external app/site.
+ * right on desktop too), stacked above the floating green chat
+ * button. Each opens the external app/site.
  * Hidden on the support chat screen itself — the composer and
  * scroll-to-bottom arrow live there, and support is already open.
  * A channel renders only when admin switched it on AND filled a
@@ -40,7 +41,7 @@ export default function FloatingContactButtons({
 
   return (
     <div
-      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-40 flex flex-col gap-2.5 md:bottom-6 md:right-5"
+      className="fixed bottom-[calc(9.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex flex-col gap-2.5 md:bottom-24 md:right-5"
     >
       {buttons.map(({ id, label, href }) => {
         const { bg, Icon } = CHANNEL_STYLE[id];

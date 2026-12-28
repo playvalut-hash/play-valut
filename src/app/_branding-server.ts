@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { normalizeHeroConfig } from "@/lib/hero";
 import { FALLBACK_BRANDING, type Branding } from "./_branding";
 
 /**
@@ -34,6 +35,7 @@ async function fetchBranding(): Promise<Branding> {
     // columns (sign-up stays on, bubble/theme stay gold, same as
     // today) instead of losing the whole row.
     const selects = [
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color, whatsapp_link, whatsapp_enabled, facebook_link, facebook_enabled, telegram_link, telegram_enabled, hero_config",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color, whatsapp_link, whatsapp_enabled, facebook_link, facebook_enabled, telegram_link, telegram_enabled",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color",
@@ -87,6 +89,9 @@ async function fetchBranding(): Promise<Branding> {
           enabled: (row.telegram_enabled as boolean | null) ?? true,
         },
       },
+      // Pre-migration (0048) hero_config is absent: built-in
+      // defaults render, same hero, just not admin-edited yet.
+      hero: normalizeHeroConfig(row.hero_config),
     };
   } catch {
     return FALLBACK_BRANDING;

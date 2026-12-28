@@ -1,0 +1,154 @@
+/**
+ * Player-home hero config (2026-12-28, jackpotslots-style):
+ * top promo ticker, rotating headline, bottom offers ticker and
+ * the hero sound. Stored as ONE jsonb column (branding.hero_config,
+ * migration 0048) so admin edits are a single save and the player
+ * home needs no extra query — it rides the cached branding row.
+ *
+ * Every list is admin-editable with add-more (unlimited rows in the
+ * editor, capped here for sanity) and the text renders EXACTLY as
+ * typed. Empty/missing/malformed config falls back to the built-in
+ * defaults below, so the hero looks right before migration 0048
+ * runs and can never crash the home page.
+ */
+
+export interface HeroConfig {
+  /** Top horizontal promo ticker items, exact text. */
+  ticker: string[];
+  /** Rotating hero headline variations, exact text. The last word
+   *  renders in the accent colour, screenshot-style. */
+  headlines: string[];
+  /** Bottom moving offers/winners ticker items, exact text. */
+  bottom: string[];
+  /** Hero sound id (one of HERO_SOUNDS). */
+  sound: string;
+  /** True = player starts muted (admin default). The player can
+   *  always unmute with the speaker button; browsers block sound
+   *  before a tap anyway, so muted-by-default is the honest start. */
+  mutedDefault: boolean;
+}
+
+/** The 5 hero sounds admin can pick (WebAudio, no audio files —
+ *  played through playNotifySound in notify-sounds.ts). */
+export const HERO_SOUNDS = [
+  { id: "coin", label: "Coin" },
+  { id: "sparkle", label: "Sparkle" },
+  { id: "magic", label: "Magic" },
+  { id: "chime", label: "Chime" },
+  { id: "bell", label: "Bell" },
+] as const;
+
+export function isHeroSoundId(id: unknown): id is string {
+  return HERO_SOUNDS.some((s) => s.id === id);
+}
+
+export const DEFAULT_HERO: HeroConfig = {
+  ticker: [
+    "🎁 AMAZING SIGNUP BONUS ON YOUR FIRST DEPOSIT!",
+    "🔥 SIGN UP NOW TO CLAIM YOUR EXCLUSIVE BONUS!",
+    "💎 LIMITED TIME OFFER — DON'T MISS OUT!",
+    "🎰 DAILY FREE SPINS FOR EVERY PLAYER!",
+  ],
+  headlines: [
+    "NON-STOP THRILLS!",
+    "PLAY LIKE A LEGEND!",
+    "WIN BIG TONIGHT!",
+    "YOUR GAME AWAITS!",
+    "FEEL THE JACKPOT!",
+  ],
+  bottom: [
+    "🏆 New players get a welcome bonus",
+    "🎁 Daily free spins — 3 every day",
+    "⚡ Fast deposits, instant game logins",
+    "💬 24/7 live support, replies in minutes",
+  ],
+  sound: "coin",
+  mutedDefault: true,
+};
+
+const MAX_ITEMS = 50;
+const MAX_TEXT = 200;
+
+function cleanList(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const items = value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.slice(0, MAX_TEXT))
+    .filter((v) => v.trim().length > 0)
+    .slice(0, MAX_ITEMS);
+  return items.length > 0 ? items : [...fallback];
+}
+
+/** Normalize whatever is in the DB (null pre-migration, partial or
+ *  malformed jsonb) into a complete, safe HeroConfig. */
+export function normalizeHeroConfig(value: unknown): HeroConfig {
+  if (!value || typeof value !== "object") return structuredClone(DEFAULT_HERO);
+  const row = value as Record<string, unknown>;
+  return {
+    ticker: cleanList(row.ticker, DEFAULT_HERO.ticker),
+    headlines: cleanList(row.headlines, DEFAULT_HERO.headlines),
+    bottom: cleanList(row.bottom, DEFAULT_HERO.bottom),
+    sound: isHeroSoundId(row.sound) ? row.sound : DEFAULT_HERO.sound,
+    mutedDefault:
+      typeof row.mutedDefault === "boolean"
+        ? row.mutedDefault
+        : DEFAULT_HERO.mutedDefault,
+  };
+}
+
+/** Validate an admin save. Returns the clean config or a plain
+ *  error for the Save button (never a silent failure). */
+export function validateHeroConfig(
+  input: unknown,
+): { ok: true; config: HeroConfig } | { ok: false; error: string } {
+  if (!input || typeof input !== "object") {
+    return { ok: false, error: "Check the hero settings and try again" };
+  }
+  const row = input as Record<string, unknown>;
+  for (const [key, label] of [
+    ["ticker", "promo ticker"],
+    ["headlines", "headline"],
+    ["bottom", "bottom ticker"],
+  ] as const) {
+    const list = row[key];
+    if (!Array.isArray(list)) {
+      return { ok: false, error: `Check the ${label} lines and try again` };
+    }
+    if (list.length > MAX_ITEMS) {
+      return { ok: false, error: `Too many ${label} lines (max ${MAX_ITEMS})` };
+    }
+    for (const item of list) {
+      if (typeof item !== "string" || item.length > MAX_TEXT) {
+        return {
+          ok: false,
+          error: `Each ${label} line must be ${MAX_TEXT} characters or less`,
+        };
+      }
+    }
+    if (!list.some((v) => typeof v === "string" && v.trim().length > 0)) {
+      return { ok: false, error: `Add at least one ${label} line` };
+    }
+  }
+  if (!isHeroSoundId(row.sound)) {
+    return { ok: false, error: "Pick a hero sound from the list" };
+  }
+  return {
+    ok: true,
+    config: {
+      ticker: cleanList(row.ticker, DEFAULT_HERO.ticker),
+      headlines: cleanList(row.headlines, DEFAULT_HERO.headlines),
+      bottom: cleanList(row.bottom, DEFAULT_HERO.bottom),
+      sound: row.sound,
+      mutedDefault: row.mutedDefault !== false,
+    },
+  };
+}
+
+/** Split a headline into [plain, accent]: the last word carries the
+ *  accent colour, like "NON-STOP THRILLS!" in the reference. */
+export function splitHeadline(text: string): [string, string] {
+  const trimmed = text.trim();
+  const idx = trimmed.lastIndexOf(" ");
+  if (idx <= 0) return ["", trimmed];
+  return [trimmed.slice(0, idx + 1), trimmed.slice(idx + 1)];
+}

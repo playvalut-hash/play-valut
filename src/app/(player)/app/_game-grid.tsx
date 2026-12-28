@@ -3,7 +3,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   ChevronRightIcon,
   FlameIcon,
   SearchIcon,
@@ -18,6 +17,7 @@ import {
   subscribeLobby,
 } from "./_lobby-store";
 import { gameGradient } from "./_types";
+import HomeHero from "./_hero";
 import type { TileData } from "./page";
 
 /** How many games carry the HOT badge: the best signup bonuses. */
@@ -144,40 +144,12 @@ export default function GameGrid({
 
   return (
     <div className="px-4 pt-4 md:pt-6">
-      {/* Hero: brand artwork behind one line and one action */}
-      <section className="relative overflow-hidden rounded-3xl border border-line bg-bg-2 shadow-[0_14px_36px_rgba(0,0,0,0.3)]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP srcset */}
-        <img
-          src="/login-bg-640.webp"
-          srcSet="/login-bg-640.webp 640w, /login-bg-1024.webp 1024w"
-          sizes="(min-width: 1024px) 700px, 100vw"
-          alt=""
-          width={1024}
-          height={576}
-          fetchPriority="high"
-          className="absolute bottom-0 right-0 h-[155%] w-full object-cover object-[62%_100%] sm:h-full sm:w-3/4 sm:object-[50%_72%]"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,#0b0e14_12%,rgba(11,14,20,0.82)_45%,rgba(11,14,20,0.1)_100%)] sm:bg-[linear-gradient(90deg,#0b0e14_28%,rgba(11,14,20,0.75)_52%,rgba(11,14,20,0)_100%)]" />
-        <div className="relative max-w-[17rem] px-5 py-6 sm:max-w-sm sm:px-8 sm:py-9">
-          <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-[32px]">
-            Welcome to {branding.brand_name}
-          </h1>
-          <p className="mt-1.5 text-sm text-text-secondary">
-            {hasAccount
-              ? "Your game logins are ready to play."
-              : "Get your game login from live support."}
-          </p>
-          {/* Players with an account go to their games; new players go
-              to support chat to get set up. */}
-          <Link
-            href={hasAccount ? "/app/accounts" : "/app/chat"}
-            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gold px-6 text-sm font-bold text-gold-ink transition hover:brightness-110"
-          >
-            Play now
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
+      <HomeHero
+        hero={branding.hero}
+        brandName={branding.brand_name}
+        tiles={tiles}
+        hasAccount={hasAccount}
+      />
 
       {/* Phone search (tablet and desktop search lives in the top bar) */}
       <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl border border-line bg-surface-input px-4 transition focus-within:border-gold/60 md:hidden">

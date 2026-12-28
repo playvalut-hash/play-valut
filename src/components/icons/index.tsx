@@ -1,7 +1,7 @@
 /**
  * PlayVault SVG icon library.
  *
- * 24px grid, stroke 1.8, currentColor — no emoji anywhere in UI chrome
+ * 24px grid, stroke 2.1 (clearer icons, 2026-12-28), currentColor — no emoji anywhere in UI chrome
  * (PRD §7). Every icon used in the app must exist here.
  */
 
@@ -22,7 +22,7 @@ function Base({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={2.1}
       strokeLinecap="round"
       strokeLinejoin="round"
       role="img"
@@ -485,5 +485,25 @@ export function TelegramIcon({ className }: IconProps) {
     >
       <path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.6.8l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.6 13.2 3.1 11.8c-1-.3-1-1 .2-1.4l17.5-6.7c.8-.3 1.5.2 1.1.7z" />
     </svg>
+  );
+}
+
+export function VolumeIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Sound on">
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.4 5.6a9 9 0 0 1 0 12.8" />
+    </Base>
+  );
+}
+
+export function VolumeOffIcon({ className }: IconProps) {
+  return (
+    <Base className={className} label="Sound off">
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      <path d="m16 9 6 6" />
+      <path d="m22 9-6 6" />
+    </Base>
   );
 }
