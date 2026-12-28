@@ -43,6 +43,7 @@ import type {
   PaymentMethod,
 } from "./_types";
 import { isAdminOnlyMessage } from "./_types";
+import { makeChatQuote, type ChatQuote } from "@/lib/chat-quote";
 
 /* ── input schemas (PRD §7.5: zod on every server action input) ─────────── */
 
@@ -736,6 +737,7 @@ async function isPlayerBlocked(userId: string): Promise<boolean> {
 export async function sendChatMessage(
   rawText: string,
   sessionGreeted: boolean,
+  rawQuoteId?: string | null,
 ): Promise<ChatSendResult> {
   const parsed = messageSchema.safeParse(rawText);
   if (!parsed.success) return { ok: false, error: "Message is empty." };
@@ -772,12 +774,29 @@ export async function sendChatMessage(
     };
   }
 
+  // Quote reply (2026-12-28): the snapshot is rebuilt server-side from
+  // the original row in THIS player's thread — a client can never
+  // forge a quote. Missing/foreign/unquotable id = plain message
+  // (fail-soft, the send itself never breaks over a quote).
+  let quote: ChatQuote | null = null;
+  if (rawQuoteId && uuidSchema.safeParse(rawQuoteId).success) {
+    const { data: original } = await supabase
+      .from("chat_messages")
+      .select("id, sender, kind, body")
+      .eq("id", rawQuoteId)
+      .eq("player_id", user.id)
+      .maybeSingle();
+    if (original && !isAdminOnlyMessage(original)) {
+      quote = makeChatQuote(original);
+    }
+  }
+
   // 1. The player's message (RLS: sender='player' only).
   const { error: msgError } = await supabase.from("chat_messages").insert({
     player_id: user.id,
     sender: "player",
     kind: "text",
-    body: { text },
+    body: quote ? { text, quote } : { text },
     is_read_by_admin: false,
     is_read_by_player: true,
   });

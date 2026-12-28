@@ -60,6 +60,11 @@ import {
   type HeroConfig,
 } from "@/lib/hero";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
+import {
+  makeChatQuote,
+  parseChatQuote,
+  type ChatQuote,
+} from "@/lib/chat-quote";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 
@@ -203,6 +208,9 @@ export interface ChatMessageView {
   readByAdmin: boolean;
   /** Activation card link (kind "activate" only, migration 0033). */
   activateUrl: string | null;
+  /** WhatsApp-style quote snapshot (body.quote), when this message
+   *  replies to an earlier one. Optional: echoes may omit it. */
+  quote?: ChatQuote | null;
 }
 
 export interface AdminNoteView {
@@ -1791,6 +1799,7 @@ async function resolveThreadViews(
         m.kind === "shot" && typeof body.caption === "string"
           ? body.caption
           : null,
+      quote: parseChatQuote(body),
     });
   }
   // Mint ALL screenshot URLs in ONE Storage batch call (was one HTTP
@@ -1995,18 +2004,35 @@ export async function markThreadRead(
 const textSchema = z.object({
   playerId: z.string().uuid(),
   text: z.string().trim().min(1).max(4000),
+  quoteId: z.string().uuid().optional(),
 });
 
 async function insertAdminText(
   adminId: string,
   playerId: string,
   text: string,
+  quoteId?: string,
 ): Promise<void> {
+  // Quote reply (2026-12-28): snapshot rebuilt server-side from the
+  // original row in THIS player's thread; missing/foreign/unquotable
+  // id = plain message (fail-soft).
+  let quote: ChatQuote | null = null;
+  if (quoteId) {
+    const { data: original } = await svc()
+      .from("chat_messages")
+      .select("id, sender, kind, body")
+      .eq("id", quoteId)
+      .eq("player_id", playerId)
+      .maybeSingle();
+    if (original && !isPlayerOnlyMessage(original)) {
+      quote = makeChatQuote(original);
+    }
+  }
   const { error } = await svc().from("chat_messages").insert({
     player_id: playerId,
     sender: "admin",
     kind: "text",
-    body: { text },
+    body: quote ? { text, quote } : { text },
     is_read_by_player: false,
     is_read_by_admin: true,
   });
@@ -2028,8 +2054,8 @@ export async function sendAdminMessage(
   input: z.input<typeof textSchema>,
 ): Promise<void> {
   await requireAdmin(adminId);
-  const { playerId, text } = textSchema.parse(input);
-  await insertAdminText(adminId, playerId, text);
+  const { playerId, text, quoteId } = textSchema.parse(input);
+  await insertAdminText(adminId, playerId, text, quoteId);
   await audit(adminId, "chat.send_message", playerId);
 }
 

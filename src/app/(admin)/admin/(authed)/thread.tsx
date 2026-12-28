@@ -33,6 +33,17 @@ import { expandShortcut } from "@/lib/text-expander";
 import { bubbleColor } from "@/lib/bubble-colors";
 import { tagColor } from "@/lib/tag-colors";
 import {
+  makeChatQuote,
+  quoteSenderLabel,
+  type ChatQuote,
+} from "@/lib/chat-quote";
+import {
+  ComposerQuotePreview,
+  QuoteBlock,
+  QuoteReplyWrap,
+  jumpToChatMessage,
+} from "@/components/chat-quote";
+import {
   ScrollToBottomButton,
   useChatScrollBottom,
 } from "@/components/chat-scroll-bottom";
@@ -331,6 +342,7 @@ const MessageItem = memo(function MessageItem({
   receipt,
   accountsLiveNonce = 0,
   bubbleColorId,
+  onQuoteJump,
 }: {
   admin: AdminInfo;
   playerName: string;
@@ -342,6 +354,7 @@ const MessageItem = memo(function MessageItem({
   accountsLiveNonce?: number;
   /** Admin-picked player bubble colour (same as player site). */
   bubbleColorId?: string;
+  onQuoteJump?: (id: string) => void;
 }) {
   if (msg.kind === "system") {
     const chip = parseChip(msg.text);
@@ -536,6 +549,14 @@ const MessageItem = memo(function MessageItem({
             : undefined
         }
       >
+        {msg.quote ? (
+          <QuoteBlock
+            quote={msg.quote}
+            label={quoteSenderLabel(msg.quote, "admin", playerName)}
+            onJump={onQuoteJump}
+            tone={mine ? "mine" : "dark"}
+          />
+        ) : null}
         <p className="whitespace-pre-wrap break-words text-[13.5px] leading-normal">
           {msg.text}
         </p>
@@ -624,6 +645,14 @@ export default function ThreadView({
   bubbleColorId?: string;
 }) {
   const [draft, setDraft] = useState("");
+  // WhatsApp-style quote reply, keyed by player: switching chats
+  // never carries an armed quote into another player's thread.
+  const [quoteState, setQuoteState] = useState<{
+    playerId: string;
+    quote: ChatQuote;
+  } | null>(null);
+  const quote = quoteState?.playerId === player.id ? quoteState.quote : null;
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   // Composer send queue: rapid sends must never wait on the send
   // button. Each click echoes instantly and clears the composer at
   // once; the server work runs in click order on this chain, so no
@@ -738,7 +767,7 @@ export default function ThreadView({
   }, [onMutated]);
   const viewShot = useCallback(
     (src: string, caption: string | null) => setViewer({ src, caption }),
-    [],
+    [setViewer],
   );
 
   // Newest-message scrolling lives in useChatScrollBottom above:
@@ -832,20 +861,53 @@ export default function ThreadView({
     [],
   );
 
+  const startQuote = useCallback((msg: ChatMessageView) => {
+    const armed = makeChatQuote({
+      id: msg.id,
+      sender: msg.sender,
+      kind: msg.kind,
+      body: {
+        text: msg.text ?? undefined,
+        caption: msg.screenshotCaption ?? undefined,
+        title: msg.listTitle ?? undefined,
+        snapshot: msg.paymentCard
+          ? { name: msg.paymentCard.name }
+          : undefined,
+      },
+    });
+    if (!armed) return;
+    setQuoteState({ playerId: player.id, quote: armed });
+    requestAnimationFrame(() => document.getElementById("admin-chat-input")?.focus());
+  }, [player.id]);
+
+  async function jumpToQuote(id: string) {
+    if (jumpToChatMessage(id)) return;
+    await loadOlder();
+    window.setTimeout(() => jumpToChatMessage(id), 80);
+  }
+
   async function sendText() {
     const text = draft.trim();
     if (!text) return;
-    const echo = makeEcho("text", { text });
+    const armedQuote = quote;
+    setQuoteState(null);
+    const echo = makeEcho("text", { text, quote: armedQuote });
     onAppendOptimistic?.(echo);
     setDraft("");
     const work = sendQueueRef.current.then(async () => {
       try {
-        await sendAdminMessage(admin.id, { playerId: player.id, text });
+        await sendAdminMessage(admin.id, {
+          playerId: player.id,
+          text,
+          ...(armedQuote ? { quoteId: armedQuote.id } : {}),
+        });
         changed();
       } catch {
         onDropOptimistic?.(echo.id);
         // Restore the lost message without clobbering text typed since.
         setDraft((prev) => (prev ? `${text}\n${prev}` : text));
+        if (armedQuote)
+          setQuoteState({ playerId: player.id, quote: armedQuote });
       }
     });
     sendQueueRef.current = work.catch(() => {});
@@ -854,7 +916,6 @@ export default function ThreadView({
   // Text shortcuts (Build 59): enabled shortcuts load once per admin and
   // expand inline while typing (key + space). Fails soft to none.
   const shortcutMap = useShortcutMap(admin.id);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-growing composer (Build 59): grows with the text up to a cap,
   // then scrolls — like a professional chat system. The cap is also
@@ -1238,6 +1299,15 @@ export default function ThreadView({
         ) : (
           thread.map((m) => (
             <div key={m.id} id={`msg-${m.id}`} className="transition-shadow">
+            <QuoteReplyWrap
+              align={m.sender === "player" ? "start" : "end"}
+              onReply={
+                !m.id.startsWith("echo-") &&
+                ["text", "shot", "account", "games_list", "pay_list", "payment_card"].includes(m.kind)
+                  ? () => startQuote(m)
+                  : undefined
+              }
+            >
             <MessageItem
               admin={admin}
               playerName={player.displayName}
@@ -1253,7 +1323,9 @@ export default function ThreadView({
                     : "delivered"
                   : undefined
               }
+              onQuoteJump={(id) => void jumpToQuote(id)}
             />
+            </QuoteReplyWrap>
             </div>
           ))
         )}
@@ -1281,9 +1353,17 @@ export default function ThreadView({
 
       {/* Composer — round pill input + round send, player-chat parity */}
       <div
-        className="flex shrink-0 items-center gap-2 border-t border-surface-border bg-navy px-4 py-2 md:px-6"
+        className="shrink-0 border-t border-surface-border bg-navy px-4 py-2 md:px-6"
         style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
       >
+        {quote ? (
+          <ComposerQuotePreview
+            quote={quote}
+            label={quoteSenderLabel(quote, "admin", player.displayName)}
+            onCancel={() => setQuoteState(null)}
+          />
+        ) : null}
+        <div className="flex items-center gap-2">
         <input
           ref={imageInputRef}
           type="file"
@@ -1305,6 +1385,7 @@ export default function ThreadView({
           <ImageIcon className="h-[18px] w-[18px]" />
         </button>
         <textarea
+          id="admin-chat-input"
           ref={composerRef}
           rows={1}
           value={draft}
@@ -1357,6 +1438,7 @@ export default function ThreadView({
         >
           <SendIcon className="h-[18px] w-[18px]" />
         </button>
+        </div>
       </div>
 
       {viewer && (

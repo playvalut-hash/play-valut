@@ -28,6 +28,18 @@ import {
 } from "@/components/chat-scroll-bottom";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import {
+  makeChatQuote,
+  parseChatQuote,
+  quoteSenderLabel,
+  type ChatQuote,
+} from "@/lib/chat-quote";
+import {
+  ComposerQuotePreview,
+  QuoteBlock,
+  QuoteReplyWrap,
+  jumpToChatMessage,
+} from "@/components/chat-quote";
+import {
   chatPick,
   getAccountCard,
   getScreenshotUrl,
@@ -994,6 +1006,7 @@ function MessageView({
   resolvedCard,
   resolvedShotUrl,
   bubbleColorId,
+  onQuoteJump,
 }: {
   message: ChatMessage;
   onPicked: (kind: ChatMessage["kind"]) => void;
@@ -1009,6 +1022,7 @@ function MessageView({
   resolvedCard?: AccountCard | null;
   resolvedShotUrl?: string | null;
   bubbleColorId?: string;
+  onQuoteJump?: (id: string) => void;
 }) {
   const mine = message.sender === "player";
 
@@ -1092,6 +1106,14 @@ function MessageView({
         }`}
         style={mine ? { backgroundColor: own.bg, color: own.text } : undefined}
       >
+        {parseChatQuote(message.body) ? (
+          <QuoteBlock
+            quote={parseChatQuote(message.body)!}
+            label={quoteSenderLabel(parseChatQuote(message.body)!, "player")}
+            onJump={onQuoteJump}
+            tone={mine ? "mine" : "dark"}
+          />
+        ) : null}
         <p className="whitespace-pre-wrap break-words">
           {renderLinkedText(str(message.body["text"]))}
         </p>
@@ -1155,6 +1177,10 @@ export default function ChatClient({
   const restoreRef = useRef<{ prevHeight: number; prevTop: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState("");
+  // WhatsApp-style quote reply: armed quote shown above the composer.
+  const [quote, setQuote] = useState<ChatQuote | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Own sends render instantly (echoes) — previously a sent message
@@ -1521,21 +1547,45 @@ export default function ChatClient({
     }
   }
 
+  const startQuote = useCallback((message: ChatMessage) => {
+    const armed = makeChatQuote(message);
+    if (!armed) return;
+    setQuote(armed);
+    requestAnimationFrame(() => document.getElementById("chat-input")?.focus());
+  }, []);
+
+  async function jumpToQuote(id: string) {
+    if (jumpToChatMessage(id)) return;
+    // Original may sit in an older page — load one page and retry.
+    await loadOlder();
+    window.setTimeout(() => jumpToChatMessage(id), 80);
+  }
+
   function send(text: string) {
     const t = text.trim();
     if (!t) return;
-    const echo = makeEcho("text", { text: t });
+    const armedQuote = quote;
+    setQuote(null);
+    const echo = makeEcho(
+      "text",
+      armedQuote ? { text: t, quote: armedQuote } : { text: t },
+    );
     setEchoes((prev) => [...prev, echo]);
     setError(null);
     noteAwaiting();
     const work = sendQueueRef.current.then(async () => {
       try {
-        const result = await sendChatMessage(t, greetedRef.current);
+        const result = await sendChatMessage(
+          t,
+          greetedRef.current,
+          armedQuote?.id ?? null,
+        );
         if (!result.ok) {
           setError(result.error);
           setEchoes((prev) => prev.filter((e) => e.id !== echo.id));
           // Restore the lost message without clobbering newer typing.
           setInput((prev) => (prev ? `${t}\n${prev}` : t));
+          if (armedQuote) setQuote(armedQuote);
         } else if (result.greeted) {
           sessionStorage.setItem("pv_greeted", "1");
           greetedRef.current = true;
@@ -1543,6 +1593,7 @@ export default function ChatClient({
       } catch {
         setEchoes((prev) => prev.filter((e) => e.id !== echo.id));
         setInput((prev) => (prev ? `${t}\n${prev}` : t));
+        if (armedQuote) setQuote(armedQuote);
       }
       void refresh();
     });
@@ -1581,9 +1632,6 @@ export default function ChatClient({
     // Same once-per-mount reasoning as above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   // Keyboard-safe mobile height (2026-12-26 bug): the shell is
   // min-h-dvh, so on phones the composer sat at the bottom of the
@@ -1945,8 +1993,16 @@ export default function ChatClient({
           </div>
         ) : (
           visibleMessages.map((m) => (
+            <div key={m.id} id={`msg-${m.id}`} className="transition-shadow">
+            <QuoteReplyWrap
+              align={m.sender === "player" ? "end" : "start"}
+              onReply={
+                !m.id.startsWith("echo-") && makeChatQuote(m)
+                  ? () => startQuote(m)
+                  : undefined
+              }
+            >
             <MessageView
-              key={m.id}
               message={m}
               resolvedCard={
                 m.kind === "account"
@@ -1972,7 +2028,10 @@ export default function ChatClient({
                     : "sent"
                   : undefined
               }
+              onQuoteJump={(id) => void jumpToQuote(id)}
             />
+            </QuoteReplyWrap>
+            </div>
           ))
         )}
         {(agentTyping || awaitingReply || preparing) && !loading ? (
@@ -2007,6 +2066,13 @@ export default function ChatClient({
         className="relative shrink-0 border-t border-line bg-bg px-2 py-2 md:px-5 md:py-3"
         style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
       >
+        {quote ? (
+          <ComposerQuotePreview
+            quote={quote}
+            label={quoteSenderLabel(quote, "player")}
+            onCancel={() => setQuote(null)}
+          />
+        ) : null}
         {emojiOpen ? (
           <div
             role="group"
