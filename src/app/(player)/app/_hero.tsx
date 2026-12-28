@@ -30,6 +30,10 @@ import type { TileData } from "./page";
  * All motion is CSS transform on a duplicated track; marquees
  * pause offscreen, on hidden tab, on hover and for reduced
  * motion. No extra queries — config rides the branding row.
+ * Panel backdrop is the same Play Valut casino artwork as the
+ * login screen, pre-sized WebP (640/1024/1600) so each screen
+ * downloads only what it needs, behind a dark overlay that
+ * keeps the bold white text readable.
  */
 
 function useMarqueePause() {
@@ -251,21 +255,48 @@ export default function HomeHero({
       </div>
 
       {/* 2 ─ Hero panel: rotating headline, chips, games, bottom ticker */}
-      <section className="relative mt-3 overflow-hidden rounded-3xl border border-gold/20 bg-[radial-gradient(120%_140%_at_50%_0%,#0e4a36_0%,#083829_42%,#04150f_100%)] shadow-[0_18px_44px_rgba(0,0,0,0.4)]">
-        <div className="px-4 pb-2 pt-6 text-center sm:pt-8">
+      <section className="relative mt-3 overflow-hidden rounded-3xl border border-gold/20 bg-[#04150f] shadow-[0_18px_44px_rgba(0,0,0,0.4)]">
+        {/* Casino artwork backdrop, same as the login screen.
+            Responsive pre-sized WebP: mobile pulls the 41KB 640w
+            file, desktop the 1600w one — never the full PNG.
+            Eager + high priority because the hero is the first
+            thing on screen; decoding async keeps it off the
+            main thread so the page never waits on it. */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP srcset; next/image would re-encode on the server */}
+          <img
+            src="/login-bg-1024.webp"
+            srcSet="/login-bg-640.webp 640w, /login-bg-1024.webp 1024w, /login-bg-1600.webp 1600w"
+            sizes="(max-width: 768px) 100vw, 1200px"
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover object-center"
+          />
+          {/* Readability overlay: darkens the middle where the
+              headline/games sit, artwork still shows at edges */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(ellipse 95% 85% at 50% 42%, rgba(2,18,13,0.62) 0%, rgba(2,18,13,0.78) 62%, rgba(2,18,13,0.92) 100%), linear-gradient(to bottom, rgba(2,18,13,0.55), transparent 28%, transparent 58%, rgba(2,18,13,0.82))",
+            }}
+          />
+        </div>
+        <div className="relative z-10 px-4 pb-2 pt-6 text-center sm:pt-8">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.28em] text-gold sm:text-[11px]">
             {brandName} · Online sweeps &amp; instant games
           </p>
           {/* 2 ─ Rotating headline, last word in accent */}
           <h1
             key={headlineIdx}
-            className="pv-headline-in mt-2 font-display text-[34px] font-extrabold uppercase leading-[1.05] text-white sm:text-5xl"
+            className="pv-headline-in mt-2 font-display text-[34px] font-extrabold uppercase leading-[1.05] text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.75)] sm:text-5xl"
             aria-live="off"
           >
             {plain}
             <span className="text-gold">{accent}</span>
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-white/75">
+          <p className="mx-auto mt-2 max-w-md text-sm font-bold text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.8)]">
             {hasAccount
               ? "Your game logins are ready to play."
               : "Get your game login from live support in minutes."}
@@ -295,7 +326,7 @@ export default function HomeHero({
           <Marquee
             label="Games — tap a game to play"
             duration={Math.max(36, marqueeTiles.length * 5)}
-            className="py-4"
+            className="relative z-10 py-4"
           >
             <div className="flex shrink-0 items-start gap-3 pr-3 sm:gap-4 sm:pr-4">
               {marqueeTiles.map((tile, i) => {
@@ -367,7 +398,7 @@ export default function HomeHero({
         ) : null}
 
         {/* 4 ─ Bottom offers / winners ticker */}
-        <div className="border-t border-white/10 bg-black/25">
+        <div className="relative z-10 border-t border-white/10 bg-black/45">
           <Marquee
             label="Offers"
             duration={Math.max(20, hero.bottom.length * 8)}
