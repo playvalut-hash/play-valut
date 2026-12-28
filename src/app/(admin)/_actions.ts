@@ -738,10 +738,12 @@ export async function getUnreadMessageCount(): Promise<number> {
   return count ?? 0;
 }
 
-/** Newest unread player message, for the admin shell's poll-fallback
- *  alert (2026-12-28): if realtime silently missed a message, the
- *  unread-count poll still plays the sound + desktop alert. */
-export async function getLatestUnreadPlayerMessage(): Promise<{
+/** Newest player message (read or not), for the admin shell's
+ *  poll-fallback alert. Read state must NOT filter this: when the
+ *  inbox has that chat selected, the thread poll marks a new
+ *  message read within seconds — an unread-only poll then never
+ *  sees it and the admin hears nothing (2026-12-28 root cause). */
+export async function getLatestPlayerMessage(): Promise<{
   id: string;
   playerId: string;
   preview: string | null;
@@ -752,7 +754,6 @@ export async function getLatestUnreadPlayerMessage(): Promise<{
     .from("chat_messages")
     .select("id, player_id, kind, body, created_at")
     .eq("sender", "player")
-    .eq("is_read_by_admin", false)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { installNotifyAudioUnlock, playNotifySound } from "@/lib/notify-sounds";
 import { chatAlertTag, messagePreviewText, shouldAlert } from "@/lib/alert-decision";
 import { setAdminAlertStatus, shouldLatestUnreadAlert } from "@/lib/admin-alert-status";
-import { desktopAlertsAllowed } from "@/lib/desktop-alerts";
+import { autoEnableDesktopAlerts, desktopAlertsAllowed } from "@/lib/desktop-alerts";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
 import {
   adminHeartbeat,
-  getLatestUnreadPlayerMessage,
+  getLatestPlayerMessage,
   getNotifications,
   getUnreadMessageCount,
   getUnreadNotificationCount,
@@ -83,12 +83,14 @@ async function showDesktopAlert(
       return;
     }
   } catch { /* fall through */ }
-  const n = new Notification(title, { body, tag, icon: "/icons/icon-192.png" });
-  n.onclick = () => {
-    window.focus();
-    if (playerId) router.push(`/admin?player=${playerId}`);
-    n.close();
-  };
+  try {
+    const n = new Notification(title, { body, tag, icon: "/icons/icon-192.png" });
+    n.onclick = () => {
+      window.focus();
+      if (playerId) router.push(`/admin?player=${playerId}`);
+      n.close();
+    };
+  } catch { /* permission raced away — sound already played */ }
 }
 
 export default function AdminShell({
@@ -142,8 +144,10 @@ export default function AdminShell({
       // realtime by id; silent only in that exact chat foreground,
       // and the reason is recorded for Settings diagnostics.
       void previous;
-      if (tabOpenedAtRef.current === null) tabOpenedAtRef.current = Date.now();
-      const latest = await getLatestUnreadPlayerMessage().catch(() => null);
+      // tabOpenedAt is stamped on mount (below), NOT on the first
+      // poll — stamping it 5s late made messages sent during tab
+      // load look "old" and stay silent.
+      const latest = await getLatestPlayerMessage().catch(() => null);
       if (
         latest &&
         shouldLatestUnreadAlert({
@@ -216,6 +220,7 @@ export default function AdminShell({
   // standard fetch-then-set pattern) so the compiler lint accepts it;
   // refreshNotifications above stays the single handler for poll/open.
   useEffect(() => {
+    if (tabOpenedAtRef.current === null) tabOpenedAtRef.current = Date.now();
     let cancelled = false;
     async function initial() {
       try {
@@ -238,7 +243,7 @@ export default function AdminShell({
     const bellIv = setInterval(() => void refreshNotifications(), 10_000);
     // Exact-count safety net for reads/deletes by another admin or a
     // missed realtime event. Realtime below is the instant path.
-    const inboxIv = setInterval(() => void refreshInboxUnreadCount(), 5_000);
+    const inboxIv = setInterval(() => void refreshInboxUnreadCount(), 3_000);
     const onInboxRead = (event: Event) => {
       const cleared = Number(
         (event as CustomEvent<{ count?: number }>).detail?.count ?? 0,
@@ -264,6 +269,18 @@ export default function AdminShell({
   // even when this window is minimized or behind another profile.
   // Clicking the notification lands straight on that player's chat.
   useEffect(() => installNotifyAudioUnlock(), []);
+  // Desktop alerts auto ON (2026-12-28): preference defaults On;
+  // browsers only prompt from a gesture, so the first click or
+  // keypress anywhere in admin asks for permission automatically.
+  useEffect(() => {
+    const ask = () => void autoEnableDesktopAlerts();
+    window.addEventListener("pointerdown", ask);
+    window.addEventListener("keydown", ask);
+    return () => {
+      window.removeEventListener("pointerdown", ask);
+      window.removeEventListener("keydown", ask);
+    };
+  }, []);
   useEffect(() => {
     // SW registration for reliable minimized desktop alerts.
     if ("serviceWorker" in navigator) {

@@ -175,6 +175,12 @@ export default function SettingsMenu() {
               onChange={(next) => void onToggleAlerts(next)}
             />
           </div>
+          {alerts.on && alerts.needsPermission && !alerts.error && (
+            <p className="mt-1 text-[11px] leading-relaxed text-text-secondary">
+              Alerts are On. Tap Test notification and choose Allow so
+              desktop notifications can show.
+            </p>
+          )}
           {alerts.error && (
             <p role="alert" className="mt-1 text-[11px] leading-relaxed text-danger">
               {alerts.error}
@@ -218,7 +224,13 @@ export default function SettingsMenu() {
             </div>
             <div className="flex justify-between gap-2">
               <dt>Desktop toggle</dt>
-              <dd className="font-semibold text-text-secondary">{alerts.on ? "On" : "Off"}</dd>
+              <dd className="font-semibold text-text-secondary">
+                {alerts.on
+                  ? alerts.needsPermission
+                    ? "On — allow permission"
+                    : "On"
+                  : "Off"}
+              </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt>Message sound</dt>
