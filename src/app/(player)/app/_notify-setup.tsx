@@ -15,8 +15,18 @@
 
 import { useEffect, useState } from "react";
 
-import { BellIcon, XIcon } from "@/components/icons";
-import { shouldShowNotifyBanner } from "@/lib/notify-banner";
+import {
+  BellIcon,
+  PhoneIcon,
+  PlusSquareIcon,
+  ShareIcon,
+  XIcon,
+} from "@/components/icons";
+import {
+  isIosSafari,
+  shouldShowIosHomeScreenGuide,
+  shouldShowNotifyBanner,
+} from "@/lib/notify-banner";
 import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
 
 import {
@@ -36,6 +46,7 @@ declare global {
 }
 
 const DISMISS_KEY = "pv-notify-banner-dismissed-at";
+const IOS_GUIDE_DISMISS_KEY = "pv-ios-home-guide-dismissed-at";
 const GRANTED_KEY = "pv-notify-granted";
 
 /** Any stored dismissal counts forever — the X survives sessions. */
@@ -64,7 +75,33 @@ function markGranted() {
   }
 }
 
+function iosGuideDismissed(): boolean {
+  try {
+    return localStorage.getItem(IOS_GUIDE_DISMISS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function iosSafariNow(): boolean {
+  if (typeof window === "undefined") return false;
+  return isIosSafari(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+}
+
+function iosGuideAllowed(isGuest: boolean): boolean {
+  return shouldShowIosHomeScreenGuide({
+    iosSafari: iosSafariNow(),
+    installed: isInstalled(),
+    dismissed: iosGuideDismissed(),
+    grantedSeen: grantSeen(),
+    isGuest,
+  });
+}
+
 function bannerAllowed(isGuest: boolean): boolean {
+  // iPhone/iPad Safari gets the step-by-step guide instead of the
+  // generic banner — Turn on alerts cannot work in a Safari tab.
+  if (iosSafariNow() && !isInstalled()) return false;
   return shouldShowNotifyBanner({
     permission: permissionNow(),
     installed: isInstalled(),
@@ -195,7 +232,7 @@ export async function promptInstall(): Promise<{ ok: boolean; error?: string }> 
     return {
       ok: false,
       error:
-        "On iPhone: tap the Share button in Safari, then “Add to Home Screen”.",
+        "On iPhone: tap Share in Safari, choose “Add to Home Screen”, open PlayVault from the new icon, then turn on notifications.",
     };
   }
   return {
@@ -215,6 +252,7 @@ export default function NotifySetup({
   isGuest?: boolean;
 }) {
   const [showBanner, setShowBanner] = useState(false);
+  const [showIosGuide, setShowIosGuide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -286,7 +324,8 @@ export default function NotifySetup({
       }
 
       if (cancelled) return;
-      if (bannerAllowed(isGuest)) setShowBanner(true);
+      if (iosGuideAllowed(isGuest)) setShowIosGuide(true);
+      else if (bannerAllowed(isGuest)) setShowBanner(true);
     })();
 
     return () => {
@@ -351,7 +390,78 @@ export default function NotifySetup({
     return () => channel?.unsubscribe();
   }, [playerId]);
 
-  if (isGuest || !showBanner) return null;
+  if (isGuest) return null;
+
+  if (showIosGuide) {
+    const dismissGuide = () => {
+      try {
+        localStorage.setItem(IOS_GUIDE_DISMISS_KEY, String(Date.now()));
+      } catch {
+        /* still hide for this session */
+      }
+      setShowIosGuide(false);
+    };
+    const steps = [
+      { icon: ShareIcon, text: "Tap Share in Safari" },
+      { icon: PlusSquareIcon, text: "Choose Add to Home Screen" },
+      { icon: PhoneIcon, text: "Open PlayVault from the new icon" },
+      { icon: BellIcon, text: "Tap Turn on notifications" },
+    ];
+    return (
+      <div
+        role="dialog"
+        aria-label="Get notifications on iPhone"
+        className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-line-2 bg-card-2 p-4 shadow-xl shadow-black/40 md:bottom-24 md:left-auto md:right-6 md:mx-0 md:max-w-sm"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold">
+            <BellIcon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-text-primary">
+              Get notifications on iPhone
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+              iPhone sends alerts only from the home screen app. It takes
+              under a minute.
+            </p>
+            <ol className="mt-3 space-y-2">
+              {steps.map((step, i) => (
+                <li key={step.text} className="flex items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold/10 text-gold">
+                    <step.icon className="h-4 w-4" />
+                  </span>
+                  <span className="text-[13px] font-semibold text-text-primary">
+                    {i + 1}. {step.text}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs text-text-secondary">
+              Google sign-in works on iPhone too.
+            </p>
+            <button
+              type="button"
+              onClick={dismissGuide}
+              className="mt-3 min-h-[40px] rounded-full bg-gold px-4 text-[13px] font-bold text-gold-ink hover:opacity-90"
+            >
+              Got it
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={dismissGuide}
+            aria-label="Dismiss"
+            className="-mr-2 -mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+          >
+            <XIcon className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!showBanner) return null;
 
   const dismiss = () => {
     try {
