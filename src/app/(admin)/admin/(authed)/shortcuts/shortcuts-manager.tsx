@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
 import {
@@ -451,21 +452,11 @@ export default function ShortcutsManager({
                         {s.category || "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 align-middle">
-                        <button
-                          type="button"
-                          onClick={() => toggle(s)}
-                          aria-pressed={s.isEnabled}
-                          aria-label={`${s.isEnabled ? "Disable" : "Enable"} shortcut ${s.key}`}
-                          className={cn(
-                            "admin-focus inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold",
-                            s.isEnabled
-                              ? "bg-emerald-500/15 text-emerald-400"
-                              : "bg-surface-elevated text-text-muted",
-                          )}
-                        >
-                          <span className={cn("h-1.5 w-1.5 rounded-full", s.isEnabled ? "bg-emerald-400" : "bg-text-muted")} />
-                          {s.isEnabled ? "Enabled" : "Disabled"}
-                        </button>
+                        <ToggleSwitch
+                          label={`Shortcut ${s.key}`}
+                          checked={s.isEnabled}
+                          onChange={() => toggle(s)}
+                        />
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right align-middle">
                         <button

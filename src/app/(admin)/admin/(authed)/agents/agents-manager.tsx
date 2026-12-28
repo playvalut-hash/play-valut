@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
 import type {
@@ -249,25 +250,12 @@ function AgentCard({
                     <p className="text-[12px] font-medium text-text-primary">{meta.label}</p>
                     <p className="text-[11px] leading-snug text-text-muted">{meta.hint}</p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={perms[meta.key]}
-                    aria-label={meta.label}
+                  <ToggleSwitch
+                    label={meta.label}
+                    checked={perms[meta.key]}
                     disabled={permBusy}
-                    onClick={() => togglePerm(meta.key)}
-                    className={cn(
-                      "admin-focus mt-0.5 h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors disabled:opacity-50",
-                      perms[meta.key] ? "bg-gold" : "bg-surface-border",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "block h-4 w-4 rounded-full bg-white transition-transform",
-                        perms[meta.key] && "translate-x-4",
-                      )}
-                    />
-                  </button>
+                    onChange={() => togglePerm(meta.key)}
+                  />
                 </div>
               ))}
             </div>

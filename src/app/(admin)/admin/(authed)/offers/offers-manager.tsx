@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
 import type { AdminInfo, OfferRow } from "../../../_actions";
@@ -184,15 +185,10 @@ function OfferForm({
         </label>
       </div>
 
-      <label className="mt-3 flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={isActive}
-          onChange={(e) => setIsActive(e.target.checked)}
-          className="admin-focus h-4 w-4 accent-gold"
-        />
+      <div className="mt-3 flex items-center justify-between gap-3">
         <span className="text-[13px] text-text-primary">Active</span>
-      </label>
+        <ToggleSwitch label="Offer active" checked={isActive} onChange={setIsActive} />
+      </div>
 
       <div className="mt-4 flex justify-end gap-2">
         <button
@@ -339,24 +335,12 @@ export default function OffersManager({
             offers saved.
           </p>
         </div>
-        <button
-          type="button"
+        <ToggleSwitch
+          label="Offers ticker"
+          checked={localTicker}
           disabled={needsMigration}
-          onClick={() => void doToggleTicker()}
-          role="switch"
-          aria-checked={localTicker}
-          className={cn(
-            "admin-focus relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50",
-            localTicker ? "bg-gold" : "bg-surface-elevated",
-          )}
-        >
-          <span
-            className={cn(
-              "absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all",
-              localTicker ? "left-[22px]" : "left-0.5",
-            )}
-          />
-        </button>
+          onChange={() => void doToggleTicker()}
+        />
       </div>
 
       {/* Plain-English instructions */}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
 import type { AdminInfo, MethodFormData, PaymentMethodRow } from "../../../_actions";
@@ -187,15 +188,14 @@ function MethodForm({
             className={inputCls}
           />
         </label>
-        <label className="col-span-2 flex items-center gap-2 text-[13px] text-text-secondary">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            onChange={(e) => set("isActive", e.target.checked)}
-            className="h-4 w-4 accent-gold"
+        <div className="col-span-2 flex items-center justify-between gap-3 text-[13px] text-text-secondary">
+          <span>Visible to players</span>
+          <ToggleSwitch
+            label="Visible to players"
+            checked={form.isActive ?? true}
+            onChange={(next) => set("isActive", next)}
           />
-          Visible to players
-        </label>
+        </div>
       </div>
 
       <div className="mt-4 flex gap-2">

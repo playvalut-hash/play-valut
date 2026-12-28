@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 
 import type { AdminInfo } from "../../../_actions";
 import {
@@ -334,21 +335,20 @@ export default function PromotionsManager({
                     ["email", "Email", "registered + chatted before, throttled batches, unsubscribe link"],
                   ] as const
                 ).map(([key, label, hint]) => (
-                  <label key={key} className="flex cursor-pointer items-start gap-2.5 text-sm text-text-primary">
-                    <input
-                      type="checkbox"
-                      checked={key === "inbox" ? true : channels[key]}
-                      disabled={key === "inbox"}
-                      onChange={(e) =>
-                        setChannels((c) => ({ ...c, [key]: e.target.checked }))
-                      }
-                      className="mt-0.5 h-4 w-4 accent-gold"
-                    />
+                  <div key={key} className="flex items-start justify-between gap-3 text-sm text-text-primary">
                     <span>
                       {label}
                       <span className="block text-[12px] text-text-muted">{hint}</span>
                     </span>
-                  </label>
+                    <ToggleSwitch
+                      label={label}
+                      checked={key === "inbox" ? true : channels[key]}
+                      disabled={key === "inbox"}
+                      onChange={(next) =>
+                        setChannels((c) => ({ ...c, [key]: next }))
+                      }
+                    />
+                  </div>
                 ))}
               </div>
             </div>
@@ -359,15 +359,14 @@ export default function PromotionsManager({
               A promotion was already sent in the last 24 hours (one per day
               protects deliverability).
               {admin.role === "super_admin" && (
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-text-primary">
-                  <input
-                    type="checkbox"
+                <div className="mt-2 flex items-center justify-between gap-3 text-text-primary">
+                  <span>Send anyway (super-admin override)</span>
+                  <ToggleSwitch
+                    label="Send anyway (super-admin override)"
                     checked={override}
-                    onChange={(e) => setOverride(e.target.checked)}
-                    className="h-4 w-4 accent-gold"
+                    onChange={setOverride}
                   />
-                  Send anyway (super-admin override)
-                </label>
+                </div>
               )}
             </div>
           )}

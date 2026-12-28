@@ -7,6 +7,12 @@ import {
   playNotifySound,
   setNotifySound,
 } from "@/lib/notify-sounds";
+import {
+  desktopAlertsState,
+  disableDesktopAlerts,
+  enableDesktopAlerts,
+} from "@/lib/desktop-alerts";
+import ToggleSwitch from "./toggle-switch";
 
 function GearIcon() {
   return (
@@ -30,6 +36,21 @@ export default function SettingsMenu() {
     }
   });
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [alerts, setAlerts] = useState(() => desktopAlertsState());
+  const [alertsBusy, setAlertsBusy] = useState(false);
+
+  async function onToggleAlerts(next: boolean) {
+    if (!next) {
+      setAlerts(disableDesktopAlerts());
+      return;
+    }
+    setAlertsBusy(true);
+    try {
+      setAlerts(await enableDesktopAlerts());
+    } finally {
+      setAlertsBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +90,12 @@ export default function SettingsMenu() {
     <div className="relative" ref={wrapRef}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // Re-read permission/preference on open — the browser
+          // setting may have changed since last open.
+          if (!open) setAlerts(desktopAlertsState());
+          setOpen((v) => !v);
+        }}
         aria-label="Settings"
         aria-expanded={open}
         className="admin-focus rounded-md p-1.5 text-text-secondary transition hover:rotate-45 hover:text-gold"
@@ -92,16 +118,18 @@ export default function SettingsMenu() {
           })}
           <div className="flex items-center justify-between gap-3 py-1.5">
             <span className="text-xs text-text-secondary">Desktop alerts</span>
-            <button
-              type="button"
-              onClick={() => {
-                if ("Notification" in window) void Notification.requestPermission();
-              }}
-              className="admin-focus rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-ink transition hover:opacity-90"
-            >
-              Enable
-            </button>
+            <ToggleSwitch
+              label="Desktop alerts"
+              checked={alerts.on}
+              disabled={alertsBusy}
+              onChange={(next) => void onToggleAlerts(next)}
+            />
           </div>
+          {alerts.error && (
+            <p role="alert" className="mt-1 text-[11px] leading-relaxed text-danger">
+              {alerts.error}
+            </p>
+          )}
           <p className="mt-3 text-[11px] leading-relaxed text-text-muted">
             Tip: press Ctrl+K anywhere to jump to a player&apos;s chat.
           </p>

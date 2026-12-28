@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { playNotifySound } from "@/lib/notify-sounds";
 import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
+import { desktopAlertsAllowed } from "@/lib/desktop-alerts";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
 import {
@@ -64,7 +65,9 @@ async function showDesktopAlert(
   playerId: string,
   router: { push: (href: string) => void },
 ) {
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  // Toggle Off in Settings silences desktop alerts even when the
+  // browser permission itself stays granted.
+  if (!desktopAlertsAllowed()) return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration("/");
     if (reg) {

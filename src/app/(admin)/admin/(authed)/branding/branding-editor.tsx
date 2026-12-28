@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
 import type { AdminInfo, BrandingRow } from "../../../_actions";
@@ -547,22 +548,17 @@ export default function BrandingEditor({
                     aria-label={`${label} link or number`}
                     className={inputCls}
                   />
-                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-text-secondary">
-                    <input
-                      type="checkbox"
-                      checked={contactLinks[id].enabled}
-                      onChange={(e) => {
-                        setContactLinks((prev) => ({
-                          ...prev,
-                          [id]: { ...prev[id], enabled: e.target.checked },
-                        }));
-                        setContactSaved(false);
-                      }}
-                      aria-label={`${label} button on or off`}
-                      className="admin-focus h-5 w-5 accent-gold"
-                    />
-                    {contactLinks[id].enabled ? "On" : "Off"}
-                  </label>
+                  <ToggleSwitch
+                    label={`${label} button`}
+                    checked={contactLinks[id].enabled}
+                    onChange={(next) => {
+                      setContactLinks((prev) => ({
+                        ...prev,
+                        [id]: { ...prev[id], enabled: next },
+                      }));
+                      setContactSaved(false);
+                    }}
+                  />
                 </div>
               ))}
             </div>
@@ -589,17 +585,16 @@ export default function BrandingEditor({
           {admin.role === "super_admin" ? (
             <div className="mt-6 border-t border-surface-border pt-4">
               <span className={labelCls}>Guest mode</span>
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-3">
+                <ToggleSwitch
+                  label="Guest mode"
                   checked={guestMode}
-                  onChange={(e) => void onToggleGuestMode(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
+                  onChange={(next) => void onToggleGuestMode(next)}
                 />
                 <span className="text-[13px] text-text-primary">
                   {guestMode ? "On — visitors can continue as guests" : "Off — no new guest entry"}
                 </span>
-              </label>
+              </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
                 Super admin only. Off hides guest entry on the marketing
                 and login pages. Guests already inside keep working and
@@ -607,17 +602,16 @@ export default function BrandingEditor({
                 their chat is never lost. Needs migration 0029.
               </p>
               <span className="mb-1 mt-4 block text-[11px] font-medium text-text-secondary">Marketing page</span>
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-3">
+                <ToggleSwitch
+                  label="Marketing page"
                   checked={marketingPage}
-                  onChange={(e) => void onToggleMarketingPage(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
+                  onChange={(next) => void onToggleMarketingPage(next)}
                 />
                 <span className="text-[13px] text-text-primary">
                   {marketingPage ? "On — guests see the marketing page" : "Off — guests go straight to login"}
                 </span>
-              </label>
+              </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
                 Super admin only. Off sends every guest at / straight to
                 /login — no public marketing face. Signed-in players
@@ -626,17 +620,16 @@ export default function BrandingEditor({
                 0030.
               </p>
               <span className="mb-1 mt-4 block text-[11px] font-medium text-text-secondary">Email sign-up</span>
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-3">
+                <ToggleSwitch
+                  label="Email sign-up"
                   checked={emailSignup}
-                  onChange={(e) => void onToggleEmailSignup(e.target.checked)}
-                  className="admin-focus h-5 w-5 accent-gold disabled:opacity-50"
+                  onChange={(next) => void onToggleEmailSignup(next)}
                 />
                 <span className="text-[13px] text-text-primary">
                   {emailSignup ? "On — players can create an account with email" : "Off — Google and guest only for new players"}
                 </span>
-              </label>
+              </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
                 Super admin only. Off hides the email sign-up form;
                 the Sign up option opens a Google-only sign-up
