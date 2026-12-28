@@ -31,6 +31,8 @@ import {
   closingReply,
   depositCaption,
   depositSubmitted,
+  playAgainReply,
+  playAgainText,
   thanksReply,
 } from "@/lib/auto-messages";
 import type {
@@ -324,6 +326,7 @@ function accountRequestText(game: Game): string {
 async function insertPlayerRequestMessage(
   playerId: string,
   game: Game,
+  text: string = accountRequestText(game),
 ): Promise<{ id: string | null; error: unknown }> {
   const service = createServiceClient();
   const { data, error } = await service
@@ -332,7 +335,7 @@ async function insertPlayerRequestMessage(
       player_id: playerId,
       sender: "player",
       kind: "text",
-      body: { text: accountRequestText(game) },
+      body: { text },
       is_read_by_admin: false,
       is_read_by_player: true,
     })
@@ -350,6 +353,7 @@ async function insertPlayerRequestMessage(
 async function recentRequestMessageExists(
   playerId: string,
   game: Game,
+  text: string = accountRequestText(game),
 ): Promise<boolean> {
   const service = createServiceClient();
   const { data, error } = await service
@@ -368,7 +372,7 @@ async function recentRequestMessageExists(
   }[];
   return rows.some(
     (r) =>
-      r.body?.text === accountRequestText(game) &&
+      r.body?.text === text &&
       new Date(r.created_at).getTime() >= cutoff,
   );
 }
@@ -518,6 +522,59 @@ export async function requestGameAccount(rawGameId: string): Promise<void> {
   // Chat tap (2026-12-26).
   const userId = user.id;
   await background(() => deliverAccount(userId, game, true));
+  redirect("/app/chat");
+}
+
+/**
+ * "Play Again" from a My Games account card (2026-12-27): the player
+ * lands straight in support chat with their own message
+ * "I want to play <game>" already sent, so the agent sees the intent
+ * at once and can load them up. Short human auto reply asks the load
+ * amount. Double taps within 2 minutes never stack copies or replies.
+ */
+export async function playAgain(rawGameId: string): Promise<void> {
+  const parsed = gameIdSchema.safeParse(rawGameId);
+  if (!parsed.success) redirect("/app/accounts");
+  const gameId = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  if (await isPlayerBlocked(user.id)) redirect("/app");
+
+  const games = await fetchActiveGames();
+  const game = games.find((g) => g.id === gameId);
+  if (!game) redirect("/app/accounts");
+
+  const text = playAgainText(game.name);
+  // Ownership + duplicate check in parallel: Play Again only exists on
+  // a card the player owns, and a retry must not spam the thread.
+  const [{ data: owned }, duplicate] = await Promise.all([
+    supabase
+      .from("game_accounts")
+      .select("id")
+      .eq("player_id", user.id)
+      .eq("game_id", game.id)
+      .maybeSingle(),
+    recentRequestMessageExists(user.id, game, text),
+  ]);
+  if (!owned) redirect(`/app/game/${game.id}`);
+
+  if (!duplicate) {
+    const sent = await insertPlayerRequestMessage(user.id, game, text);
+    if (!sent.error) {
+      const userId = user.id;
+      await background(async () => {
+        await markPromoChatted(createServiceClient(), userId);
+        await notifyAdmin("message", userId, text);
+        await insertSystemMessage(userId, "text", {
+          text: playAgainReply(),
+        });
+      });
+    }
+  }
   redirect("/app/chat");
 }
 

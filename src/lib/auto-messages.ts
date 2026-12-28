@@ -43,6 +43,21 @@ export function accountReady(gameName: string): string {
 
 export const ACCOUNT_ALREADY_ACTIVE = "You already have this account 👍";
 
+/** Player's own Play Again message from My Games (2026-12-27). */
+export function playAgainText(gameName: string): string {
+  return `I want to play ${gameName}`;
+}
+
+const PLAY_AGAIN_REPLIES = [
+  "Sure 👍 How much do you want to load?",
+  "Great 🎮 How much load this time?",
+  "Nice 👍 How much do you want to add?",
+] as const;
+
+export function playAgainReply(): string {
+  return pick(PLAY_AGAIN_REPLIES);
+}
+
 export function alreadyActiveAdminNote(name: string, gameName: string): string {
   return `${name} wants ${gameName} again. Please check.`;
 }
@@ -110,6 +125,7 @@ export const ALL_AUTO_MESSAGES: readonly string[] = [
   accountCreating("Juwa 777"),
   accountReady("Juwa 777"),
   ACCOUNT_ALREADY_ACTIVE,
+  ...PLAY_AGAIN_REPLIES,
   alreadyActiveAdminNote("Ali", "Juwa 777"),
   depositSubmitted(20),
   depositApproved(20),

@@ -10,7 +10,8 @@ import {
   EyeIcon,
   EyeOffIcon,
 } from "@/components/icons";
-import { getAccountCard } from "../_actions";
+import { useFormStatus } from "react-dom";
+import { getAccountCard, playAgain } from "../_actions";
 import type { GameAccount } from "../_types";
 
 function initials(name: string): string {
@@ -20,6 +21,24 @@ function initials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+}
+
+/** Play Again submit: instant pending feedback on tap (speed rule). */
+function PlayAgainButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="flex min-h-[48px] w-full items-center justify-center rounded-xl border border-gold/50 bg-gold/10 px-2 text-sm font-bold text-gold-light transition hover:bg-gold/20 active:scale-[0.99] disabled:opacity-70"
+    >
+      {pending ? (
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
+      ) : (
+        "Play Again"
+      )}
+    </button>
+  );
 }
 
 /**
@@ -206,25 +225,36 @@ export default function AccountRow({
       </div>
 
       {active ? (
-        playExternal ? (
-          <a
-            href={playHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-gold-ink transition hover:brightness-110"
+        // Play 70% + Play Again 30% (2026-12-27): Play opens the game,
+        // Play Again lands in support chat with "I want to play <game>"
+        // already sent so the agent can load the player up.
+        <div className="mt-3 flex gap-2">
+          {playExternal ? (
+            <a
+              href={playHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[48px] min-w-0 flex-[7] items-center justify-center gap-2 rounded-xl bg-gold px-2 text-sm font-bold text-gold-ink transition hover:brightness-110"
+            >
+              <span className="truncate">Play {gameName}</span>
+              <ArrowRightIcon className="h-4 w-4 shrink-0" />
+            </a>
+          ) : (
+            <Link
+              href={playHref}
+              className="flex min-h-[48px] min-w-0 flex-[7] items-center justify-center gap-2 rounded-xl bg-gold px-2 text-sm font-bold text-gold-ink transition hover:brightness-110"
+            >
+              <span className="truncate">Play {gameName}</span>
+              <ArrowRightIcon className="h-4 w-4 shrink-0" />
+            </Link>
+          )}
+          <form
+            action={playAgain.bind(null, account.game_id)}
+            className="min-w-0 flex-[3]"
           >
-            Play {gameName}
-            <ArrowRightIcon className="h-4 w-4" />
-          </a>
-        ) : (
-          <Link
-            href={playHref}
-            className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gold text-sm font-bold text-gold-ink transition hover:brightness-110"
-          >
-            Play {gameName}
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
-        )
+            <PlayAgainButton />
+          </form>
+        </div>
       ) : (
         <Link
           href="/app/chat"
