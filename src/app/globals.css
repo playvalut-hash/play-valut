@@ -397,6 +397,9 @@ h2 {
   animation-name: pv-marquee-x;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  /* will-change ONLY on the track (one layer per marquee) — never
+     on the tiles inside, that would promote 36 game tiles to their
+     own GPU layers and jank low-end phones. */
   will-change: transform;
 }
 .pv-marquee:hover .pv-marquee-track,

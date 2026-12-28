@@ -61,6 +61,7 @@ function GameTile({
             width={256}
             height={256}
             loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "auto" : "low"}
             decoding="async"
             className="absolute inset-0 block h-full w-full object-cover"
           />
@@ -220,7 +221,7 @@ export default function GameGrid({
                 tile={tile}
                 isPaid={isPaid}
                 hot={hotIds.has(tile.game.id)}
-                eager={i < 4}
+                eager={i < 2}
               />
             ))}
           </div>

@@ -69,7 +69,11 @@ function Marquee({
 }: {
   duration: number;
   className?: string;
-  children: React.ReactNode;
+  /** Render prop: the duplicate half renders with duplicate=true so
+      its images can all stay lazy — only the first copy may load
+      eagerly (speed 2026-12-28: 18 games x marquee+duplicate+grid
+      was 54 img elements, 16 of them eager, fighting the hero). */
+  children: (duplicate: boolean) => React.ReactNode;
   label: string;
 }) {
   const { ref, paused } = useMarqueePause();
@@ -84,11 +88,11 @@ function Marquee({
         className="pv-marquee-track"
         style={{ animationDuration: `${duration}s` }}
       >
-        {children}
+        {children(false)}
         {/* Duplicate half makes the -50% loop seamless; hidden from
             assistive tech and keyboard so nothing repeats. */}
         <div aria-hidden inert className="flex shrink-0">
-          {children}
+          {children(true)}
         </div>
       </div>
     </div>
@@ -233,10 +237,12 @@ export default function HomeHero({
           duration={Math.max(18, hero.ticker.length * 7)}
           className="min-w-0 flex-1 py-2.5"
         >
-          <TickerItems
-            items={hero.ticker}
-            className="px-6 text-[12px] font-extrabold uppercase tracking-wide text-white sm:text-[13px]"
-          />
+          {() => (
+            <TickerItems
+              items={hero.ticker}
+              className="px-6 text-[12px] font-extrabold uppercase tracking-wide text-white sm:text-[13px]"
+            />
+          )}
         </Marquee>
         <button
           type="button"
@@ -259,20 +265,25 @@ export default function HomeHero({
         {/* Casino artwork backdrop, same as the login screen.
             Responsive pre-sized WebP: mobile pulls the 41KB 640w
             file, desktop the 1600w one — never the full PNG.
-            Eager + high priority because the hero is the first
-            thing on screen; decoding async keeps it off the
-            main thread so the page never waits on it. */}
+            Normal priority + async decoding: the backdrop never
+            blocks or outranks the text and first game tiles. */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
-          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP srcset; next/image would re-encode on the server */}
-          <img
-            src="/login-bg-1024.webp"
-            srcSet="/login-bg-640.webp 640w, /login-bg-1024.webp 1024w, /login-bg-1600.webp 1600w"
-            sizes="(max-width: 768px) 100vw, 1200px"
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-            className="h-full w-full object-cover object-center"
-          />
+          {/* Decorative backdrop: normal priority (never fights the
+              first game tiles / text), and phones always get the
+              41KB 640w file via the picture source — srcset+sizes
+              alone let retina phones pull the 75KB 1024w file. */}
+          <picture>
+            <source media="(max-width: 768px)" srcSet="/login-bg-640.webp" />
+            {/* plain img: pre-sized WebP, next/image would re-encode */}
+            <img
+              src="/login-bg-1024.webp"
+              srcSet="/login-bg-1024.webp 1024w, /login-bg-1600.webp 1600w"
+              sizes="1200px"
+              alt=""
+              decoding="async"
+              className="h-full w-full object-cover object-center"
+            />
+          </picture>
           {/* Readability overlay: darkens the middle where the
               headline/games sit, artwork still shows at edges */}
           <div
@@ -328,6 +339,7 @@ export default function HomeHero({
             duration={Math.max(36, marqueeTiles.length * 5)}
             className="relative z-10 py-4"
           >
+            {(duplicate) => (
             <div className="flex shrink-0 items-start gap-3 pr-3 sm:gap-4 sm:pr-4">
               {marqueeTiles.map((tile, i) => {
                 const { game, accountStatus } = tile;
@@ -364,7 +376,8 @@ export default function HomeHero({
                           alt=""
                           width={208}
                           height={208}
-                          loading={i < 6 ? "eager" : "lazy"}
+                          loading={!duplicate && i < 3 ? "eager" : "lazy"}
+                          fetchPriority={!duplicate && i < 3 ? "auto" : "low"}
                           decoding="async"
                           className="absolute inset-0 h-full w-full object-cover"
                         />
@@ -394,6 +407,7 @@ export default function HomeHero({
                 );
               })}
             </div>
+            )}
           </Marquee>
         ) : null}
 
@@ -404,10 +418,12 @@ export default function HomeHero({
             duration={Math.max(20, hero.bottom.length * 8)}
             className="py-2.5"
           >
-            <TickerItems
-              items={hero.bottom}
-              className="px-7 text-[12px] font-bold text-white/90 sm:text-[13px]"
-            />
+            {() => (
+              <TickerItems
+                items={hero.bottom}
+                className="px-7 text-[12px] font-bold text-white/90 sm:text-[13px]"
+              />
+            )}
           </Marquee>
           <p className="pb-3 text-center text-[10px] font-extrabold uppercase tracking-[0.22em] text-white/60">
             Endless games · Non-stop thrills · 24/7 support

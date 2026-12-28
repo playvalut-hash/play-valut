@@ -12,8 +12,19 @@ describe("resolveGameIconUrl", () => {
     expect(resolveGameIconUrl(undefined, undefined)).toBeNull();
   });
 
-  it("passes full artwork URLs through untouched", () => {
+  it("maps the known 109KB hotlinked HD icon to the local optimized copy", () => {
     const url = "https://machinebreakershub.com/api/uploads/game-icons/hd-juwa2.webp";
+    expect(resolveGameIconUrl(url, null)).toBe("/icons/games/juwa2.webp");
+    expect(
+      resolveGameIconUrl(
+        "https://machinebreakershub.com/api/uploads/game-icons/hd-ultrathunder.png",
+        null,
+      ),
+    ).toBe("/icons/games/thunder.webp");
+  });
+
+  it("passes unknown full artwork URLs through untouched", () => {
+    const url = "https://example.com/artwork/custom-game.webp";
     expect(resolveGameIconUrl(url, null)).toBe(url);
   });
 
