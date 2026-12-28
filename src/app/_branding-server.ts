@@ -14,6 +14,7 @@ export async function getBranding(): Promise<Branding> {
     // columns (sign-up stays on, bubble/theme stay gold, same as
     // today) instead of losing the whole row.
     const selects = [
+      "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color, whatsapp_link, whatsapp_enabled, facebook_link, facebook_enabled, telegram_link, telegram_enabled",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color, theme_color",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled, chat_bubble_color",
       "brand_name, logo_path, signin_heading, signin_subtext, guest_mode_enabled, marketing_page_enabled, email_signup_enabled",
@@ -32,7 +33,8 @@ export async function getBranding(): Promise<Branding> {
       }
     }
     if (!data) return FALLBACK_BRANDING;
-    const row = data as unknown as Partial<Branding>;
+    const row = data as unknown as Partial<Branding> &
+      Record<string, unknown>;
     return {
       brand_name: row.brand_name ?? FALLBACK_BRANDING.brand_name,
       logo_path: row.logo_path ?? null,
@@ -49,6 +51,22 @@ export async function getBranding(): Promise<Branding> {
       chat_bubble_color: row.chat_bubble_color ?? "gold",
       // Pre-migration (0044) the retry above omits the column.
       theme_color: row.theme_color ?? "forest",
+      // Pre-migration (0046) the retry above omits these columns:
+      // no links, so no floating buttons — same as today.
+      contact_links: {
+        whatsapp: {
+          value: (row.whatsapp_link as string | null) ?? "",
+          enabled: (row.whatsapp_enabled as boolean | null) ?? true,
+        },
+        facebook: {
+          value: (row.facebook_link as string | null) ?? "",
+          enabled: (row.facebook_enabled as boolean | null) ?? true,
+        },
+        telegram: {
+          value: (row.telegram_link as string | null) ?? "",
+          enabled: (row.telegram_enabled as boolean | null) ?? true,
+        },
+      },
     };
   } catch {
     return FALLBACK_BRANDING;

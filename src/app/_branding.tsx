@@ -1,4 +1,8 @@
 import { tokens } from "@/styles/tokens";
+import {
+  EMPTY_CONTACT_LINKS,
+  type ContactLinks,
+} from "@/lib/contact-links";
 
 /**
  * Client-safe branding helpers (types, logo URL builder, brand lockup).
@@ -33,6 +37,10 @@ export interface Branding {
    *  gold accent on both sides uses it. Unknown resolves to gold
    *  in theme-colors. */
   theme_color: string;
+  /** Floating contact buttons (migration 0046, admin Branding):
+   *  WhatsApp / Facebook page / Telegram link + on/off each.
+   *  Empty or switched-off channels never render. */
+  contact_links: ContactLinks;
 }
 
 export const FALLBACK_BRANDING: Branding = {
@@ -45,6 +53,7 @@ export const FALLBACK_BRANDING: Branding = {
   email_signup_enabled: true,
   chat_bubble_color: "gold",
   theme_color: "forest",
+  contact_links: EMPTY_CONTACT_LINKS,
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */

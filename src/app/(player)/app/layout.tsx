@@ -12,6 +12,7 @@ import NotifySetup from "./_notify-setup";
 import Tabs, { TabBarSpacer, TopBar } from "./_tabs";
 import { DesktopOffersRail, MobileOffersTicker } from "./_offers-ticker";
 import TickerSync from "./_ticker-sync";
+import FloatingContactButtons from "./_floating-contact";
 
 /** All pages here are auth-gated: skip prerendering. */
 export const instant = false;
@@ -172,6 +173,9 @@ export default async function PlayerLayout({
           playerId={blockedInfo.playerId}
           isGuest={blockedInfo.isGuest}
         />
+        {/* Floating WhatsApp/Facebook/Telegram buttons (admin
+            Branding toggles + links); guest and registered both. */}
+        <FloatingContactButtons links={branding.contact_links} />
       </div>
     </div>
   );

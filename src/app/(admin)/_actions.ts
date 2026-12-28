@@ -50,6 +50,10 @@ import {
   parseSpinPrizesText,
   type SpinPrize,
 } from "@/lib/spin";
+import {
+  validateContactValue,
+  type ContactLinks,
+} from "@/lib/contact-links";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -308,6 +312,7 @@ export interface BrandingRow {
   chatBubbleColor: string;
   themeColor: string;
   spinPrizes: SpinPrize[];
+  contactLinks: ContactLinks;
   recentSpins: Array<{
     playerName: string;
     prizeLabel: string;
@@ -3253,6 +3258,21 @@ export async function getBranding(): Promise<BrandingRow> {
     themeColor: (row.theme_color as string | null) ?? "forest",
     // Spin & Win prizes (0045); defaults while absent/malformed.
     spinPrizes: normalizeSpinPrizes(row.spin_prizes),
+    // Floating contact buttons (0046); empty pre-migration.
+    contactLinks: {
+      whatsapp: {
+        value: (row.whatsapp_link as string | null) ?? "",
+        enabled: (row.whatsapp_enabled as boolean | null) ?? true,
+      },
+      facebook: {
+        value: (row.facebook_link as string | null) ?? "",
+        enabled: (row.facebook_enabled as boolean | null) ?? true,
+      },
+      telegram: {
+        value: (row.telegram_link as string | null) ?? "",
+        enabled: (row.telegram_enabled as boolean | null) ?? true,
+      },
+    },
     recentSpins: await recentSpinWins(),
   };
 }
@@ -3477,6 +3497,74 @@ export async function updateSpinPrizes(
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only an admin can change spin prizes" };
+  }
+}
+
+const contactChannelSchema = z.object({
+  value: z.string().trim().max(300),
+  enabled: z.boolean(),
+});
+
+const contactLinksSchema = z.object({
+  whatsapp: contactChannelSchema,
+  facebook: contactChannelSchema,
+  telegram: contactChannelSchema,
+});
+
+/** Admin: floating contact buttons (WhatsApp / Facebook page /
+ *  Telegram). Each channel has its own link/number and on/off
+ *  toggle; empty or off means no button on the player site.
+ *  Plain validation errors at Save; missing columns mean
+ *  migration 0046 hasn't run yet. */
+export async function updateContactLinks(
+  adminId: string,
+  input: z.input<typeof contactLinksSchema>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireAdmin(adminId);
+    const parsed = contactLinksSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Check the contact links and try again" };
+    }
+    const links = parsed.data;
+    for (const id of ["whatsapp", "facebook", "telegram"] as const) {
+      const error = validateContactValue(id, links[id].value);
+      if (error) return { ok: false, error };
+    }
+    const { error } = await svc()
+      .from("branding")
+      .upsert({
+        id: 1,
+        whatsapp_link: links.whatsapp.value || null,
+        whatsapp_enabled: links.whatsapp.enabled,
+        facebook_link: links.facebook.value || null,
+        facebook_enabled: links.facebook.enabled,
+        telegram_link: links.telegram.value || null,
+        telegram_enabled: links.telegram.enabled,
+      });
+    if (error) {
+      if (
+        error.message.includes("whatsapp_link") ||
+        error.message.includes("facebook_link") ||
+        error.message.includes("telegram_link")
+      ) {
+        return {
+          ok: false,
+          error:
+            "Migration 0046 hasn't been run yet. Run the contact buttons SQL in the Supabase SQL Editor, then try again.",
+        };
+      }
+      return { ok: false, error: "Could not save contact buttons" };
+    }
+    await audit(adminId, "branding.contact_links");
+    revalidateSection("/admin/branding");
+    revalidatePath("/app", "layout");
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: "Not authorized — only an admin can change contact buttons",
+    };
   }
 }
 

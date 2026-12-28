@@ -7,6 +7,7 @@ import type { AdminInfo, BrandingRow } from "../../../_actions";
 import {
   removeBrandLogo,
   updateBranding,
+  updateContactLinks,
   updateChatBubbleColor,
   updateEmailSignup,
   updateGuestMode,
@@ -18,7 +19,45 @@ import {
 import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
 import { spinPrizesToText } from "@/lib/spin";
-import { EyeIcon, ImageIcon, UploadIcon } from "@/components/icons";
+import type { ContactChannelId, ContactLinks } from "@/lib/contact-links";
+import {
+  EyeIcon,
+  FacebookIcon,
+  ImageIcon,
+  TelegramIcon,
+  UploadIcon,
+  WhatsAppIcon,
+} from "@/components/icons";
+
+const CONTACT_CHANNELS: Array<{
+  id: ContactChannelId;
+  label: string;
+  placeholder: string;
+  bg: string;
+  Icon: typeof WhatsAppIcon;
+}> = [
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    placeholder: "Number with country code, e.g. +1 555 123 4567",
+    bg: "#25D366",
+    Icon: WhatsAppIcon,
+  },
+  {
+    id: "facebook",
+    label: "Facebook page",
+    placeholder: "facebook.com/yourpage",
+    bg: "#1877F2",
+    Icon: FacebookIcon,
+  },
+  {
+    id: "telegram",
+    label: "Telegram",
+    placeholder: "@yourhandle or t.me/yourhandle",
+    bg: "#229ED9",
+    Icon: TelegramIcon,
+  },
+];
 
 /** Live preview: miniature mock of the player sign-in screen. */
 function LivePreview({ branding }: { branding: BrandingRow }) {
@@ -90,6 +129,12 @@ export default function BrandingEditor({
   const [spinText, setSpinText] = useState(() =>
     spinPrizesToText(branding.spinPrizes),
   );
+  const [contactLinks, setContactLinks] = useState<ContactLinks>(
+    branding.contactLinks,
+  );
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
+  const [contactSaved, setContactSaved] = useState(false);
   const [spinBusy, setSpinBusy] = useState(false);
   const [spinError, setSpinError] = useState<string | null>(null);
   const [spinSaved, setSpinSaved] = useState(false);
@@ -106,6 +151,7 @@ export default function BrandingEditor({
     chatBubbleColor: bubbleColorId,
     themeColor: themeColorId,
     spinPrizes: branding.spinPrizes,
+    contactLinks,
     recentSpins: branding.recentSpins,
   };
 
@@ -120,6 +166,20 @@ export default function BrandingEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSaveContactLinks() {
+    setContactBusy(true);
+    setContactError(null);
+    setContactSaved(false);
+    const res = await updateContactLinks(admin.id, contactLinks);
+    setContactBusy(false);
+    if (!res.ok) {
+      setContactError(res.error);
+      return;
+    }
+    setContactSaved(true);
+    router.refresh();
   }
 
   async function onSaveSpinPrizes() {
@@ -505,6 +565,74 @@ export default function BrandingEditor({
                 </ul>
               </div>
             ) : null}
+          </div>
+
+          <div className="mt-6 border-t border-surface-border pt-4">
+            <span className={labelCls}>Contact buttons</span>
+            <p className="mb-3 text-[11px] leading-relaxed text-text-muted">
+              Small floating icons on the player site. Fill a link or
+              number and switch it on — empty or off means no button.
+              Needs migration 0046.
+            </p>
+            <div className="space-y-3">
+              {CONTACT_CHANNELS.map(({ id, label, placeholder, bg, Icon }) => (
+                <div key={id} className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+                    style={{ backgroundColor: bg }}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <input
+                    value={contactLinks[id].value}
+                    onChange={(e) => {
+                      setContactLinks((prev) => ({
+                        ...prev,
+                        [id]: { ...prev[id], value: e.target.value },
+                      }));
+                      setContactSaved(false);
+                    }}
+                    placeholder={placeholder}
+                    aria-label={`${label} link or number`}
+                    className={inputCls}
+                  />
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={contactLinks[id].enabled}
+                      onChange={(e) => {
+                        setContactLinks((prev) => ({
+                          ...prev,
+                          [id]: { ...prev[id], enabled: e.target.checked },
+                        }));
+                        setContactSaved(false);
+                      }}
+                      aria-label={`${label} button on or off`}
+                      className="admin-focus h-5 w-5 accent-gold"
+                    />
+                    {contactLinks[id].enabled ? "On" : "Off"}
+                  </label>
+                </div>
+              ))}
+            </div>
+            {contactError ? (
+              <p role="alert" className="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] font-semibold text-danger">
+                {contactError}
+              </p>
+            ) : null}
+            <div className="mt-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void onSaveContactLinks()}
+                disabled={contactBusy}
+                className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
+              >
+                {contactBusy ? "Saving…" : "Save contact buttons"}
+              </button>
+              {contactSaved ? (
+                <span className="text-[12px] font-semibold text-gold">Saved</span>
+              ) : null}
+            </div>
           </div>
 
           {admin.role === "super_admin" ? (
