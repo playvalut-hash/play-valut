@@ -26,6 +26,23 @@ export function shouldAlert(state: AlertViewState): boolean {
   return true;
 }
 
+/** Poll fallback (admin, 2026-12-28): realtime is the instant path,
+ *  but if its channel silently died the admin heard nothing at all.
+ *  The 5s unread-count poll now catches a missed message: count went
+ *  UP and the newest unread message was not already alerted by
+ *  realtime (dedupe by id, so no double sound). */
+export function shouldPollAlert(input: {
+  previousCount: number | null;
+  nextCount: number;
+  latestUnreadId: string | null;
+  alreadyAlerted: boolean;
+}): boolean {
+  if (input.previousCount === null) return false;
+  if (input.nextCount <= input.previousCount) return false;
+  if (!input.latestUnreadId || input.alreadyAlerted) return false;
+  return true;
+}
+
 /** Chat tag shared by local notification + web push so they replace
  *  each other instead of stacking duplicates. */
 /** chat_messages.body is jsonb ({text}); realtime payloads carry the

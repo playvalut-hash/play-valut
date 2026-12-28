@@ -738,6 +738,36 @@ export async function getUnreadMessageCount(): Promise<number> {
   return count ?? 0;
 }
 
+/** Newest unread player message, for the admin shell's poll-fallback
+ *  alert (2026-12-28): if realtime silently missed a message, the
+ *  unread-count poll still plays the sound + desktop alert. */
+export async function getLatestUnreadPlayerMessage(): Promise<{
+  id: string;
+  playerId: string;
+  preview: string | null;
+} | null> {
+  await requireSessionAdmin();
+  const { data, error } = await svc()
+    .from("chat_messages")
+    .select("id, player_id, kind, body")
+    .eq("sender", "player")
+    .eq("is_read_by_admin", false)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  const body = data.body as { text?: unknown } | string | null;
+  const text = typeof body === "string" ? body : body?.text;
+  return {
+    id: String(data.id),
+    playerId: String(data.player_id ?? ""),
+    preview:
+      data.kind === "text" && typeof text === "string" && text
+        ? text.slice(0, 140)
+        : null,
+  };
+}
+
 export async function markNotificationRead(
   adminId: string,
   notificationId: string,

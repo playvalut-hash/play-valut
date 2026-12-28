@@ -6,6 +6,7 @@ import {
   playerInApp,
   pushThrottled,
   shouldAlert,
+  shouldPollAlert,
 } from "@/lib/alert-decision";
 
 describe("shouldAlert", () => {
@@ -71,5 +72,19 @@ describe("messagePreviewText (jsonb body)", () => {
   it("non-text / empty gives null for generic fallback", () => {
     expect(messagePreviewText({ kind: "account", body: {} })).toBeNull();
     expect(messagePreviewText({ kind: "text", body: {} })).toBeNull();
+  });
+});
+
+describe("shouldPollAlert (admin realtime-missed fallback)", () => {
+  it("alerts when unread count rises with a new unalerted message", () => {
+    expect(shouldPollAlert({ previousCount: 2, nextCount: 3, latestUnreadId: "m9", alreadyAlerted: false })).toBe(true);
+  });
+  it("no double sound when realtime already alerted that message", () => {
+    expect(shouldPollAlert({ previousCount: 2, nextCount: 3, latestUnreadId: "m9", alreadyAlerted: true })).toBe(false);
+  });
+  it("silent on first load, reads, and no latest message", () => {
+    expect(shouldPollAlert({ previousCount: null, nextCount: 3, latestUnreadId: "m9", alreadyAlerted: false })).toBe(false);
+    expect(shouldPollAlert({ previousCount: 3, nextCount: 1, latestUnreadId: "m9", alreadyAlerted: false })).toBe(false);
+    expect(shouldPollAlert({ previousCount: 1, nextCount: 2, latestUnreadId: null, alreadyAlerted: false })).toBe(false);
   });
 });

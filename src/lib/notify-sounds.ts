@@ -37,7 +37,7 @@ function tone(from: number, to: number, delay: number, dur: number, type: Oscill
   osc.type = type;
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t + dur);
-  gain.gain.setValueAtTime(0.14, t);
+  gain.gain.setValueAtTime(0.22, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.02);
   osc.connect(gain).connect(ctx.destination);
   osc.start(t);
@@ -49,27 +49,48 @@ function tone(from: number, to: number, delay: number, dur: number, type: Oscill
  *  anywhere in the site arms the alert sound for later messages. */
 export function unlockNotifyAudio() {
   try {
-    ctx ??= new AudioContext();
+    if (!ctx || ctx.state === "closed") ctx = new AudioContext();
     void ctx.resume();
   } catch { /* audio unavailable */ }
 }
 
 export function installNotifyAudioUnlock() {
   const unlock = () => unlockNotifyAudio();
+  const onVisible = () => {
+    if (document.visibilityState === "visible") unlockNotifyAudio();
+  };
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("keydown", unlock);
+  window.addEventListener("touchstart", unlock, { passive: true });
+  window.addEventListener("click", unlock);
+  window.addEventListener("focus", unlock);
+  document.addEventListener("visibilitychange", onVisible);
   return () => {
     window.removeEventListener("pointerdown", unlock);
     window.removeEventListener("keydown", unlock);
+    window.removeEventListener("touchstart", unlock);
+    window.removeEventListener("click", unlock);
+    window.removeEventListener("focus", unlock);
+    document.removeEventListener("visibilitychange", onVisible);
   };
 }
 
-export function playNotifySound(id?: string) {
+export function playNotifySound(id?: string, retried = false) {
   const choice = id ?? getNotifySound();
   if (choice === "off") return;
   try {
-    ctx ??= new AudioContext();
-    void ctx.resume();
+    if (!ctx || ctx.state === "closed") ctx = new AudioContext();
+    // Admin bug (2026-12-28): tones were scheduled while the context
+    // was still suspended (tab behind/minimized, or no gesture yet
+    // in this tab) and the fire-and-forget resume() landed after
+    // the short tone window — silence. Wait for resume, then play.
+    if (ctx.state !== "running") {
+      void ctx.resume().then(
+        () => { if (!retried) playNotifySound(choice, true); },
+        () => { /* still blocked — desktop notification covers */ },
+      );
+      return;
+    }
     switch (choice) {
       case "chime": tone(880, 880, 0, 0.18); tone(1320, 1320, 0.12, 0.22); break;
       case "pop": tone(500, 900, 0, 0.09, "triangle"); break;

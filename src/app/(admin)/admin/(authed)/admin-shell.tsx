@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { installNotifyAudioUnlock, playNotifySound } from "@/lib/notify-sounds";
-import { chatAlertTag, messagePreviewText, shouldAlert } from "@/lib/alert-decision";
+import { chatAlertTag, messagePreviewText, shouldAlert, shouldPollAlert } from "@/lib/alert-decision";
 import { desktopAlertsAllowed } from "@/lib/desktop-alerts";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
 import {
   adminHeartbeat,
+  getLatestUnreadPlayerMessage,
   getNotifications,
   getUnreadMessageCount,
   getUnreadNotificationCount,
@@ -122,13 +123,54 @@ export default function AdminShell({
     }
   }, []);
 
+  // Alert dedupe + last known unread count, shared by the realtime
+  // handler and the poll fallback below.
+  const alertedRef = useRef<Set<string>>(new Set());
+  const unreadCountRef = useRef<number | null>(null);
   const refreshInboxUnreadCount = useCallback(async () => {
     try {
-      setInboxUnreadCount(await getUnreadMessageCount());
+      const count = await getUnreadMessageCount();
+      const previous = unreadCountRef.current;
+      unreadCountRef.current = count;
+      setInboxUnreadCount(count);
+      // Poll fallback (2026-12-28): player text arrived but admin
+      // heard nothing — if the realtime channel silently died, this
+      // 5s poll is the safety net. Sound + desktop for the newest
+      // unread message, deduped against realtime alerts by id, and
+      // silent only when that exact chat is open in the foreground.
+      if (previous !== null && count > previous) {
+        const latest = await getLatestUnreadPlayerMessage().catch(() => null);
+        if (
+          latest &&
+          shouldPollAlert({
+            previousCount: previous,
+            nextCount: count,
+            latestUnreadId: latest.id,
+            alreadyAlerted: alertedRef.current.has(latest.id),
+          })
+        ) {
+          alertedRef.current.add(latest.id);
+          const here = (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId
+            ?? new URLSearchParams(window.location.search).get("player");
+          if (shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === latest.playerId })) {
+            playNotifySound();
+            void refreshNotifications();
+            if ("Notification" in window && Notification.permission === "granted") {
+              void showDesktopAlert(
+                "PlayVault — new message",
+                latest.preview ?? "New message from a player",
+                chatAlertTag(latest.playerId),
+                latest.playerId,
+                router,
+              );
+            }
+          }
+        }
+      }
     } catch {
       // keep current badge on transient errors
     }
-  }, []);
+  }, [refreshNotifications, router]);
 
   const loadMoreNotifications = useCallback(async () => {
     if (notifLoadingMore || !notifHasMore) return;
@@ -175,6 +217,7 @@ export default function AdminShell({
         if (cancelled) return;
         setNotifications(rows);
         setUnreadCount(count);
+        unreadCountRef.current = messageCount;
         setInboxUnreadCount(messageCount);
         setNotifHasMore(rows.length >= 30);
       } catch {
@@ -192,6 +235,9 @@ export default function AdminShell({
         (event as CustomEvent<{ count?: number }>).detail?.count ?? 0,
       );
       if (cleared > 0) {
+        if (unreadCountRef.current !== null) {
+          unreadCountRef.current = Math.max(0, unreadCountRef.current - cleared);
+        }
         setInboxUnreadCount((c) => Math.max(0, c - cleared));
       }
       // Reconcile after markThreadRead lands server-side.
@@ -208,7 +254,6 @@ export default function AdminShell({
   // New-message alerts (2026-12-25): sound + desktop notification
   // even when this window is minimized or behind another profile.
   // Clicking the notification lands straight on that player's chat.
-  const alertedRef = useRef<Set<string>>(new Set());
   useEffect(() => installNotifyAudioUnlock(), []);
   useEffect(() => {
     // SW registration for reliable minimized desktop alerts.
@@ -219,6 +264,8 @@ export default function AdminShell({
   useEffect(() => {
     let channel: { unsubscribe: () => void } | null = null;
     let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
     const scheduleInboxReconcile = () => {
       if (reconcileTimer) clearTimeout(reconcileTimer);
       reconcileTimer = setTimeout(() => {
@@ -231,7 +278,7 @@ export default function AdminShell({
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
         channel = supabase
-          .channel("admin-message-alerts")
+          .channel(`admin-message-alerts-${Date.now()}`)
           .on(
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "chat_messages" },
@@ -245,6 +292,7 @@ export default function AdminShell({
               // If this exact chat is open, InboxShell's read-clear event
               // and the exact reconcile below settle it back down.
               if (rec.is_read_by_admin !== true) {
+                if (unreadCountRef.current !== null) unreadCountRef.current += 1;
                 setInboxUnreadCount((c) => c + 1);
               }
               scheduleInboxReconcile();
@@ -291,14 +339,34 @@ export default function AdminShell({
               }
             },
           )
-          .subscribe() as unknown as { unsubscribe: () => void };
+          .subscribe((status: string) => {
+            // A silently dead channel = admin hears nothing
+            // (2026-12-28). Reconnect instead of staying deaf;
+            // the unread poll fallback covers the gap.
+            if (
+              !disposed &&
+              (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+            ) {
+              if (reconnectTimer) clearTimeout(reconnectTimer);
+              reconnectTimer = setTimeout(() => {
+                channel?.unsubscribe();
+                channel = null;
+                void setup();
+              }, 3000);
+            }
+          }) as unknown as { unsubscribe: () => void };
       } catch {
-        // realtime unavailable — bell poll still runs
+        // realtime unavailable — poll fallback still alerts
+        if (!disposed) {
+          reconnectTimer = setTimeout(() => void setup(), 5000);
+        }
       }
     }
     void setup();
     return () => {
+      disposed = true;
       if (reconcileTimer) clearTimeout(reconcileTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       channel?.unsubscribe();
     };
   }, [refreshInboxUnreadCount, refreshNotifications, router]);
