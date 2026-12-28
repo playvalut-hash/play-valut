@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { getBranding } from "./_branding-server";
 import GuestLink from "./_guest-link";
@@ -57,6 +57,62 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
+type PublicCatalog = {
+  games: Array<{ id: string; name: string; iconUrl: string | null }>;
+  payments: string[];
+};
+let catalogCache: { at: number; value: PublicCatalog } | null = null;
+let catalogInFlight: Promise<PublicCatalog> | null = null;
+
+/**
+ * Public catalog reads (anon role, public SELECT policies on
+ * games/payment_methods filter to active rows automatically).
+ * Names only for payment methods — account handles stay private to
+ * signed-in players. Any failure falls back to the static lists.
+ */
+async function getPublicCatalog(): Promise<PublicCatalog> {
+  if (catalogCache && performance.now() - catalogCache.at < 60_000) {
+    return catalogCache.value;
+  }
+  if (catalogInFlight) return catalogInFlight;
+  catalogInFlight = (async () => {
+    const supabase = await createClient();
+    const [gameRes, methodRes] = await Promise.all([
+      supabase
+        .from("games")
+        .select("id, name, icon_path, custom_icon_path")
+        .order("name", { ascending: true }),
+      supabase
+        .from("payment_methods")
+        .select("name")
+        .order("name", { ascending: true }),
+    ]);
+    const games = ((gameRes.data ?? []) as Array<{
+      id: string;
+      name: string;
+      icon_path: string | null;
+      custom_icon_path: string | null;
+    }>).map((g) => ({
+      id: g.id,
+      name: g.name,
+      iconUrl: resolveGameIconUrl(g.icon_path, g.custom_icon_path),
+    }));
+    const payments = ((methodRes.data ?? []) as Array<{ name: string }>).map(
+      (m) => m.name,
+    );
+    const value = { games, payments };
+    if (!gameRes.error && !methodRes.error) {
+      catalogCache = { at: performance.now(), value };
+    }
+    return value;
+  })()
+    .catch(() => ({ games: [], payments: [] }) as PublicCatalog)
+    .finally(() => {
+      catalogInFlight = null;
+    });
+  return catalogInFlight;
+}
+
 /** Public marketing site (v3). Signed-in players skip it and land
  *  straight in the app; guests see the full one-page site with
  *  working navigation (Home, Games, How it works, Deposits, About,
@@ -67,13 +123,17 @@ function initials(name: string): string {
  *  account on first sign-in) or as a guest. No admin link anywhere
  *  here — the player side never links to the admin app. */
 export default async function RootPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Speed pass 2: auth, branding and both public catalogs in ONE
+  // parallel batch (was four sequential round trips), and the
+  // catalogs ride a 60s in-memory cache — they are the same for
+  // every guest and change rarely.
+  const [user, branding, catalog] = await Promise.all([
+    getCurrentUser(),
+    getBranding(),
+    getPublicCatalog(),
+  ]);
   if (user) redirect("/app");
 
-  const branding = await getBranding();
   const brand = branding.brand_name || "PlayVault";
 
   // Marketing page switch (migration 0030, super-admin only): OFF
@@ -81,45 +141,7 @@ export default async function RootPage() {
   // redirected to /app above, so this never locks a player out.
   if (!branding.marketing_page_enabled) redirect("/login");
 
-  // Public catalog reads (anon role, public SELECT policies on
-  // games/payment_methods filter to active rows automatically).
-  // Names only for payment methods — account handles stay private to
-  // signed-in players. Any failure falls back to the static lists.
-  let games: Array<{
-    id: string;
-    name: string;
-    iconUrl: string | null;
-  }> = [];
-  let payments: string[] = [];
-  try {
-    const { data: gameRows } = await supabase
-      .from("games")
-      .select("id, name, icon_path, custom_icon_path")
-      .order("name", { ascending: true });
-    games = ((gameRows ?? []) as Array<{
-      id: string;
-      name: string;
-      icon_path: string | null;
-      custom_icon_path: string | null;
-    }>).map((g) => ({
-      id: g.id,
-      name: g.name,
-      iconUrl: resolveGameIconUrl(g.icon_path, g.custom_icon_path),
-    }));
-  } catch {
-    games = [];
-  }
-  try {
-    const { data: methodRows } = await supabase
-      .from("payment_methods")
-      .select("name")
-      .order("name", { ascending: true });
-    payments = ((methodRows ?? []) as Array<{ name: string }>).map(
-      (m) => m.name,
-    );
-  } catch {
-    payments = [];
-  }
+  const { games, payments } = catalog;
   const showGames =
     games.length > 0
       ? games
@@ -188,6 +210,8 @@ export default async function RootPage() {
                     <img
                       src={g.iconUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="absolute inset-0 h-full w-full object-cover"
                     />
                   ) : null}

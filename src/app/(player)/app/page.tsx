@@ -17,7 +17,7 @@ export interface TileData {
 
 /**
  * Games catalog cache (2026-12-27 speed): the lobby list is the
- * same for every player and changes rarely; a 30s in-memory copy
+ * same for every player and changes rarely; a 60s in-memory copy
  * (catalog stale <=60s was already accepted) removes one DB round
  * trip from every home load. Accounts/tags stay live per player.
  */
@@ -25,7 +25,7 @@ let gamesCache: { at: number; games: Game[] } | null = null;
 let gamesInFlight: Promise<Game[]> | null = null;
 
 async function getGamesCatalog(): Promise<Game[]> {
-  if (gamesCache && performance.now() - gamesCache.at < 30_000) {
+  if (gamesCache && performance.now() - gamesCache.at < 60_000) {
     return gamesCache.games;
   }
   if (gamesInFlight) return gamesInFlight;

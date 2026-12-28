@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -55,12 +55,8 @@ export default async function GameDetailPage({
   const { id } = await params;
   // Game row + auth in parallel (both depend only on the URL/cookies).
   const supabase = await createClient();
-  const [game, authRes] = await Promise.all([
-    getGame(id),
-    supabase.auth.getUser(),
-  ]);
+  const [game, user] = await Promise.all([getGame(id), getCurrentUser()]);
   if (!game) notFound();
-  const user = authRes.data.user;
   let account: GameAccount | null = null;
   if (user) {
     const { data } = await supabase

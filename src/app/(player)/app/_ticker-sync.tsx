@@ -46,7 +46,9 @@ export default function TickerSync({
 
     async function refetch() {
       try {
-        const next = await getTickerState();
+        // Forced fresh: realtime/poll refetches must never read the
+      // layout's 15s cache, or offers would lag (speed pass 2).
+      const next = await getTickerState(true);
         if (!stopped) setTickerState(next);
       } catch {
         // keep the current ticker on transient errors

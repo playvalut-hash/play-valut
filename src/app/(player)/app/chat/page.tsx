@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { decryptPassword } from "@/lib/crypto";
 
 import type { AccountCard, ChatMessage } from "../_types";
@@ -17,9 +17,9 @@ import ChatClient from "./_chat-client";
  */
 export default async function ChatPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Cached per request (layout validated already) — chat must paint
+  // after ONE auth round trip, not two (speed pass 2).
+  const user = await getCurrentUser();
 
   if (!user) return null; // proxy guarantees a session
 
@@ -37,7 +37,7 @@ export default async function ChatPage() {
       // hid every message past #500 in long threads — the player stopped
       // seeing new admin messages while the admin still saw them.
       .order("created_at", { ascending: false })
-      .limit(500),
+      .limit(200),
   ]);
 
   // Side-specific notes: the admin's discussion note never reaches the

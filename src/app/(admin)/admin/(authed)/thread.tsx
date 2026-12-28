@@ -1203,7 +1203,7 @@ export default function ThreadView({
         aria-live="polite"
         className="admin-chat-scroll min-h-0 flex-1 overflow-y-auto bg-near-black px-4 py-3 md:px-6"
       >
-        {thread.length >= 500 && !olderExhausted ? (
+        {thread.length >= 200 && !olderExhausted ? (
           <button
             type="button"
             onClick={() => void loadOlder()}

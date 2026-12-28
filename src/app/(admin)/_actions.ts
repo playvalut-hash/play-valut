@@ -426,7 +426,9 @@ async function broadcastAgentTyping(playerId: string): Promise<void> {
   }
 }
 
-async function requireAdminRow(adminId: string): Promise<AdminInfo> {
+// Cached per request (speed pass 2): parallel inbox reads each
+// re-fetched the same admin row. Same active check, one query.
+const requireAdminRow = cache(async (adminId: string): Promise<AdminInfo> => {
   const { data, error } = await svc()
     .from("admin_users")
     .select("id, role, display_name, email, is_active, permissions")
@@ -443,7 +445,7 @@ async function requireAdminRow(adminId: string): Promise<AdminInfo> {
     email: data.email as string,
     permissions: parsePermissions(data.permissions, role),
   };
-}
+});
 
 /**
  * Session-bound admin check (v2 Phase 1, audit C1). Every mutating admin
@@ -566,25 +568,16 @@ export async function adminSignOut(): Promise<void> {
  */
 export const getAdminSession = cache(
   async (): Promise<AdminInfo | null> => {
-    const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data } = await svc()
-    .from("admin_users")
-    .select("id, role, display_name, email, is_active, permissions")
-    .eq("id", user.id)
-    .single();
-    if (!data || data.is_active !== true) return null;
-    const role = data.role as AdminRole;
-    return {
-      id: data.id as string,
-      role,
-      displayName: (data.display_name as string) || (data.email as string),
-      email: data.email as string,
-      permissions: parsePermissions(data.permissions, role),
-    };
+    // Shares the per-request session + admin-row caches with the
+    // read actions beside it (speed pass 2) — layout, page and
+    // overview together now cost one auth validation + one row.
+    const sessionId = await getSessionUserId();
+    if (!sessionId) return null;
+    try {
+      return await requireAdminRow(sessionId);
+    } catch {
+      return null;
+    }
   },
 );
 
@@ -1837,26 +1830,78 @@ function isPlayerOnlyMessage(m: {
   );
 }
 
+/**
+ * Game/method id->name rows for thread cards (speed pass 2): the
+ * same two tiny catalogs were re-queried on every thread open and
+ * every realtime refetch. 30s in-memory copy + in-flight dedupe;
+ * a renamed game shows its new name within 30s.
+ */
+let threadNamesCache: {
+  at: number;
+  games: Array<{ id: string; name: string }>;
+  methods: Array<{ id: string; name: string }>;
+} | null = null;
+let threadNamesInFlight: Promise<{
+  games: Array<{ id: string; name: string }>;
+  methods: Array<{ id: string; name: string }>;
+}> | null = null;
+
+async function getThreadNameMaps(client: ReturnType<typeof svc>): Promise<
+  [
+    Array<{ id: string; name: string }>,
+    Array<{ id: string; name: string }>,
+  ]
+> {
+  if (threadNamesCache && performance.now() - threadNamesCache.at < 30_000) {
+    return [threadNamesCache.games, threadNamesCache.methods];
+  }
+  if (!threadNamesInFlight) {
+    threadNamesInFlight = (async () => {
+      const [gamesRes, methodsRes] = await Promise.all([
+        client.from("games").select("id, name"),
+        client.from("payment_methods").select("id, name"),
+      ]);
+      const games = (gamesRes.data ?? []) as Array<{
+        id: string;
+        name: string;
+      }>;
+      const methods = (methodsRes.data ?? []) as Array<{
+        id: string;
+        name: string;
+      }>;
+      if (!gamesRes.error && !methodsRes.error) {
+        threadNamesCache = { at: performance.now(), games, methods };
+      }
+      return { games, methods };
+    })().finally(() => {
+      threadNamesInFlight = null;
+    });
+  }
+  const { games, methods } = await threadNamesInFlight;
+  return [games, methods];
+}
+
 export async function getThread(playerId: string): Promise<ChatMessageView[]> {
   await requireSessionAdmin();
   z.string().uuid().parse(playerId);
   const client = svc();
 
-  // Messages + games + methods in parallel (were sequential).
-  const [messagesRes, gamesRes, methodsRes] = await Promise.all([
+  // Messages + cached game/method names in parallel.
+  const [messagesRes, [gamesRes, methodsRes]] = await Promise.all([
     client
       .from("chat_messages")
       .select("id, player_id, sender, kind, body, created_at, is_read_by_player, is_read_by_admin")
       .eq("player_id", playerId)
-      // LATEST 500, not the OLDEST 200 (Build 42) — older history pages
-      // via getThreadOlder below; rows are reversed back to ascending.
+      // LATEST 200, not the OLDEST 200 (Build 42 window, speed
+      // pass 2 shrank it from 500: this refetches on realtime
+      // events + the 5s poll) — older history pages via
+      // getThreadOlder below; rows are reversed back to ascending.
       // Secondary id order makes the window boundary deterministic, so
       // the older-pages cursor never skips or repeats a tied row.
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(500),
-    client.from("games").select("id, name"),
-    client.from("payment_methods").select("id, name"),
+      .limit(200),
+    getThreadNameMaps(client),
   ]);
 
   // Side-specific notes: the player's already-created note never reaches
@@ -1868,12 +1913,7 @@ export async function getThread(playerId: string): Promise<ChatMessageView[]> {
       body: Record<string, unknown>;
     }>
   ).filter((m) => !isPlayerOnlyMessage(m));
-  return resolveThreadViews(
-    client,
-    visibleRows,
-    gamesRes.data,
-    methodsRes.data,
-  );
+  return resolveThreadViews(client, visibleRows, gamesRes, methodsRes);
 }
 
 const threadOlderCursorSchema = z.object({
@@ -1894,7 +1934,7 @@ export async function getThreadOlder(
   await requireSessionAdmin();
   const { beforeCreatedAt, beforeId } = threadOlderCursorSchema.parse(rawCursor);
   const client = svc();
-  const [messagesRes, gamesRes, methodsRes] = await Promise.all([
+  const [messagesRes, [gamesRes, methodsRes]] = await Promise.all([
     client
       .from("chat_messages")
       .select("id, player_id, sender, kind, body, created_at, is_read_by_player, is_read_by_admin")
@@ -1905,8 +1945,7 @@ export async function getThreadOlder(
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(201),
-    client.from("games").select("id, name"),
-    client.from("payment_methods").select("id, name"),
+    getThreadNameMaps(client),
   ]);
   const rows = ((messagesRes.data ?? []) as unknown[]).slice();
   const hasMore = rows.length > 200;
@@ -1924,8 +1963,8 @@ export async function getThreadOlder(
   const views = await resolveThreadViews(
     client,
     visiblePage,
-    gamesRes.data,
-    methodsRes.data,
+    gamesRes,
+    methodsRes,
   );
   return { messages: views, hasMore };
 }

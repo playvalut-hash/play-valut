@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -9,13 +11,19 @@ import { createClient } from "@/lib/supabase/server";
  * only checked that a passed id existed and was active, so any staff
  * session could act as any admin whose UUID it knew.
  */
-export async function getSessionUserId(): Promise<string | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user?.id ?? null;
-}
+// Cached per request (speed pass 2): the inbox page alone called
+// this four times in parallel (session + overview + games +
+// methods), each a network auth validation. One validation per
+// request now; the trust check itself is unchanged.
+export const getSessionUserId = cache(
+  async (): Promise<string | null> => {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return user?.id ?? null;
+  },
+);
 
 /** Throws unless the signed-in user IS the given admin id. */
 export async function assertSessionMatches(adminId: string): Promise<void> {

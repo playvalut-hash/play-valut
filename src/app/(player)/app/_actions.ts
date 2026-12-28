@@ -851,12 +851,14 @@ export async function getThread(): Promise<ChatMessage[]> {
     .from("chat_messages")
     .select("id, player_id, sender, kind, body, is_read_by_admin, is_read_by_player, created_at")
     .eq("player_id", user.id)
-    // LATEST 500, not the OLDEST 500 (Build 42) — see chat/page.tsx.
+    // LATEST 200, not the OLDEST 200 (Build 42 window, speed pass 2
+    // shrank it from 500: this runs on every 5s safety poll, and
+    // older history pages in via getThreadOlder) — see chat/page.tsx.
     // Secondary id order makes the window boundary deterministic, so
     // the getThreadOlder cursor never skips or repeats a tied row.
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(500);
+    .limit(200);
   // Side-specific notes (see _types): the admin's discussion note never
   // reaches the player app.
   return ((data ?? []) as unknown as ChatMessage[])
@@ -1300,15 +1302,45 @@ export async function trackGuestDevice(
  * What the player layout renders: every LIVE offer (admin order) +
  * the global switch. Fails soft to "no ticker" on ANY error — before
  * migration 0026 runs, the tables don't exist and the player app must
- * keep working exactly as before. No caching here: an offer the admin
- * just added must show on the player's next page load — and the live
- * ticker (see _ticker-sync) refetches this on every realtime event,
- * so open pages update without any reload at all. Expired rows are
- * filtered here by server time, and again client-side by the sweep. */
-export async function getTickerState(): Promise<{
+ * keep working exactly as before. Speed pass 2: the layout's copy
+ * is cached 15s in memory (two DB queries were on EVERY player
+ * page load), but the live ticker (see _ticker-sync) always forces
+ * a fresh read on realtime events, so an offer the admin just
+ * added still appears instantly on open pages and within 15s on a
+ * fresh navigation. Expired rows are filtered here by server
+ * time, and again client-side by the sweep. */
+type TickerState = {
   enabled: boolean;
   offers: Array<{ id: string; text: string; expiresAt: string | null }>;
-}> {
+};
+let tickerCache: { at: number; value: TickerState } | null = null;
+let tickerInFlight: Promise<TickerState> | null = null;
+
+export async function getTickerState(
+  forceFresh = false,
+): Promise<TickerState> {
+  if (
+    !forceFresh &&
+    tickerCache &&
+    performance.now() - tickerCache.at < 15_000
+  ) {
+    return tickerCache.value;
+  }
+  if (!forceFresh && tickerInFlight) return tickerInFlight;
+  const run = fetchTickerState().then((value) => {
+    tickerCache = { at: performance.now(), value };
+    return value;
+  });
+  if (!forceFresh) {
+    tickerInFlight = run.finally(() => {
+      tickerInFlight = null;
+    });
+    return tickerInFlight;
+  }
+  return run;
+}
+
+async function fetchTickerState(): Promise<TickerState> {
   try {
     const service = createServiceClient();
     const settingsPromise = service

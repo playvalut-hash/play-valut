@@ -555,9 +555,9 @@ export default function InboxShell({
       // short window means the full history fits, so stale older pages
       // drop and pagination resets. The cache keeps the fresh window.
       const merged = hasOlderRef.current
-        ? mergeThreadMessages(threadRef.current, t, 500, (m) => m.createdAt)
+        ? mergeThreadMessages(threadRef.current, t, 200, (m) => m.createdAt)
         : t;
-      if (t.length < 500) hasOlderRef.current = false;
+      if (t.length < 200) hasOlderRef.current = false;
       const cachedDetail = cache.get(id)?.detail ?? null;
       cache.set(id, { thread: t, detail: cachedDetail });
       // Prune confirmed echoes: a local echo whose real message is in

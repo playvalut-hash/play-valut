@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { CheckIcon, ClockIcon, PlusIcon, XIcon } from "@/components/icons";
 import type { Deposit } from "../_types";
 
@@ -34,9 +34,9 @@ function StatusChip({ status }: { status: Deposit["status"] }) {
  */
 export default async function WalletPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Cached per request: the layout already validated the user, so
+  // this page must not pay a second auth round trip (speed pass 2).
+  const user = await getCurrentUser();
 
   let deposits: Deposit[] = [];
   if (user) {

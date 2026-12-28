@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { GamepadIcon } from "@/components/icons";
 import AccountsLive from "./_accounts-live";
 import type { GameAccount } from "../_types";
@@ -7,9 +7,9 @@ import type { GameAccount } from "../_types";
 /** My Game Accounts: newest on top, masked passwords, copy/show (F7, F9). */
 export default async function AccountsPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Cached per request: the layout already validated the user, so
+  // this page must not pay a second auth round trip (speed pass 2).
+  const user = await getCurrentUser();
 
   let accounts: GameAccount[] = [];
   if (user) {

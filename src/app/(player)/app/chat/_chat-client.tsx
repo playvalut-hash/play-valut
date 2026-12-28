@@ -1323,9 +1323,9 @@ export default function ChatClient({
       // short window means the full history fits, so stale older pages
       // drop and pagination resets.
       const merged = hasOlderRef.current
-        ? mergeThreadMessages(messagesRef.current, thread, 500, (m) => m.created_at)
+        ? mergeThreadMessages(messagesRef.current, thread, 200, (m) => m.created_at)
         : thread;
-      if (thread.length < 500) {
+      if (thread.length < 200) {
         hasOlderRef.current = false;
         setOlderExhausted(false);
       }
@@ -1868,7 +1868,7 @@ export default function ChatClient({
         aria-live="polite"
         className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-near-black/60 px-3 py-4 md:px-6"
       >
-        {messages.length >= 500 && !olderExhausted ? (
+        {messages.length >= 200 && !olderExhausted ? (
           <button
             type="button"
             onClick={() => void loadOlder()}

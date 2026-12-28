@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import MenuClient from "./_menu-client";
 
 export interface PlayerUpdate {
@@ -27,9 +27,9 @@ export default async function MenuPage({
   // The top-bar bell links here with ?updates=1: open that section.
   const openUpdates = (await searchParams).updates === "1";
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Cached per request: the layout already validated the user, so
+  // this page must not pay a second auth round trip (speed pass 2).
+  const user = await getCurrentUser();
 
   let profile: PlayerProfile = {
     display_name: "Player",
