@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ToggleSwitch from "../toggle-switch";
 import { useRouter } from "next/navigation";
 
@@ -21,7 +21,7 @@ import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
 import type { ContactChannelId, ContactLinks } from "@/lib/contact-links";
 import { HERO_SOUNDS, type HeroConfig } from "@/lib/hero";
-import { playNotifySound } from "@/lib/notify-sounds";
+import { startHeroMusic, stopHeroMusic } from "@/lib/hero-music";
 import {
   EyeIcon,
   FacebookIcon,
@@ -138,6 +138,9 @@ export default function BrandingEditor({
   const [heroBusy, setHeroBusy] = useState(false);
   const [heroError, setHeroError] = useState<string | null>(null);
   const [heroSaved, setHeroSaved] = useState(false);
+  const [previewTrack, setPreviewTrack] = useState<string | null>(null);
+  // Stop the music preview when leaving Branding.
+  useEffect(() => () => stopHeroMusic(), []);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -597,7 +600,7 @@ export default function BrandingEditor({
             {heroLines("headlines", "Headline variations", "The big hero wording rotates through these. The last word shows in the accent colour. 5 built in — edit or add more.")}
             {heroLines("bottom", "Bottom ticker (offers / winners)", "Moves under the games row. Put offers or winner lines here.")}
             <div className="mt-4">
-              <span className={labelCls}>Hero sound</span>
+              <span className={labelCls}>Background music</span>
               <div className="flex flex-wrap gap-2">
                 {HERO_SOUNDS.map((sound) => (
                   <button
@@ -607,7 +610,15 @@ export default function BrandingEditor({
                     onClick={() => {
                       setHero((prev) => ({ ...prev, sound: sound.id }));
                       setHeroSaved(false);
-                      playNotifySound(sound.id);
+                      // Tap = preview the looping track; tap the
+                      // playing track again to stop it.
+                      if (previewTrack === sound.id) {
+                        stopHeroMusic();
+                        setPreviewTrack(null);
+                      } else {
+                        startHeroMusic(sound.id);
+                        setPreviewTrack(sound.id);
+                      }
                     }}
                     className={`admin-focus rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
                       hero.sound === sound.id
@@ -615,14 +626,17 @@ export default function BrandingEditor({
                         : "border-surface-border text-text-secondary hover:text-text-primary"
                     }`}
                   >
+                    {previewTrack === sound.id ? "⏸ " : "▶ "}
                     {sound.label}
                     {hero.sound === sound.id ? <span aria-hidden> ✓</span> : null}
                   </button>
                 ))}
               </div>
               <p className="mt-1.5 text-[11px] text-text-muted">
-                Tap a sound to hear it. Players hear it when they unmute
-                with the speaker button on the ticker.
+                Casino-lobby background music, looping at low volume.
+                Tap a track to preview it, tap again to stop. Players
+                hear it when they unmute with the speaker button on
+                the ticker (browsers need that first tap).
               </p>
               <div className="mt-3 flex items-center gap-3">
                 <ToggleSwitch
@@ -634,7 +648,7 @@ export default function BrandingEditor({
                   }}
                 />
                 <span className="text-[13px] text-text-primary">
-                  {hero.mutedDefault ? "On — hero starts muted" : "Off — hero sound on by default"}
+                  {hero.mutedDefault ? "On — music starts muted" : "Off — music on after first tap"}
                 </span>
               </div>
             </div>

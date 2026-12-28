@@ -8,7 +8,7 @@ import {
 } from "../hero";
 
 describe("hero config", () => {
-  it("defaults have 5 headline variations and 5 sounds", () => {
+  it("defaults have 5 headline variations and 5 music tracks", () => {
     expect(DEFAULT_HERO.headlines).toHaveLength(5);
     expect(HERO_SOUNDS).toHaveLength(5);
     expect(DEFAULT_HERO.ticker.length).toBeGreaterThan(0);
@@ -29,17 +29,17 @@ describe("hero config", () => {
       ticker: ["  🎁 120% BONUS  ", "", "   "],
       headlines: ["PLAY LIKE A LEGEND!"],
       bottom: ["🏆 da*** WON $160"],
-      sound: "magic",
+      sound: "jackpot-jazz",
       mutedDefault: false,
     });
     expect(cfg.ticker).toEqual(["  🎁 120% BONUS  "]);
     expect(cfg.headlines).toEqual(["PLAY LIKE A LEGEND!"]);
     expect(cfg.bottom).toEqual(["🏆 da*** WON $160"]);
-    expect(cfg.sound).toBe("magic");
+    expect(cfg.sound).toBe("jackpot-jazz");
     expect(cfg.mutedDefault).toBe(false);
   });
 
-  it("validate rejects empty lists and bad sound with plain errors", () => {
+  it("validate rejects empty lists and bad track with plain errors", () => {
     const base = structuredClone(DEFAULT_HERO);
     expect(validateHeroConfig({ ...base, ticker: ["  "] }).ok).toBe(false);
     expect(validateHeroConfig({ ...base, headlines: [] }).ok).toBe(false);
@@ -54,5 +54,27 @@ describe("hero config", () => {
       "LEGEND!",
     ]);
     expect(splitHeadline("JACKPOT!")).toEqual(["", "JACKPOT!"]);
+  });
+});
+
+describe("hero music tracks", () => {
+  it("legacy one-shot sound ids resolve onto music tracks", async () => {
+    const { normalizeHeroConfig } = await import("../hero");
+    expect(normalizeHeroConfig({ sound: "coin" }).sound).toBe("casino-lounge");
+    expect(normalizeHeroConfig({ sound: "bell" }).sound).toBe("midnight-fortune");
+  });
+
+  it("5 original looping tracks with sane tempo/chords", async () => {
+    const { HERO_TRACKS, resolveHeroTrackId } = await import("../hero-music");
+    expect(HERO_TRACKS).toHaveLength(5);
+    for (const t of HERO_TRACKS) {
+      expect(t.bpm).toBeGreaterThanOrEqual(80);
+      expect(t.bpm).toBeLessThanOrEqual(120);
+      expect(t.chords).toHaveLength(4);
+      expect(t.bass).toHaveLength(4);
+      expect(t.pattern).toHaveLength(16);
+    }
+    expect(resolveHeroTrackId("coin")).toBe("casino-lounge");
+    expect(resolveHeroTrackId("nope")).toBeNull();
   });
 });

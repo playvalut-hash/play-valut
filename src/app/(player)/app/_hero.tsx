@@ -11,7 +11,7 @@ import {
 } from "@/components/icons";
 import { splitHeadline, type HeroConfig } from "@/lib/hero";
 import { resolveGameIconUrl } from "@/lib/game-icon";
-import { playNotifySound } from "@/lib/notify-sounds";
+import { startHeroMusic, stopHeroMusic } from "@/lib/hero-music";
 import { heroGameTap } from "./_actions";
 import { gameGradient } from "./_types";
 import type { TileData } from "./page";
@@ -19,7 +19,7 @@ import type { TileData } from "./page";
 /**
  * Player-home hero, jackpotslots-style (2026-12-28), one by one:
  * 1. Top promo ticker — admin lines move horizontally, exact text,
- *    speaker button mutes/unmutes the admin-chosen hero sound.
+ *    speaker button mutes/unmutes the admin-chosen background music.
  * 2. Rotating headline — 5 built-in variations, admin-editable,
  *    last word in accent, trust chips under it.
  * 3. Games marquee — every admin-added game drifts slowly, hover
@@ -151,22 +151,49 @@ export default function HomeHero({
   const [tappingId, setTappingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  // Headline rotation; hero sound plays on each change only when
-  // the player unmuted (browsers block sound before a tap anyway).
+  // Headline rotation.
   useEffect(() => {
     if (hero.headlines.length <= 1) return;
     const t = setInterval(() => {
       if (document.hidden) return;
       setHeadlineIdx((i) => (i + 1) % hero.headlines.length);
-      if (!muted) playNotifySound(hero.sound);
     }, 4000);
     return () => clearInterval(t);
-  }, [hero.headlines.length, hero.sound, muted]);
+  }, [hero.headlines.length]);
+
+  // Background MUSIC (casino-lobby loop, low volume): plays while
+  // unmuted. Browsers block audio before a tap, so when the admin
+  // default is unmuted we arm it on the first interaction instead
+  // of pretending autoplay works. Hidden tab pauses the loop.
+  useEffect(() => {
+    if (muted) {
+      stopHeroMusic();
+      return;
+    }
+    const start = () => {
+      if (!document.hidden) startHeroMusic(hero.sound);
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopHeroMusic();
+      else start();
+    };
+    if (navigator.userActivation?.hasBeenActive) start();
+    window.addEventListener("pointerdown", start);
+    window.addEventListener("keydown", start);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stopHeroMusic();
+    };
+  }, [hero.sound, muted]);
 
   function toggleMute() {
     const next = !muted;
     saveMute(next);
-    if (!next) playNotifySound(hero.sound);
+    if (next) stopHeroMusic();
+    else startHeroMusic(hero.sound);
   }
 
   function onGameTap(gameId: string) {
@@ -210,9 +237,9 @@ export default function HomeHero({
         <button
           type="button"
           onClick={toggleMute}
-          aria-label={muted ? "Sound off — tap to unmute" : "Sound on — tap to mute"}
+          aria-label={muted ? "Music off — tap to play" : "Music on — tap to mute"}
           aria-pressed={!muted}
-          title={muted ? "Sound off" : "Sound on"}
+          title={muted ? "Music off" : "Music on"}
           className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-black/25 text-white transition hover:border-gold/60 hover:text-gold active:scale-95"
         >
           {muted ? (

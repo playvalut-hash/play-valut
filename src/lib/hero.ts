@@ -20,7 +20,7 @@ export interface HeroConfig {
   headlines: string[];
   /** Bottom moving offers/winners ticker items, exact text. */
   bottom: string[];
-  /** Hero sound id (one of HERO_SOUNDS). */
+  /** Hero music track id (one of HERO_SOUNDS). */
   sound: string;
   /** True = player starts muted (admin default). The player can
    *  always unmute with the speaker button; browsers block sound
@@ -28,18 +28,36 @@ export interface HeroConfig {
   mutedDefault: boolean;
 }
 
-/** The 5 hero sounds admin can pick (WebAudio, no audio files —
- *  played through playNotifySound in notify-sounds.ts). */
+/** The 5 looping background-MUSIC tracks admin can pick — casino
+ *  lobby music like a game opening, generated live in
+ *  hero-music.ts (no audio files, no copyrighted game music).
+ *  The config field stays named `sound` for DB compatibility;
+ *  old one-shot ids (coin/sparkle/…) resolve onto tracks. */
 export const HERO_SOUNDS = [
-  { id: "coin", label: "Coin" },
-  { id: "sparkle", label: "Sparkle" },
-  { id: "magic", label: "Magic" },
-  { id: "chime", label: "Chime" },
-  { id: "bell", label: "Bell" },
+  { id: "casino-lounge", label: "Casino Lounge" },
+  { id: "neon-slots", label: "Neon Slots" },
+  { id: "jackpot-jazz", label: "Jackpot Jazz" },
+  { id: "royal-vegas", label: "Royal Vegas" },
+  { id: "midnight-fortune", label: "Midnight Fortune" },
 ] as const;
+
+const LEGACY_SOUND_IDS: Record<string, string> = {
+  coin: "casino-lounge",
+  sparkle: "neon-slots",
+  magic: "jackpot-jazz",
+  chime: "royal-vegas",
+  bell: "midnight-fortune",
+};
 
 export function isHeroSoundId(id: unknown): id is string {
   return HERO_SOUNDS.some((s) => s.id === id);
+}
+
+/** Saved track id, resolving legacy one-shot sound ids. */
+export function normalizeHeroSoundId(id: unknown): string {
+  if (isHeroSoundId(id)) return id;
+  if (typeof id === "string" && LEGACY_SOUND_IDS[id]) return LEGACY_SOUND_IDS[id];
+  return "casino-lounge";
 }
 
 export const DEFAULT_HERO: HeroConfig = {
@@ -62,7 +80,7 @@ export const DEFAULT_HERO: HeroConfig = {
     "⚡ Fast deposits, instant game logins",
     "💬 24/7 live support, replies in minutes",
   ],
-  sound: "coin",
+  sound: "casino-lounge",
   mutedDefault: true,
 };
 
@@ -88,7 +106,7 @@ export function normalizeHeroConfig(value: unknown): HeroConfig {
     ticker: cleanList(row.ticker, DEFAULT_HERO.ticker),
     headlines: cleanList(row.headlines, DEFAULT_HERO.headlines),
     bottom: cleanList(row.bottom, DEFAULT_HERO.bottom),
-    sound: isHeroSoundId(row.sound) ? row.sound : DEFAULT_HERO.sound,
+    sound: normalizeHeroSoundId(row.sound),
     mutedDefault:
       typeof row.mutedDefault === "boolean"
         ? row.mutedDefault
@@ -130,7 +148,7 @@ export function validateHeroConfig(
     }
   }
   if (!isHeroSoundId(row.sound)) {
-    return { ok: false, error: "Pick a hero sound from the list" };
+    return { ok: false, error: "Pick a music track from the list" };
   }
   return {
     ok: true,
