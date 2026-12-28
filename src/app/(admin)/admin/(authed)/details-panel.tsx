@@ -121,7 +121,7 @@ function Collapsible({
         aria-expanded={open}
         className="flex w-full items-center justify-between px-3.5 py-3 text-left"
       >
-        <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+        <span className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wider text-text-primary">
           {title}
           {attention && (
             <span className="rounded-full bg-amber px-2 py-0.5 text-[10px] font-extrabold normal-case tracking-normal text-[#2a1c02]">
@@ -925,7 +925,7 @@ function NotifySection({
 
           {state.history.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+              <p className="text-[12px] font-extrabold uppercase tracking-wider text-text-primary">
                 History ({state.history.length})
               </p>
               <ul className="mt-1.5 max-h-44 space-y-1 overflow-y-auto">
