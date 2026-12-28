@@ -28,6 +28,7 @@ import {
   setPlayerBlocked,
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
+import { tagColor } from "@/lib/tag-colors";
 import {
   gameMenuPlacement,
   type GameMenuPlacement,
@@ -1370,12 +1371,15 @@ depositRejected(note),
       {/* Tags — minimized by default */}
       <Collapsible title="Tags">
         <div className="flex flex-wrap gap-1.5">
-          {detail.tags.map((tag) => (
+          {detail.tags.map((tag) => {
+            const c = tagColor(tag);
+            return (
             <span
               key={tag}
-              className="flex items-center gap-1 rounded-full border border-teal/50 bg-teal/10 px-2.5 py-1 text-[11px] font-semibold text-teal"
+              style={{ color: c.text, backgroundColor: c.bg, borderColor: c.border }}
+              className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] [font-weight:600]"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-teal" />
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c.dot }} />
               {tag}
               <button
                 type="button"
@@ -1391,11 +1395,13 @@ depositRejected(note),
                 <XIcon className="h-3 w-3" />
               </button>
             </span>
-          ))}
+            );
+          })}
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {TAG_PRESETS.filter((p) => !detail.tags.includes(normalizeTag(p))).map((p) => (
             <button
+              style={{ color: tagColor(p).text, borderColor: tagColor(p).border }}
               key={p}
               type="button"
               disabled={busy}
@@ -1405,7 +1411,7 @@ depositRejected(note),
                   [...detail.tags, normalizeTag(p)],
                 )
               }
-              className="rounded-full border border-dashed border-surface-border px-2.5 py-1 text-[11px] text-text-muted hover:border-gold/50 hover:text-gold disabled:opacity-40"
+              className="rounded-full border border-dashed px-2.5 py-1 text-[11px] [font-weight:600] disabled:opacity-40"
             >
               + {p}
             </button>

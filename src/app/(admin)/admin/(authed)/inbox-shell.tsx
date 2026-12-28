@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useBubbleColor } from "@/lib/use-bubble-color";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import { compareInboxPlayers } from "@/lib/inbox-order";
+import { tagColor } from "@/lib/tag-colors";
 import {
   appendRealtimeMessage,
   patchOverviewForRealtime,
@@ -103,50 +104,59 @@ const PlayerRow = memo(function PlayerRow({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[13px] font-medium text-text-primary">
+            {/* Hierarchy (2026-12-28): ONLY the player name is bold
+                white in the row. The global bold-white lift maps
+                font-normal to 650 and buttons to 800 uppercase, so
+                the preview/date below pin a true 400 weight and
+                natural case explicitly. */}
+            <p className="truncate text-[13px] font-bold text-white">
               {player.displayName}
             </p>
-            <span className="shrink-0 text-[10px] text-text-muted">
+            <span className="shrink-0 text-[10px] normal-case text-text-muted [font-weight:400]">
               {/* No-message rows show signup age ("now" for a fresh
                   registration) so the top row explains itself. */}
               {timeAgo(player.lastMessageAt ?? player.createdAt)}
             </span>
           </div>
-          <p className="truncate text-[11px] text-text-secondary">
+          <p className="truncate text-[11px] normal-case text-text-muted [font-weight:400]">
             {player.lastPreview ?? "No messages yet"}
           </p>
           <div className="mt-1 flex items-center gap-1">
             {player.isOnline && (
-              <span className="rounded-full bg-emerald-400/15 px-1.5 py-px text-[10px] font-semibold text-emerald-400">
+              <span className="rounded-full bg-emerald-400/15 px-1.5 py-px text-[10px] [font-weight:600] text-emerald-400">
                 Active
               </span>
             )}
             {player.unreadCount > 0 && (
-              <span className="rounded-full bg-gold px-1.5 py-px text-[10px] font-bold text-gold-ink">
+              <span className="rounded-full bg-gold px-1.5 py-px text-[10px] [font-weight:700] text-gold-ink">
                 {player.unreadCount}
               </span>
             )}
             {actionNeeded && (
-              <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-semibold text-gold">
+              <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] [font-weight:600] text-gold">
                 Action needed
               </span>
             )}
             {player.email === null && player.returningGuest && (
-              <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-semibold text-gold">
+              <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] [font-weight:600] text-gold">
                 Returning
                 {player.returningVisits != null && player.returningVisits > 1
                   ? ` ×${player.returningVisits}`
                   : ""}
               </span>
             )}
-            {player.tags.slice(0, 3).map((t) => (
-              <span
-                key={t}
-                className="truncate rounded-full bg-surface-elevated px-1.5 py-px text-[10px] text-text-secondary"
-              >
-                {t}
-              </span>
-            ))}
+            {player.tags.slice(0, 3).map((t) => {
+              const c = tagColor(t);
+              return (
+                <span
+                  key={t}
+                  style={{ color: c.text, backgroundColor: c.bg, borderColor: c.border }}
+                  className="truncate rounded-full border px-1.5 py-px text-[10px] [font-weight:600]"
+                >
+                  {t}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>

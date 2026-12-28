@@ -31,6 +31,7 @@ import {
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
 import { bubbleColor } from "@/lib/bubble-colors";
+import { tagColor } from "@/lib/tag-colors";
 import {
   ScrollToBottomButton,
   useChatScrollBottom,
@@ -1031,9 +1032,26 @@ export default function ThreadView({
               <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-success align-middle" />
             )}
           </p>
-          <p className="truncate text-[11px] text-text-muted">
-            {player.tags.length > 0 ? player.tags.join(" · ") : "No tags"}
-          </p>
+          {player.tags.length > 0 ? (
+            <p className="flex flex-wrap gap-1 pt-0.5">
+              {player.tags.map((t) => {
+                const c = tagColor(t);
+                return (
+                  <span
+                    key={t}
+                    style={{ color: c.text, backgroundColor: c.bg, borderColor: c.border }}
+                    className="rounded-full border px-1.5 py-px text-[10px] normal-case [font-weight:600]"
+                  >
+                    {t}
+                  </span>
+                );
+              })}
+            </p>
+          ) : (
+            <p className="truncate text-[11px] normal-case text-text-muted [font-weight:400]">
+              No tags
+            </p>
+          )}
         </div>
         {(player.pendingDeposits > 0 || player.creatingAccounts > 0) && (
           <span className="hidden shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold min-[420px]:inline-block">
