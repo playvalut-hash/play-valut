@@ -45,6 +45,7 @@ import {
   toggleReactionBody,
   type ReactionEmoji,
 } from "@/lib/chat-reactions";
+import { THUMBS_UP, isThumbsUpOnly } from "@/lib/chat-thumbs";
 import {
   chatPick,
   getAccountCard,
@@ -1096,6 +1097,9 @@ function MessageView({
   // support messages dark/left, each with a small sender label so
   // the two sides are unmistakable.
   const own = bubbleColor(bubbleColorId);
+  const text = str(message.body["text"]);
+  // Meta-style thumbs up: one big emoji, no bubble background.
+  const thumb = isThumbsUpOnly(text) && !parseChatQuote(message.body);
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
       <p
@@ -1106,12 +1110,20 @@ function MessageView({
         {mine ? "You" : "Support"}
       </p>
       <div
-        className={`max-w-[340px] rounded-2xl px-[13px] py-[9px] text-[14.5px] leading-[1.45] shadow-sm shadow-black/20 ${
-          mine
-            ? "rounded-br-[5px] font-semibold"
-            : "rounded-bl-[5px] border border-line bg-card-2 text-ink"
-        }`}
-        style={mine ? { backgroundColor: own.bg, color: own.text } : undefined}
+        className={
+          thumb
+            ? "px-1 py-0.5"
+            : `max-w-[340px] rounded-2xl px-[13px] py-[9px] text-[14.5px] leading-[1.45] shadow-sm shadow-black/20 ${
+                mine
+                  ? "rounded-br-[5px] font-semibold"
+                  : "rounded-bl-[5px] border border-line bg-card-2 text-ink"
+              }`
+        }
+        style={
+          mine && !thumb
+            ? { backgroundColor: own.bg, color: own.text }
+            : undefined
+        }
       >
         {parseChatQuote(message.body) ? (
           <QuoteBlock
@@ -1121,12 +1133,20 @@ function MessageView({
             tone={mine ? "mine" : "dark"}
           />
         ) : null}
-        <p className="whitespace-pre-wrap break-words">
-          {renderLinkedText(str(message.body["text"]))}
+        <p
+          className={
+            thumb
+              ? "text-[44px] leading-none"
+              : "whitespace-pre-wrap break-words"
+          }
+        >
+          {thumb ? THUMBS_UP : renderLinkedText(text)}
         </p>
         <p
           className="mt-1 text-right text-[10px] text-ink-3"
-          style={mine ? { color: own.text, opacity: 0.7 } : undefined}
+          style={
+            mine && !thumb ? { color: own.text, opacity: 0.7 } : undefined
+          }
         >
           {formatTime(message.created_at)}
         </p>
@@ -1632,11 +1652,13 @@ export default function ChatClient({
     window.setTimeout(() => jumpToChatMessage(id), 80);
   }
 
-  function send(text: string) {
+  function send(text: string, opts?: { ignoreQuote?: boolean }) {
     const t = text.trim();
     if (!t) return;
-    const armedQuote = quote;
-    setQuote(null);
+    // Thumbs-up quick send is standalone (Meta-style): it never
+    // carries an armed quote and never clears it.
+    const armedQuote = opts?.ignoreQuote ? null : quote;
+    if (!opts?.ignoreQuote) setQuote(null);
     const echo = makeEcho(
       "text",
       armedQuote ? { text: t, quote: armedQuote } : { text: t },
@@ -2156,6 +2178,13 @@ export default function ChatClient({
                 key={emoji}
                 type="button"
                 onClick={() => {
+                  // Thumbs up in the picker sends directly (Meta-style),
+                  // it never inserts into the composer.
+                  if (emoji === THUMBS_UP) {
+                    setEmojiOpen(false);
+                    send(THUMBS_UP, { ignoreQuote: true });
+                    return;
+                  }
                   setInput((prev) => prev + emoji);
                   setEmojiOpen(false);
                   broadcastTyping();
@@ -2246,6 +2275,15 @@ export default function ChatClient({
             }}
             className="max-h-[150px] no-scrollbar min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[22px] border border-surface-border bg-surface-input px-4 py-2.5 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:text-[15px]"
           />
+          <button
+            type="button"
+            onClick={() => send(THUMBS_UP, { ignoreQuote: true })}
+            aria-label="Send thumbs up"
+            title="Send thumbs up"
+            className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[20px] leading-none transition hover:scale-110 hover:bg-gold/10 active:scale-95"
+          >
+            {THUMBS_UP}
+          </button>
           <button
             type="submit"
             disabled={!input.trim()}

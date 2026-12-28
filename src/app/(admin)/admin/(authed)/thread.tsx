@@ -49,6 +49,7 @@ import {
   type ChatReactions,
   type ReactionEmoji,
 } from "@/lib/chat-reactions";
+import { THUMBS_UP, isThumbsUpOnly } from "@/lib/chat-thumbs";
 import {
   ScrollToBottomButton,
   useChatScrollBottom,
@@ -539,18 +540,24 @@ const MessageItem = memo(function MessageItem({
   // bubbles dark/left so the two sides stay unmistakable.
   const mine = msg.sender !== "player"; // support side = admin-typed AND system auto messages (Build 58 separation fix)
   const ownBubble = bubbleColor(bubbleColorId);
+  // Meta-style thumbs up: one big emoji, no bubble background.
+  const thumb = isThumbsUpOnly(msg.text) && !msg.quote;
   return (
     <div className={cn("admin-msg-in flex items-end gap-1.5 py-0.5", mine ? "justify-end" : "justify-start")}>
       {!mine && <Avatar name={playerName} size="sm" />}
       <div
-        className={cn(
-          "max-w-[400px] rounded-2xl px-3 py-2 shadow-sm shadow-black/20",
-          mine
-            ? "rounded-br-md font-medium"
-            : "rounded-bl-md border border-surface-border bg-surface-card text-text-primary",
-        )}
+        className={
+          thumb
+            ? "px-1 py-0.5"
+            : cn(
+                "max-w-[400px] rounded-2xl px-3 py-2 shadow-sm shadow-black/20",
+                mine
+                  ? "rounded-br-md font-medium"
+                  : "rounded-bl-md border border-surface-border bg-surface-card text-text-primary",
+              )
+        }
         style={
-          mine
+          mine && !thumb
             ? { backgroundColor: ownBubble.bg, color: ownBubble.text }
             : undefined
         }
@@ -563,15 +570,25 @@ const MessageItem = memo(function MessageItem({
             tone={mine ? "mine" : "dark"}
           />
         ) : null}
-        <p className="whitespace-pre-wrap break-words text-[13.5px] leading-normal">
-          {msg.text}
+        <p
+          className={
+            thumb
+              ? "text-[44px] leading-none"
+              : "whitespace-pre-wrap break-words text-[13.5px] leading-normal"
+          }
+        >
+          {thumb ? THUMBS_UP : msg.text}
         </p>
         <p
           className={cn(
             "mt-0.5 text-right text-[10px]",
-            mine ? "" : "text-text-muted",
+            mine && !thumb ? "" : "text-text-muted",
           )}
-          style={mine ? { color: ownBubble.text, opacity: 0.7 } : undefined}
+          style={
+            mine && !thumb
+              ? { color: ownBubble.text, opacity: 0.7 }
+              : undefined
+          }
           title={fullDateTime(msg.createdAt)}
         >
           {bubbleTime(msg.createdAt)}
@@ -933,14 +950,17 @@ export default function ThreadView({
     [admin.id, player.id, reactionOverrides, changed],
   );
 
-  async function sendText() {
-    const text = draft.trim();
+  async function sendText(override?: string) {
+    const text = (override ?? draft).trim();
     if (!text) return;
-    const armedQuote = quote;
-    setQuoteState(null);
+    // Thumbs-up quick send is standalone (Meta-style): it never
+    // carries an armed quote, never clears it, and leaves any
+    // typed draft untouched.
+    const armedQuote = override ? null : quote;
+    if (!override) setQuoteState(null);
     const echo = makeEcho("text", { text, quote: armedQuote });
     onAppendOptimistic?.(echo);
-    setDraft("");
+    if (!override) setDraft("");
     const work = sendQueueRef.current.then(async () => {
       try {
         await sendAdminMessage(admin.id, {
@@ -1491,7 +1511,16 @@ export default function ThreadView({
         />
         <button
           type="button"
-          onClick={sendText}
+          onClick={() => void sendText(THUMBS_UP)}
+          aria-label="Send thumbs up"
+          title="Send thumbs up"
+          className="admin-focus flex h-[42px] w-[36px] shrink-0 items-center justify-center rounded-full text-[19px] leading-none transition hover:scale-110 hover:bg-gold/10 active:scale-95"
+        >
+          {THUMBS_UP}
+        </button>
+        <button
+          type="button"
+          onClick={() => void sendText()}
           disabled={!draft.trim()}
           aria-label="Send message"
           className="admin-focus flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition-opacity hover:opacity-90 disabled:opacity-40"
