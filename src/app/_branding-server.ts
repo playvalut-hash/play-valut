@@ -7,7 +7,7 @@ import { FALLBACK_BRANDING, type Branding } from "./_branding";
  */
 let brandingCache: { at: number; value: Branding } | null = null;
 let brandingInFlight: Promise<Branding> | null = null;
-const BRANDING_TTL_MS = 10_000;
+const BRANDING_TTL_MS = 30_000;
 
 export async function getBranding(): Promise<Branding> {
   if (brandingCache && performance.now() - brandingCache.at < BRANDING_TTL_MS) {

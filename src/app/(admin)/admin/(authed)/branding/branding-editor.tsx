@@ -12,13 +12,11 @@ import {
   updateEmailSignup,
   updateGuestMode,
   updateMarketingPage,
-  updateSpinPrizes,
   updateThemeColor,
   uploadBrandLogo,
 } from "../../../_actions";
 import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
-import { spinPrizesToText } from "@/lib/spin";
 import type { ContactChannelId, ContactLinks } from "@/lib/contact-links";
 import {
   EyeIcon,
@@ -126,18 +124,12 @@ export default function BrandingEditor({
   const [emailSignup, setEmailSignup] = useState(branding.emailSignupEnabled);
   const [bubbleColorId, setBubbleColorId] = useState(branding.chatBubbleColor);
   const [themeColorId, setThemeColorId] = useState(branding.themeColor);
-  const [spinText, setSpinText] = useState(() =>
-    spinPrizesToText(branding.spinPrizes),
-  );
   const [contactLinks, setContactLinks] = useState<ContactLinks>(
     branding.contactLinks,
   );
   const [contactBusy, setContactBusy] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSaved, setContactSaved] = useState(false);
-  const [spinBusy, setSpinBusy] = useState(false);
-  const [spinError, setSpinError] = useState<string | null>(null);
-  const [spinSaved, setSpinSaved] = useState(false);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -179,20 +171,6 @@ export default function BrandingEditor({
       return;
     }
     setContactSaved(true);
-    router.refresh();
-  }
-
-  async function onSaveSpinPrizes() {
-    setSpinBusy(true);
-    setSpinError(null);
-    setSpinSaved(false);
-    const res = await updateSpinPrizes(admin.id, spinText);
-    setSpinBusy(false);
-    if (!res.ok) {
-      setSpinError(res.error);
-      return;
-    }
-    setSpinSaved(true);
     router.refresh();
   }
 
@@ -508,40 +486,13 @@ export default function BrandingEditor({
           </div>
 
           <div className="mt-6 border-t border-surface-border pt-4">
-            <span className={labelCls}>Spin &amp; Win prizes</span>
-            <textarea
-              value={spinText}
-              onChange={(e) => {
-                setSpinText(e.target.value);
-                setSpinSaved(false);
-              }}
-              rows={8}
-              aria-label="Spin and Win prizes, one per line"
-              className="admin-focus w-full rounded-md border border-surface-border bg-surface-input px-3 py-2 font-mono text-[12px] leading-relaxed text-text-primary"
-            />
-            <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
-              One segment per line: name, then | and a weight. One
-              free spin per registered player per day. Needs
-              migration 0045.
+            <span className={labelCls}>Spin &amp; Win</span>
+            <p className="text-[11px] leading-relaxed text-text-muted">
+              3 free spins per registered player per day. Spin 1 adds
+              random 2 to 5 points, spin 2 removes the same points
+              (coins back to 0), spin 3 is try again. Points exist
+              only inside the wheel. Needs migrations 0045 and 0047.
             </p>
-            {spinError ? (
-              <p role="alert" className="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] font-semibold text-danger">
-                {spinError}
-              </p>
-            ) : null}
-            <div className="mt-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void onSaveSpinPrizes()}
-                disabled={spinBusy}
-                className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
-              >
-                {spinBusy ? "Saving…" : "Save prizes"}
-              </button>
-              {spinSaved ? (
-                <span className="text-[12px] font-semibold text-gold">Saved</span>
-              ) : null}
-            </div>
             {branding.recentSpins.length > 0 ? (
               <div className="mt-4">
                 <span className="mb-1 block text-[11px] font-medium text-text-secondary">

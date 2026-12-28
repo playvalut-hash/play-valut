@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -38,3 +39,18 @@ export async function createClient() {
     },
   });
 }
+
+/**
+ * Current user, deduped per request (2026-12-27 speed): the player
+ * layout and the page under it both need the user, and each
+ * auth.getUser() is a network validation round trip to Supabase.
+ * React cache() collapses them into one per render. Same validated
+ * user as getUser() — no trust change.
+ */
+export const getCurrentUser = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});

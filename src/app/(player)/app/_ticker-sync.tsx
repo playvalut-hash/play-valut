@@ -77,7 +77,8 @@ export default function TickerSync({
         // realtime unavailable — poll + visibility still cover
       }
     }
-    void setup();
+    // Speed: first paint + game art first; live offers join right after.
+    const setupTimer = setTimeout(() => void setup(), 1800);
 
     const poll = setInterval(() => {
       if (document.visibilityState === "visible") void refetch();
@@ -99,6 +100,7 @@ export default function TickerSync({
     window.addEventListener("focus", onVisible);
     return () => {
       stopped = true;
+      clearTimeout(setupTimer);
       channel?.unsubscribe();
       clearInterval(poll);
       clearInterval(sweep);

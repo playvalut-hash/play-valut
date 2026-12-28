@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getBranding } from "../../_branding-server";
 import { tileBonusText } from "@/lib/utils";
@@ -15,32 +15,52 @@ export interface TileData {
   bonusText: string;
 }
 
-/** Home lobby: games grid, search, account-ready tags, bonus lines (F3, F4). */
-export default async function HomePage() {
-  const supabase = await createClient();
+/**
+ * Games catalog cache (2026-12-27 speed): the lobby list is the
+ * same for every player and changes rarely; a 30s in-memory copy
+ * (catalog stale <=60s was already accepted) removes one DB round
+ * trip from every home load. Accounts/tags stay live per player.
+ */
+let gamesCache: { at: number; games: Game[] } | null = null;
+let gamesInFlight: Promise<Game[]> | null = null;
 
-  // Branding + session + games in parallel (were sequential).
-  // The games query retries without custom_icon_path when migration
-  // 0024 has not run yet, so the deploy never breaks on the old DB.
-  const gamesPromise = (async () => {
+async function getGamesCatalog(): Promise<Game[]> {
+  if (gamesCache && performance.now() - gamesCache.at < 30_000) {
+    return gamesCache.games;
+  }
+  if (gamesInFlight) return gamesInFlight;
+  gamesInFlight = (async () => {
+    const service = createServiceClient();
     const run = (cols: string) =>
-      supabase
+      service
         .from("games")
         .select(cols)
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
-    const first = await run(GAMES_LIST_COLUMNS_WITH_CUSTOM);
-    if (first.error && /custom_icon_path/.test(first.error.message ?? "")) {
-      return run(GAMES_LIST_COLUMNS);
+    // Retry without custom_icon_path when migration 0024 has not
+    // run yet, so the deploy never breaks on the old DB.
+    let res = await run(GAMES_LIST_COLUMNS_WITH_CUSTOM);
+    if (res.error && /custom_icon_path/.test(res.error.message ?? "")) {
+      res = await run(GAMES_LIST_COLUMNS);
     }
-    return first;
-  })();
-  const [branding, { data: { user } }, { data: gamesData }] = await Promise.all([
+    const games = (res.data ?? []) as unknown as Game[];
+    if (!res.error) gamesCache = { at: performance.now(), games };
+    return games;
+  })().finally(() => {
+    gamesInFlight = null;
+  });
+  return gamesInFlight;
+}
+
+/** Home lobby: games grid, search, account-ready tags, bonus lines (F3, F4). */
+export default async function HomePage() {
+  const supabase = await createClient();
+
+  const [branding, user, games] = await Promise.all([
     getBranding(),
-    supabase.auth.getUser(),
-    gamesPromise,
+    getCurrentUser(),
+    getGamesCatalog(),
   ]);
-  const games = (gamesData ?? []) as unknown as Game[];
 
   let accounts: Array<{ game_id: string; status: "creating" | "active" }> = [];
   let isPaid = false;

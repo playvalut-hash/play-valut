@@ -54,7 +54,12 @@ import {
   TrashIcon,
   XIcon,
 } from "@/components/icons";
-import ScreenshotViewer from "./screenshot-viewer";
+import dynamic from "next/dynamic";
+
+// Speed: viewer loads only when a screenshot is opened.
+const ScreenshotViewer = dynamic(() => import("./screenshot-viewer"), {
+  ssr: false,
+});
 import {
   ApproveButton,
   StatusChip,

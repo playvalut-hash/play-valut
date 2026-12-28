@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/client";
 import {
   isActivateOpen,
   setActivateOpen,
@@ -42,8 +41,8 @@ export default function GuestBanner({
 
   useEffect(() => {
     let on = true;
-    createClient()
-      .auth.getUser()
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => createClient().auth.getUser())
       .then(({ data }) => {
         if (on) setIsGuest(data.user?.is_anonymous === true);
       })
@@ -123,6 +122,7 @@ export default function GuestBanner({
     setNotice(null);
     setBusy(true);
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error } = await supabase.auth.linkIdentity({
         provider: "google",

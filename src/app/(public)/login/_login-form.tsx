@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
 import LoginBackground from "@/components/login-background";
 import {
@@ -86,6 +85,7 @@ export default function LoginForm({
     }
     setBusy("email");
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -125,6 +125,7 @@ export default function LoginForm({
     const name = fullName(firstName, lastName);
     setBusy("email");
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
@@ -177,6 +178,7 @@ export default function LoginForm({
     setError(null);
     setBusy("resend");
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
@@ -203,6 +205,7 @@ export default function LoginForm({
     setNotice(null);
     setBusy("google");
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -229,6 +232,7 @@ export default function LoginForm({
     setNotice(null);
     setBusy("guest");
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: guestErr } = await supabase.auth.signInAnonymously();
       if (guestErr) {

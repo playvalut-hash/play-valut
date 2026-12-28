@@ -1,4 +1,3 @@
-import { z } from "zod";
 
 /**
  * Pure, unit-testable helpers. No DOM, no Next.js, no Supabase —
@@ -196,10 +195,22 @@ export async function insertGameAccountWithUniqueUsername(
 export const MIN_DEPOSIT = 1;
 export const MAX_DEPOSIT = 5000;
 
-export const depositAmountSchema = z
-  .number({ error: "Amount must be a number" })
-  .min(MIN_DEPOSIT, `Minimum deposit is $${MIN_DEPOSIT}`)
-  .max(MAX_DEPOSIT, `Maximum deposit is $${MAX_DEPOSIT.toLocaleString()}`);
+// Plain check with the same messages (2026-12-27 speed): this
+// module is imported by client chat/deposit, and the zod schema
+// dragged ~28KB gzip into those bundles for three comparisons.
+export const depositAmountSchema = {
+  safeParse(amount: unknown):
+    | { success: true; data: number }
+    | { success: false; error: { issues: Array<{ message: string }> } } {
+    if (typeof amount !== "number" || Number.isNaN(amount))
+      return { success: false, error: { issues: [{ message: "Amount must be a number" }] } };
+    if (amount < MIN_DEPOSIT)
+      return { success: false, error: { issues: [{ message: `Minimum deposit is $${MIN_DEPOSIT}` }] } };
+    if (amount > MAX_DEPOSIT)
+      return { success: false, error: { issues: [{ message: `Maximum deposit is $${MAX_DEPOSIT.toLocaleString()}` }] } };
+    return { success: true, data: amount };
+  },
+};
 
 /**
  * Validate a deposit amount. Returns `null` when valid,

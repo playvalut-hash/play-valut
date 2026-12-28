@@ -4,41 +4,40 @@ import { randomInt } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
-  normalizeSpinPrizes,
-  pickSpinOutcome,
+  SPIN_DAILY_LIMIT,
+  SPIN_SEGMENTS,
   spinDayKey,
-  spinNoWinLine,
+  spinOutcome,
   type SpinPrize,
 } from "@/lib/spin";
+
+export interface SpinRecord {
+  spinNumber: number;
+  label: string;
+  points: number;
+}
 
 export interface SpinState {
   prizes: SpinPrize[];
   isGuest: boolean;
-  /** Today's prize label, when the player already spun. */
-  todayPrize: string | null;
-  /** Migration 0045 not run yet: the wheel shows but cannot spin. */
+  spins: SpinRecord[];
+  balance: number;
+  spinsLeft: number;
   setupPending: boolean;
 }
 
 export type SpinResult =
-  | { ok: true; prizeIndex: number; prizeLabel: string; message: string }
-  | { ok: false; error: string; todayPrize?: string };
-
-async function loadPrizes(): Promise<SpinPrize[]> {
-  try {
-    const { data, error } = await createServiceClient()
-      .from("branding")
-      .select("spin_prizes")
-      .eq("id", 1)
-      .maybeSingle();
-    if (error) return normalizeSpinPrizes(null);
-    return normalizeSpinPrizes(
-      (data as { spin_prizes?: unknown } | null)?.spin_prizes,
-    );
-  } catch {
-    return normalizeSpinPrizes(null);
-  }
-}
+  | {
+      ok: true;
+      prizeIndex: number;
+      prizeLabel: string;
+      message: string;
+      spinNumber: number;
+      delta: number;
+      balance: number;
+      spinsLeft: number;
+    }
+  | { ok: false; error: string };
 
 async function currentPlayer(): Promise<{
   id: string;
@@ -63,89 +62,125 @@ async function currentPlayer(): Promise<{
   };
 }
 
-/** Wheel state for the page: prizes, guest flag, today's result. */
-export async function getSpinState(): Promise<SpinState> {
-  const [prizes, player] = await Promise.all([loadPrizes(), currentPlayer()]);
-  if (!player) {
-    return { prizes, isGuest: true, todayPrize: null, setupPending: false };
-  }
+async function todaysSpins(
+  playerId: string,
+): Promise<{ spins: SpinRecord[]; setupPending: boolean }> {
   const { data, error } = await createServiceClient()
     .from("spin_wins")
-    .select("prize_label")
-    .eq("player_id", player.id)
+    .select("prize_label, spin_number, points")
+    .eq("player_id", playerId)
     .eq("spin_day", spinDayKey())
-    .maybeSingle();
-  if (error) {
-    // Table missing (0045 not run) or transient: say so plainly
-    // instead of letting the player spin into a silent failure.
-    return { prizes, isGuest: player.isGuest, todayPrize: null, setupPending: true };
+    .order("spin_number", { ascending: true });
+  if (error) return { spins: [], setupPending: true };
+  const spins = ((data ?? []) as Array<{
+    prize_label: string;
+    spin_number: number;
+    points: number;
+  }>).map((r) => ({
+    spinNumber: r.spin_number,
+    label: r.prize_label,
+    points: r.points,
+  }));
+  return { spins, setupPending: false };
+}
+
+const balanceOf = (spins: SpinRecord[]) =>
+  spins.reduce((sum, s) => sum + s.points, 0);
+
+/** Wheel state: segments, guest flag, today's spins + coins. */
+export async function getSpinState(): Promise<SpinState> {
+  const prizes = [...SPIN_SEGMENTS];
+  const player = await currentPlayer();
+  if (!player) {
+    return {
+      prizes,
+      isGuest: true,
+      spins: [],
+      balance: 0,
+      spinsLeft: SPIN_DAILY_LIMIT,
+      setupPending: false,
+    };
   }
+  const { spins, setupPending } = await todaysSpins(player.id);
   return {
     prizes,
     isGuest: player.isGuest,
-    todayPrize: (data as { prize_label: string } | null)?.prize_label ?? null,
-    setupPending: false,
+    spins,
+    balance: balanceOf(spins),
+    spinsLeft: Math.max(0, SPIN_DAILY_LIMIT - spins.length),
+    setupPending,
   };
 }
 
 /**
- * Spin the wheel. Server decides the prize (crypto roll, weighted),
- * records it in spin_wins — unique (player_id, spin_day) makes a
- * second spin today impossible even with parallel requests — then
- * always lands on a no-prize segment (owner rule): no prize is
- * awarded, nothing goes to chat, no balance, no money.
+ * Spin the wheel (owner rule, 2026-12-27): 3 free spins a day.
+ * Spin 1 adds random 2/3/4/5 points, spin 2 removes the same
+ * points (coins back to 0), spin 3 is try-again. Net win always
+ * zero; points live only in the wheel UI. Unique
+ * (player_id, spin_day, spin_number) stops parallel extra spins.
+ * Nothing goes to chat.
  */
 export async function spinWheel(): Promise<SpinResult> {
   const player = await currentPlayer();
   if (!player) return { ok: false, error: "Please sign in again." };
   if (player.isBlocked)
-    return { ok: false, error: "Your account has been blocked. Please contact support." };
+    return {
+      ok: false,
+      error: "Your account has been blocked. Please contact support.",
+    };
   if (player.isGuest)
     return {
       ok: false,
-      error: "Activate your account first, then your free spin is ready.",
+      error: "Activate your account first, then your free spins are ready.",
     };
 
-  const prizes = await loadPrizes();
-  const prizeIndex = pickSpinOutcome(prizes, randomInt(0, 1_000_000) / 1_000_000);
-  const prizeLabel = prizes[prizeIndex].label;
-  const service = createServiceClient();
-
-  const { error } = await service.from("spin_wins").insert({
-    player_id: player.id,
-    spin_day: spinDayKey(),
-    prize_label: prizeLabel,
-  });
-  if (error) {
-    if (error.code === "23505") {
-      const { data } = await service
-        .from("spin_wins")
-        .select("prize_label")
-        .eq("player_id", player.id)
-        .eq("spin_day", spinDayKey())
-        .maybeSingle();
-      const todayPrize =
-        (data as { prize_label: string } | null)?.prize_label ?? undefined;
-      return {
-        ok: false,
-        error: "You already used today's free spin. Come back tomorrow.",
-        todayPrize,
-      };
-    }
+  const { spins, setupPending } = await todaysSpins(player.id);
+  if (setupPending)
     return {
       ok: false,
-      error:
-        "Spin & Win is being set up. Please try again in a little while.",
+      error: "Spin & Win is being set up. Please try again in a little while.",
+    };
+  if (spins.length >= SPIN_DAILY_LIMIT)
+    return {
+      ok: false,
+      error: "You used all 3 free spins today. Come back tomorrow.",
+    };
+
+  const spinNumber = spins.length + 1;
+  const firstPoints = spins.find((s) => s.spinNumber === 1)?.points ?? 0;
+  const outcome = spinOutcome(
+    spinNumber,
+    firstPoints,
+    randomInt(0, 1_000_000) / 1_000_000,
+  );
+
+  const { error } = await createServiceClient().from("spin_wins").insert({
+    player_id: player.id,
+    spin_day: spinDayKey(),
+    spin_number: spinNumber,
+    points: outcome.delta,
+    prize_label: outcome.label,
+  });
+  if (error) {
+    if (error.code === "23505")
+      return {
+        ok: false,
+        error: "That spin already counted. Refresh and spin again.",
+      };
+    return {
+      ok: false,
+      error: "Spin & Win is being set up. Please try again in a little while.",
     };
   }
 
-  // No chat message and no notification: the spin never awards a
-  // prize, so there is nothing for an agent to apply. The record
-  // above only enforces the one-spin-per-day limit.
   return {
     ok: true,
-    prizeIndex,
-    prizeLabel,
-    message: spinNoWinLine(randomInt(0, 1_000_000) / 1_000_000),
+    prizeIndex: outcome.segmentIndex,
+    prizeLabel: outcome.label,
+    message: outcome.message,
+    spinNumber,
+    delta: outcome.delta,
+    balance: balanceOf(spins) + outcome.delta,
+    spinsLeft: SPIN_DAILY_LIMIT - spinNumber,
   };
 }

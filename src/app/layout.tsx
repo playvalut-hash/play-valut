@@ -94,6 +94,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`h-full ${bricolage.variable} ${manrope.variable} ${jetbrains.variable}`}
     >
       <body className="min-h-full bg-navy text-text-primary antialiased">
+        {/* Warm DNS/TLS to Supabase (auth + realtime + API) while the
+            first screen paints — saves a handshake on slow mobile. */}
+        <link rel="preconnect" href="https://zirtfosxmjdtmqqtovtx.supabase.co" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: THEME_PAINT_SCRIPT }} />
         <ThemeSync />
         {children}

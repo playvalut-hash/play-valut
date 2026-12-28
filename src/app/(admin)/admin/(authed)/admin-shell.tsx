@@ -16,7 +16,12 @@ import { adminTabTitle } from "@/lib/unread-badge";
 import { AdminProvider } from "./admin-context";
 import SideNav from "./side-nav";
 import TopBar from "./top-bar";
-import CommandPalette from "./command-palette";
+import dynamic from "next/dynamic";
+
+// Speed: Ctrl+K palette loads on demand, not in every admin page.
+const CommandPalette = dynamic(() => import("./command-palette"), {
+  ssr: false,
+});
 import { cn } from "@/lib/utils";
 
 function HamburgerIcon({ className }: { className?: string }) {

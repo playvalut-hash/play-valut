@@ -346,7 +346,9 @@ export default function NotifySetup({
     if (!playerId) return;
     let channel: { unsubscribe: () => void } | null = null;
     const seen = new Set<string>();
-    void (async () => {
+    // Speed: join the alert channel after first paint; web push
+    // covers away/minimized in the meantime.
+    const setupTimer = setTimeout(() => void (async () => {
       try {
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
@@ -386,8 +388,11 @@ export default function NotifySetup({
           )
           .subscribe() as unknown as { unsubscribe: () => void };
       } catch { /* push still covers closed tabs */ }
-    })();
-    return () => channel?.unsubscribe();
+    })(), 1800);
+    return () => {
+      clearTimeout(setupTimer);
+      channel?.unsubscribe();
+    };
   }, [playerId]);
 
   if (isGuest) return null;

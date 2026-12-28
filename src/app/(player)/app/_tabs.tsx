@@ -19,7 +19,6 @@ import {
   WheelIcon,
   XIcon,
 } from "@/components/icons";
-import { createClient } from "@/lib/supabase/client";
 import { BrandMark, BrandName } from "../../_branding";
 import { signOut } from "./_actions";
 import { setActivateOpen } from "./_guest-activate-store";
@@ -116,6 +115,7 @@ function useUpdatesCount(playerId: string | null, pathname: string): number {
     const idle = window.setTimeout(() => {
       void (async () => {
       try {
+        const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
         const { data: me, error } = await supabase
           .from("players")

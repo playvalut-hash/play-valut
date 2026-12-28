@@ -36,7 +36,12 @@ import {
   useChatScrollBottom,
 } from "@/components/chat-scroll-bottom";
 import { useShortcutMap } from "./use-shortcut-map";
-import ScreenshotViewer from "./screenshot-viewer";
+import dynamic from "next/dynamic";
+
+// Speed: viewer loads only when a screenshot is opened.
+const ScreenshotViewer = dynamic(() => import("./screenshot-viewer"), {
+  ssr: false,
+});
 import {
   ApproveButton,
   Avatar,

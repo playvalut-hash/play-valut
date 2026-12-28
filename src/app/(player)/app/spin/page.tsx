@@ -1,7 +1,7 @@
 import { getSpinState } from "./_actions";
 import SpinWheel from "./_wheel";
 
-/** Spin & Win: one free spin per registered player per day. */
+/** Spin & Win: 3 free spins per registered player per day. */
 export const instant = false;
 
 export default async function SpinPage() {
@@ -12,14 +12,16 @@ export default async function SpinPage() {
         Spin &amp; Win
       </h1>
       <p className="mt-1 text-sm text-text-secondary">
-        One free spin every day. Give the wheel a spin and see where
-        it lands.
+        3 free spins every day. Win points, keep your coins, see where
+        the wheel lands.
       </p>
       <div className="mt-6 rounded-3xl border border-line bg-surface-card px-4 py-7">
         <SpinWheel
           prizes={state.prizes}
           isGuest={state.isGuest}
-          initialTodayPrize={state.todayPrize}
+          initialSpins={state.spins}
+          initialBalance={state.balance}
+          initialSpinsLeft={state.spinsLeft}
           setupPending={state.setupPending}
         />
       </div>

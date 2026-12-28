@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { brandLogoUrl } from "../../_branding";
 import { getBranding } from "../../_branding-server";
@@ -36,10 +36,7 @@ export default async function PlayerLayout({
   const [blockedInfo, ticker, branding] = await Promise.all([
     (async () => {
       try {
-        const supabase = await createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getCurrentUser();
         if (!user)
           return {
             blocked: false,

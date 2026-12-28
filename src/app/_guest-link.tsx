@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/client";
 
 /** Marketing-page guest entry (same anonymous session as the login
  *  page's guest button). A guest session IS a session, so the proxy
@@ -17,6 +16,7 @@ export default function GuestLink() {
   async function handleGuest() {
     setNotice(null);
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error } = await supabase.auth.signInAnonymously();
       if (error) {

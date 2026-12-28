@@ -153,3 +153,101 @@ export function spinNoWinLine(roll: number): string {
   );
   return SPIN_NO_WIN_LINES[at];
 }
+
+/**
+ * Three-spin points wheel (owner rule, 2026-12-27): 3 free spins
+ * per registered player per day.
+ *  Spin 1: +points, random 2/3/4/5 (varied, never always 3).
+ *  Spin 2: minus the SAME points, coins balance back to 0.
+ *  Spin 3: try again, no points.
+ * Net win is always zero. Points/coins exist only inside the
+ * wheel UI — never money, never a balance anywhere else, nothing
+ * goes to chat and no agent action follows.
+ */
+export const SPIN_DAILY_LIMIT = 3;
+export const SPIN_POINT_VALUES: readonly number[] = [2, 3, 4, 5];
+
+export const SPIN_SEGMENTS: readonly SpinPrize[] = [
+  { label: "+2 points", weight: 1 },
+  { label: "Try again", weight: 1 },
+  { label: "+3 points", weight: 1 },
+  { label: "-2 points", weight: 1 },
+  { label: "+4 points", weight: 1 },
+  { label: "Better luck", weight: 1 },
+  { label: "+5 points", weight: 1 },
+  { label: "-3 points", weight: 1 },
+  { label: "So close", weight: 1 },
+  { label: "-4 points", weight: 1 },
+  { label: "+3 points", weight: 1 },
+  { label: "-5 points", weight: 1 },
+];
+
+/** Random first-spin points from the roll: 2, 3, 4 or 5. */
+export function spinFirstPoints(roll: number): number {
+  const at = Math.min(
+    SPIN_POINT_VALUES.length - 1,
+    Math.floor(
+      Math.min(0.999999, Math.max(0, roll)) * SPIN_POINT_VALUES.length,
+    ),
+  );
+  return SPIN_POINT_VALUES[at];
+}
+
+export interface SpinOutcome {
+  segmentIndex: number;
+  label: string;
+  /** Points added (spin 1), removed (spin 2) or 0 (spin 3). */
+  delta: number;
+  message: string;
+}
+
+/**
+ * Outcome for spin number 1..3. `firstPoints` is spin 1's points
+ * (needed so spin 2 removes exactly the same amount).
+ */
+export function spinOutcome(
+  spinNumber: number,
+  firstPoints: number,
+  roll: number,
+): SpinOutcome {
+  const find = (label: string) =>
+    SPIN_SEGMENTS.findIndex((s) => s.label === label);
+  if (spinNumber === 1) {
+    const points = spinFirstPoints(roll);
+    const label = `+${points} points`;
+    return {
+      segmentIndex: find(label),
+      label,
+      delta: points,
+      message: `Nice, +${points} points. Spin again and see if they stay.`,
+    };
+  }
+  if (spinNumber === 2) {
+    const points = SPIN_POINT_VALUES.includes(firstPoints)
+      ? firstPoints
+      : 3;
+    const label = `-${points} points`;
+    return {
+      segmentIndex: find(label),
+      label,
+      delta: -points,
+      message: `Ouch, -${points} points. Your coins are back to 0.`,
+    };
+  }
+  const noWin = SPIN_SEGMENTS.map((s, i) =>
+    isNoPrize(s.label) ? i : -1,
+  ).filter((i) => i >= 0);
+  const at =
+    noWin[
+      Math.min(
+        noWin.length - 1,
+        Math.floor(Math.min(0.999999, Math.max(0, roll)) * noWin.length),
+      )
+    ];
+  return {
+    segmentIndex: at,
+    label: SPIN_SEGMENTS[at].label,
+    delta: 0,
+    message: "No points this time. Your 3 free spins reset tomorrow.",
+  };
+}

@@ -60,10 +60,11 @@ export default function HistoryLiveSync({
         // their own screens; other pages refresh on navigation.
       }
     }
-    void setup();
+    const setupTimer = setTimeout(() => void setup(), 1800);
 
     return () => {
       cancelled = true;
+      clearTimeout(setupTimer);
       if (timer) clearTimeout(timer);
       for (const channel of channels) channel.unsubscribe();
     };

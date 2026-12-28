@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 
 /** Forgot-password form. Sends a Supabase reset email whose link
  *  lands on /reset-password (that URL must be in the Supabase
@@ -24,6 +23,7 @@ export default function ForgotForm() {
     }
     setBusy(true);
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         email.trim(),

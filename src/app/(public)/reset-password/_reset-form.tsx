@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 /** New-password form for reset links. On mount it turns the visit
  *  into a session: a ?code= (PKCE, the current default) is exchanged,
@@ -27,6 +26,7 @@ export default function ResetForm() {
     ranRef.current = true;
     (async () => {
       try {
+        const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
         const code = new URLSearchParams(window.location.search).get("code");
         if (code) {
@@ -61,7 +61,8 @@ export default function ResetForm() {
     }
     setBusy(true);
     try {
-      const supabase = createClient();
+      const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
       const { error: updateError } = await supabase.auth.updateUser({
         password,
       });

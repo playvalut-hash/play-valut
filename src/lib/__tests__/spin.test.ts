@@ -9,6 +9,9 @@ import {
   spinDayKey,
   spinPrizesToText,
   spinNoWinLine,
+  SPIN_SEGMENTS,
+  spinFirstPoints,
+  spinOutcome,
 } from "../spin";
 
 describe("spin prizes", () => {
@@ -92,5 +95,22 @@ describe("spin prizes", () => {
     const lines = new Set([0, 0.3, 0.6, 0.9].map(spinNoWinLine));
     expect(lines.size).toBeGreaterThan(1);
     for (const line of lines) expect(line).not.toContain("—");
+  });
+  it("three-spin points wheel: plus, minus same, try again, net zero", () => {
+    const firsts = new Set([0, 0.3, 0.6, 0.9].map(spinFirstPoints));
+    expect(firsts).toEqual(new Set([2, 3, 4, 5]));
+    for (const roll of [0, 0.3, 0.6, 0.9]) {
+      const one = spinOutcome(1, 0, roll);
+      expect(one.delta).toBeGreaterThanOrEqual(2);
+      expect(one.delta).toBeLessThanOrEqual(5);
+      expect(SPIN_SEGMENTS[one.segmentIndex].label).toBe(one.label);
+      const two = spinOutcome(2, one.delta, roll);
+      expect(two.delta).toBe(-one.delta);
+      expect(SPIN_SEGMENTS[two.segmentIndex].label).toBe(two.label);
+      const three = spinOutcome(3, one.delta, roll);
+      expect(three.delta).toBe(0);
+      expect(isNoPrize(three.label)).toBe(true);
+      expect(one.delta + two.delta + three.delta).toBe(0);
+    }
   });
 });
