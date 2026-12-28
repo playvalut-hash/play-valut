@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   chatAlertTag,
+  messagePreviewText,
   playerInApp,
   pushThrottled,
   shouldAlert,
@@ -60,5 +61,15 @@ describe("pushThrottled (one push per burst)", () => {
   it("no previous unread (thread was read) notifies", () => {
     expect(pushThrottled(null, now)).toBe(false);
     expect(pushThrottled(undefined, now)).toBe(false);
+  });
+});
+
+describe("messagePreviewText (jsonb body)", () => {
+  it("extracts text from jsonb body object", () => {
+    expect(messagePreviewText({ kind: "text", body: { text: "hello" } })).toBe("hello");
+  });
+  it("non-text / empty gives null for generic fallback", () => {
+    expect(messagePreviewText({ kind: "account", body: {} })).toBeNull();
+    expect(messagePreviewText({ kind: "text", body: {} })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { escapeLikePattern } from "../utils";
+import { escapeLikePattern, titleCaseName } from "../utils";
 
 describe("escapeLikePattern", () => {
   it("escapes LIKE wildcards and the escape character itself", () => {
@@ -13,5 +13,13 @@ describe("escapeLikePattern", () => {
   it("leaves plain text untouched", () => {
     expect(escapeLikePattern("Ahmed")).toBe("Ahmed");
     expect(escapeLikePattern("")).toBe("");
+  });
+});
+
+describe("titleCaseName", () => {
+  it("first letter capital, rest small, every word", () => {
+    expect(titleCaseName("ROSE KELLEY")).toBe("Rose Kelley");
+    expect(titleCaseName("rose kelley")).toBe("Rose Kelley");
+    expect(titleCaseName("GUEST-CD77")).toBe("Guest-Cd77");
   });
 });

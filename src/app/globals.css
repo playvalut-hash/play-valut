@@ -98,11 +98,11 @@ h3,
   letter-spacing: 0.01em;
   color: var(--color-ink);
 }
-/* Screenshot format: headings shout in bold white uppercase.
+/* Screenshot format: headings in bold white Title Case.
    h3 stays sentence case (card titles, names) but equally strong. */
 h1,
 h2 {
-  text-transform: uppercase;
+  text-transform: capitalize;
 }
 
 /* Base element colours live in the base layer so that Tailwind text
@@ -128,10 +128,10 @@ h2 {
     cursor: pointer;
     font-weight: 800;
     letter-spacing: 0.02em;
-    text-transform: uppercase;
+    text-transform: capitalize;
   }
   /* Labels, menus, tabs and table headers take the same bold
-     uppercase format; chat messages, paragraphs and typed input
+     Title Case format; chat messages, paragraphs and typed input
      keep their natural case so they stay easy to read. */
   label,
   nav a,
@@ -140,7 +140,7 @@ h2 {
   th {
     font-weight: 800;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
+    text-transform: capitalize;
   }
   input,
   select,
@@ -415,4 +415,16 @@ h2 {
 }
 .pv-headline-in {
   animation: pv-headline-in 450ms ease-out both;
+}
+
+/* Title Case rule (2026-12-28): not all words capital — first letter
+   capital, rest small, whole site player+admin, bold white stays.
+   Existing `uppercase` utilities render as capitalize instead
+   (unlayered, so this wins over the utilities layer). Promo-code
+   entry keeps real uppercase so codes read as typed. */
+.uppercase {
+  text-transform: capitalize;
+}
+input.uppercase {
+  text-transform: uppercase;
 }

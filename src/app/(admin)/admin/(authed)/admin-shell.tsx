@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { playNotifySound } from "@/lib/notify-sounds";
-import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
+import { installNotifyAudioUnlock, playNotifySound } from "@/lib/notify-sounds";
+import { chatAlertTag, messagePreviewText, shouldAlert } from "@/lib/alert-decision";
 import { desktopAlertsAllowed } from "@/lib/desktop-alerts";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
@@ -74,7 +74,7 @@ async function showDesktopAlert(
       await reg.showNotification(title, {
         body,
         tag,
-        renotify: false,
+        renotify: true,
         icon: "/icons/icon-192.png",
         data: { url: playerId ? `/admin?player=${playerId}` : "/admin" },
       } as NotificationOptions);
@@ -209,6 +209,7 @@ export default function AdminShell({
   // even when this window is minimized or behind another profile.
   // Clicking the notification lands straight on that player's chat.
   const alertedRef = useRef<Set<string>>(new Set());
+  useEffect(() => installNotifyAudioUnlock(), []);
   useEffect(() => {
     // SW registration for reliable minimized desktop alerts.
     if ("serviceWorker" in navigator) {
@@ -249,15 +250,13 @@ export default function AdminShell({
               scheduleInboxReconcile();
               const playerId = String(rec.player_id ?? "");
               // Already looking at this chat? No alert needed.
-              const here = new URLSearchParams(window.location.search).get("player");
+              const here = (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId
+                ?? new URLSearchParams(window.location.search).get("player");
               if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === playerId })) return;
               playNotifySound();
               void refreshNotifications();
               if ("Notification" in window && Notification.permission === "granted") {
-                const body =
-                  rec.kind === "text" && typeof rec.body === "string"
-                    ? rec.body.slice(0, 120)
-                    : "New message from a player";
+                const body = messagePreviewText(rec) ?? "New message from a player";
                 void showDesktopAlert("PlayVault — new message", body, chatAlertTag(playerId), playerId, router);
               }
             },

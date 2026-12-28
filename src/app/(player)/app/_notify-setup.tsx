@@ -27,7 +27,8 @@ import {
   shouldShowIosHomeScreenGuide,
   shouldShowNotifyBanner,
 } from "@/lib/notify-banner";
-import { chatAlertTag, shouldAlert } from "@/lib/alert-decision";
+import { chatAlertTag, messagePreviewText, shouldAlert } from "@/lib/alert-decision";
+import { installNotifyAudioUnlock, playNotifySound } from "@/lib/notify-sounds";
 
 import {
   reportNotifyState,
@@ -342,6 +343,7 @@ export default function NotifySetup({
   // flagged "Possible spam" by Chrome. Alert only when away:
   // hidden/minimized/other tab. Same tag as the web push and
   // renotify off, so a burst replaces silently instead of stacking.
+  useEffect(() => installNotifyAudioUnlock(), []);
   useEffect(() => {
     if (!playerId) return;
     let channel: { unsubscribe: () => void } | null = null;
@@ -359,23 +361,27 @@ export default function NotifySetup({
             { event: "INSERT", schema: "public", table: "chat_messages", filter: `player_id=eq.${playerId}` },
             (payload: { new?: Record<string, unknown> }) => {
               const rec = payload.new;
-              if (!rec || rec.sender !== "admin") return;
+              if (!rec || rec.sender === "player") return;
+              if (rec.kind === "admin_note" || rec.kind === "player_note") return;
               const id = String(rec.id ?? "");
               if (id && seen.has(id)) return;
               if (id) seen.add(id);
-              const viewingChat = window.location.pathname.startsWith("/app");
+              const viewingChat = window.location.pathname === "/app/chat"
+                || (window as { __pvPlayerChatOpen?: boolean }).__pvPlayerChatOpen === true;
               if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: viewingChat })) return;
+              // Website itself plays the sound (2026-12-28): every
+              // agent/system message, every repeat, dashboard or
+              // behind/minimized — silent only in the open chat.
+              playNotifySound();
               if (!("Notification" in window) || Notification.permission !== "granted") return;
-              const bodyObj = (rec.body ?? {}) as { text?: unknown };
-              const body = rec.kind === "text" && typeof bodyObj.text === "string"
-                ? bodyObj.text.slice(0, 140)
-                : "You have a new message from PlayVault support.";
+              const body = messagePreviewText(rec)
+                ?? "You have a new message from PlayVault support.";
               void (async () => {
                 try {
                   const reg = await navigator.serviceWorker?.getRegistration("/");
                   if (reg) {
                     await reg.showNotification("PlayVault support", {
-                      body, tag: chatAlertTag(playerId), renotify: false,
+                      body, tag: chatAlertTag(playerId), renotify: true,
                       icon: "/icons/icon-192.png", data: { url: "/app/chat" },
                     } as NotificationOptions);
                     return;

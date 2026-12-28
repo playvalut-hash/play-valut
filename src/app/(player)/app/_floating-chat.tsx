@@ -41,6 +41,11 @@ export default function FloatingChat({
   const openRef = useRef(false);
   useEffect(() => {
     openRef.current = open;
+    // NotifySetup alert rule: overlay open = same chat open, silent.
+    (window as { __pvPlayerChatOpen?: boolean }).__pvPlayerChatOpen = open;
+    return () => {
+      (window as { __pvPlayerChatOpen?: boolean }).__pvPlayerChatOpen = false;
+    };
   }, [open]);
   const onChatPage = pathname === "/app/chat";
 

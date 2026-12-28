@@ -44,6 +44,26 @@ function tone(from: number, to: number, delay: number, dur: number, type: Oscill
   osc.stop(t + dur + 0.03);
 }
 
+/** Browsers keep AudioContext suspended until a user gesture; a
+ *  realtime event alone cannot unlock it, so the first tap/keypress
+ *  anywhere in the site arms the alert sound for later messages. */
+export function unlockNotifyAudio() {
+  try {
+    ctx ??= new AudioContext();
+    void ctx.resume();
+  } catch { /* audio unavailable */ }
+}
+
+export function installNotifyAudioUnlock() {
+  const unlock = () => unlockNotifyAudio();
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+  return () => {
+    window.removeEventListener("pointerdown", unlock);
+    window.removeEventListener("keydown", unlock);
+  };
+}
+
 export function playNotifySound(id?: string) {
   const choice = id ?? getNotifySound();
   if (choice === "off") return;

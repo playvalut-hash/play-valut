@@ -28,6 +28,15 @@ export function shouldAlert(state: AlertViewState): boolean {
 
 /** Chat tag shared by local notification + web push so they replace
  *  each other instead of stacking duplicates. */
+/** chat_messages.body is jsonb ({text}); realtime payloads carry the
+ *  object, not a string — extract preview text for notifications. */
+export function messagePreviewText(rec: Record<string, unknown>): string | null {
+  if (rec.kind !== "text") return null;
+  const body = rec.body as { text?: unknown } | string | null;
+  const text = typeof body === "string" ? body : body?.text;
+  return typeof text === "string" && text ? text.slice(0, 140) : null;
+}
+
 export function chatAlertTag(playerId: string): string {
   return `pv-chat-${playerId}`;
 }

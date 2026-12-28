@@ -4,6 +4,16 @@
  * safe to import anywhere (client, server, tests).
  */
 
+/** Display name in Title Case: "ROSE KELLEY" / "rose kelley" ->
+ *  "Rose Kelley" (first letter capital, rest small, 2026-12-28).
+ *  Guest codes keep their shape after the dash: "Guest-cd77". */
+export function titleCaseName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
 /** Join truthy class names. */
 export function cn(
   ...classes: Array<string | false | null | undefined>

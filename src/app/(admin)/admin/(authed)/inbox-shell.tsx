@@ -15,7 +15,7 @@ import {
   getThread,
   markThreadRead,
 } from "../../_actions";
-import { cn } from "@/lib/utils";
+import { cn, titleCaseName } from "@/lib/utils";
 import { useBubbleColor } from "@/lib/use-bubble-color";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import { compareInboxPlayers } from "@/lib/inbox-order";
@@ -109,8 +109,8 @@ const PlayerRow = memo(function PlayerRow({
                 font-normal to 650 and buttons to 800 uppercase, so
                 the preview/date below pin a true 400 weight and
                 natural case explicitly. */}
-            <p className="truncate text-[13px] font-bold text-white">
-              {player.displayName}
+            <p className="truncate text-[14px] font-bold normal-case text-white">
+              {titleCaseName(player.displayName)}
             </p>
             <span className="shrink-0 text-[10px] normal-case text-text-muted [font-weight:400]">
               {/* No-message rows show signup age ("now" for a fresh
@@ -358,6 +358,13 @@ export default function InboxShell({
   const selectedIdRef = useRef<string | null>(initialSelectedId);
   useEffect(() => {
     selectedIdRef.current = selectedId;
+    // AdminShell alert rule: silent only when this exact chat is open
+    // foreground. URL ?player= is absent for restored selections, so
+    // publish the open chat id for the shell to read.
+    (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId = selectedId;
+    return () => {
+      (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId = null;
+    };
   }, [selectedId]);
 
   // Conversation cache: reopening a player is INSTANT (stale-while-revalidate).

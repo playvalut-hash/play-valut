@@ -62,17 +62,17 @@ export function normalizeHeroSoundId(id: unknown): string {
 
 export const DEFAULT_HERO: HeroConfig = {
   ticker: [
-    "🎁 AMAZING SIGNUP BONUS ON YOUR FIRST DEPOSIT!",
-    "🔥 SIGN UP NOW TO CLAIM YOUR EXCLUSIVE BONUS!",
-    "💎 LIMITED TIME OFFER — DON'T MISS OUT!",
-    "🎰 DAILY FREE SPINS FOR EVERY PLAYER!",
+    "🎁 Amazing signup bonus on your first deposit!",
+    "🔥 Sign up now to claim your exclusive bonus!",
+    "💎 Limited time offer — don't miss out!",
+    "🎰 Daily free spins for every player!",
   ],
   headlines: [
-    "NON-STOP THRILLS!",
-    "PLAY LIKE A LEGEND!",
-    "WIN BIG TONIGHT!",
-    "YOUR GAME AWAITS!",
-    "FEEL THE JACKPOT!",
+    "Non-stop Thrills!",
+    "Play Like A Legend!",
+    "Win Big Tonight!",
+    "Your Game Awaits!",
+    "Feel The Jackpot!",
   ],
   bottom: [
     "🏆 New players get a welcome bonus",
@@ -163,7 +163,7 @@ export function validateHeroConfig(
 }
 
 /** Split a headline into [plain, accent]: the last word carries the
- *  accent colour, like "NON-STOP THRILLS!" in the reference. */
+ *  accent colour, like "Non-stop Thrills!" in the reference. */
 export function splitHeadline(text: string): [string, string] {
   const trimmed = text.trim();
   const idx = trimmed.lastIndexOf(" ");
