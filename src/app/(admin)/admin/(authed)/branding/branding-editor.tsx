@@ -21,7 +21,11 @@ import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
 import type { ContactChannelId, ContactLinks } from "@/lib/contact-links";
 import { HERO_SOUNDS, type HeroConfig } from "@/lib/hero";
-import { startHeroMusic, stopHeroMusic } from "@/lib/hero-music";
+import {
+  setHeroMusicVolume,
+  startHeroMusic,
+  stopHeroMusic,
+} from "@/lib/hero-music";
 import {
   EyeIcon,
   FacebookIcon,
@@ -616,7 +620,7 @@ export default function BrandingEditor({
                         stopHeroMusic();
                         setPreviewTrack(null);
                       } else {
-                        startHeroMusic(sound.id);
+                        startHeroMusic(sound.id, hero.volume);
                         setPreviewTrack(sound.id);
                       }
                     }}
@@ -633,11 +637,36 @@ export default function BrandingEditor({
                 ))}
               </div>
               <p className="mt-1.5 text-[11px] text-text-muted">
-                Casino-lobby background music, looping at low volume.
-                Tap a track to preview it, tap again to stop. Players
-                hear it when they unmute with the speaker button on
-                the ticker (browsers need that first tap).
+                Casino-lobby background music, looping. Tap a track
+                to preview it, tap again to stop. Players hear it
+                when they unmute with the speaker button on the
+                ticker (browsers need that first tap), and can
+                adjust their own volume with the slider there.
               </p>
+              <div className="mt-3 flex items-center gap-3">
+                <span className="shrink-0 text-[13px] font-semibold text-text-primary">
+                  Music volume
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={hero.volume}
+                  aria-label="Music volume"
+                  onChange={(e) => {
+                    const volume = Number(e.target.value);
+                    setHero((prev) => ({ ...prev, volume }));
+                    setHeroSaved(false);
+                    // Preview follows the slider live.
+                    setHeroMusicVolume(volume);
+                  }}
+                  className="min-w-0 flex-1 accent-emerald-400"
+                />
+                <span className="w-10 shrink-0 text-right text-[13px] font-bold text-text-primary">
+                  {hero.volume}%
+                </span>
+              </div>
               <div className="mt-3 flex items-center gap-3">
                 <ToggleSwitch
                   label="Start muted"

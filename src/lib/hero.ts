@@ -26,6 +26,9 @@ export interface HeroConfig {
    *  always unmute with the speaker button; browsers block sound
    *  before a tap anyway, so muted-by-default is the honest start. */
   mutedDefault: boolean;
+  /** Background music volume 0-100 (admin default). Player can
+   *  adjust their own with the ticker slider; saved choice wins. */
+  volume: number;
 }
 
 /** The 5 looping background-MUSIC tracks admin can pick — casino
@@ -82,7 +85,18 @@ export const DEFAULT_HERO: HeroConfig = {
   ],
   sound: "casino-lounge",
   mutedDefault: true,
+  // 70 = clearly audible lobby music (2026-12-28: old fixed gain
+  // was far too quiet). Admin slider + player slider adjust it.
+  volume: 70,
 };
+
+/** Clamp any saved/admin volume into 0-100, default when junk. */
+export function normalizeHeroVolume(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_HERO.volume;
+  }
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
 
 const MAX_ITEMS = 50;
 const MAX_TEXT = 200;
@@ -111,6 +125,7 @@ export function normalizeHeroConfig(value: unknown): HeroConfig {
       typeof row.mutedDefault === "boolean"
         ? row.mutedDefault
         : DEFAULT_HERO.mutedDefault,
+    volume: normalizeHeroVolume(row.volume),
   };
 }
 
@@ -150,6 +165,15 @@ export function validateHeroConfig(
   if (!isHeroSoundId(row.sound)) {
     return { ok: false, error: "Pick a music track from the list" };
   }
+  if (
+    row.volume !== undefined &&
+    (typeof row.volume !== "number" ||
+      !Number.isFinite(row.volume) ||
+      row.volume < 0 ||
+      row.volume > 100)
+  ) {
+    return { ok: false, error: "Music volume must be between 0 and 100" };
+  }
   return {
     ok: true,
     config: {
@@ -158,6 +182,7 @@ export function validateHeroConfig(
       bottom: cleanList(row.bottom, DEFAULT_HERO.bottom),
       sound: row.sound,
       mutedDefault: row.mutedDefault !== false,
+      volume: normalizeHeroVolume(row.volume),
     },
   };
 }

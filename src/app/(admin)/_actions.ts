@@ -745,11 +745,12 @@ export async function getLatestUnreadPlayerMessage(): Promise<{
   id: string;
   playerId: string;
   preview: string | null;
+  createdAt: string | null;
 } | null> {
   await requireSessionAdmin();
   const { data, error } = await svc()
     .from("chat_messages")
-    .select("id, player_id, kind, body")
+    .select("id, player_id, kind, body, created_at")
     .eq("sender", "player")
     .eq("is_read_by_admin", false)
     .order("created_at", { ascending: false })
@@ -765,6 +766,7 @@ export async function getLatestUnreadPlayerMessage(): Promise<{
       data.kind === "text" && typeof text === "string" && text
         ? text.slice(0, 140)
         : null,
+    createdAt: typeof data.created_at === "string" ? data.created_at : null,
   };
 }
 

@@ -3,6 +3,7 @@ import {
   DEFAULT_HERO,
   HERO_SOUNDS,
   normalizeHeroConfig,
+  normalizeHeroVolume,
   splitHeadline,
   validateHeroConfig,
 } from "../hero";
@@ -47,6 +48,18 @@ describe("hero config", () => {
     expect(validateHeroConfig(base).ok).toBe(true);
   });
 
+  it("music volume defaults loud enough, clamps, validates", () => {
+    expect(DEFAULT_HERO.volume).toBe(70);
+    expect(normalizeHeroConfig({}).volume).toBe(70);
+    expect(normalizeHeroConfig({ volume: 40 }).volume).toBe(40);
+    expect(normalizeHeroVolume(150)).toBe(100);
+    expect(normalizeHeroVolume(-5)).toBe(0);
+    expect(normalizeHeroVolume("loud")).toBe(70);
+    const base = structuredClone(DEFAULT_HERO);
+    expect(validateHeroConfig({ ...base, volume: 85 }).ok).toBe(true);
+    expect(validateHeroConfig({ ...base, volume: 101 }).ok).toBe(false);
+  });
+
   it("splitHeadline accents the last word", () => {
     expect(splitHeadline("NON-STOP THRILLS!")).toEqual(["NON-STOP ", "THRILLS!"]);
     expect(splitHeadline("PLAY LIKE A LEGEND!")).toEqual([
@@ -76,5 +89,14 @@ describe("hero music tracks", () => {
     }
     expect(resolveHeroTrackId("coin")).toBe("casino-lounge");
     expect(resolveHeroTrackId("nope")).toBeNull();
+  });
+
+  it("volume curve is much louder than the old fixed gain", async () => {
+    const { heroVolumeToGain } = await import("../hero-music");
+    expect(heroVolumeToGain(0)).toBe(0);
+    // Old fixed master gain was 0.14 — default 70 must beat it 3x+.
+    expect(heroVolumeToGain(70)).toBeGreaterThan(0.42);
+    expect(heroVolumeToGain(100)).toBeGreaterThan(heroVolumeToGain(70));
+    expect(heroVolumeToGain(30)).toBeLessThan(heroVolumeToGain(70));
   });
 });

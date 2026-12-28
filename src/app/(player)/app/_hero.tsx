@@ -11,7 +11,11 @@ import {
 } from "@/components/icons";
 import { splitHeadline, type HeroConfig } from "@/lib/hero";
 import { resolveGameIconUrl } from "@/lib/game-icon";
-import { startHeroMusic, stopHeroMusic } from "@/lib/hero-music";
+import {
+  setHeroMusicVolume,
+  startHeroMusic,
+  stopHeroMusic,
+} from "@/lib/hero-music";
 import { heroGameTap } from "./_actions";
 import { gameGradient } from "./_types";
 import type { TileData } from "./page";
@@ -118,6 +122,35 @@ function savedMute(): boolean | null {
     return null;
   }
 }
+/* Saved player volume (0-100) as an external store, same shape
+ * as mute: admin default first paint, player's slider choice
+ * (localStorage) wins after hydration and on later visits. */
+let volumeListeners: Array<() => void> = [];
+function subscribeVolume(cb: () => void) {
+  volumeListeners.push(cb);
+  return () => {
+    volumeListeners = volumeListeners.filter((l) => l !== cb);
+  };
+}
+function savedVolume(): number | null {
+  try {
+    const v = window.localStorage.getItem("pv-hero-volume");
+    if (v === null) return null;
+    const num = Number(v);
+    return Number.isFinite(num) ? Math.min(100, Math.max(0, num)) : null;
+  } catch {
+    return null;
+  }
+}
+function saveVolume(volume: number) {
+  try {
+    window.localStorage.setItem("pv-hero-volume", String(volume));
+  } catch {
+    /* session-only choice */
+  }
+  volumeListeners.forEach((l) => l());
+}
+
 function saveMute(muted: boolean) {
   try {
     window.localStorage.setItem("pv-hero-muted", muted ? "1" : "0");
@@ -156,6 +189,12 @@ export default function HomeHero({
   // (no hydration flash), then the saved choice applies.
   const saved = useSyncExternalStore(subscribeMute, savedMute, () => null);
   const muted = saved ?? hero.mutedDefault;
+  const savedVol = useSyncExternalStore(
+    subscribeVolume,
+    savedVolume,
+    () => null,
+  );
+  const volume = savedVol ?? hero.volume;
   const [tappingId, setTappingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -179,7 +218,7 @@ export default function HomeHero({
       return;
     }
     const start = () => {
-      if (!document.hidden) startHeroMusic(hero.sound);
+      if (!document.hidden) startHeroMusic(hero.sound, volume);
     };
     const onVisibility = () => {
       if (document.hidden) stopHeroMusic();
@@ -195,13 +234,18 @@ export default function HomeHero({
       document.removeEventListener("visibilitychange", onVisibility);
       stopHeroMusic();
     };
-  }, [hero.sound, muted]);
+  }, [hero.sound, muted, volume]);
+
+  // Slider moves apply live without restarting the loop.
+  useEffect(() => {
+    setHeroMusicVolume(volume);
+  }, [volume]);
 
   function toggleMute() {
     const next = !muted;
     saveMute(next);
     if (next) stopHeroMusic();
-    else startHeroMusic(hero.sound);
+    else startHeroMusic(hero.sound, volume);
   }
 
   function onGameTap(gameId: string) {
@@ -258,6 +302,19 @@ export default function HomeHero({
             <VolumeIcon className="h-5 w-5" />
           )}
         </button>
+        {!muted ? (
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={volume}
+            onChange={(e) => saveVolume(Number(e.target.value))}
+            aria-label="Music volume"
+            title={`Music volume ${volume}%`}
+            className="mr-3 w-16 shrink-0 accent-emerald-400 sm:w-24"
+          />
+        ) : null}
       </div>
 
       {/* 2 ─ Hero panel: rotating headline, chips, games, bottom ticker */}

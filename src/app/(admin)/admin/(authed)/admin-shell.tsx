@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { installNotifyAudioUnlock, playNotifySound } from "@/lib/notify-sounds";
-import { chatAlertTag, messagePreviewText, shouldAlert, shouldPollAlert } from "@/lib/alert-decision";
+import { chatAlertTag, messagePreviewText, shouldAlert } from "@/lib/alert-decision";
+import { setAdminAlertStatus, shouldLatestUnreadAlert } from "@/lib/admin-alert-status";
 import { desktopAlertsAllowed } from "@/lib/desktop-alerts";
 import { ChevronDownIcon, XIcon } from "@/components/icons";
 import type { AdminInfo, NotificationView } from "../../_actions";
@@ -126,6 +127,7 @@ export default function AdminShell({
   // Alert dedupe + last known unread count, shared by the realtime
   // handler and the poll fallback below.
   const alertedRef = useRef<Set<string>>(new Set());
+  const tabOpenedAtRef = useRef<number | null>(null);
   const unreadCountRef = useRef<number | null>(null);
   const refreshInboxUnreadCount = useCallback(async () => {
     try {
@@ -133,38 +135,45 @@ export default function AdminShell({
       const previous = unreadCountRef.current;
       unreadCountRef.current = count;
       setInboxUnreadCount(count);
-      // Poll fallback (2026-12-28): player text arrived but admin
-      // heard nothing — if the realtime channel silently died, this
-      // 5s poll is the safety net. Sound + desktop for the newest
-      // unread message, deduped against realtime alerts by id, and
-      // silent only when that exact chat is open in the foreground.
-      if (previous !== null && count > previous) {
-        const latest = await getLatestUnreadPlayerMessage().catch(() => null);
-        if (
-          latest &&
-          shouldPollAlert({
-            previousCount: previous,
-            nextCount: count,
-            latestUnreadId: latest.id,
-            alreadyAlerted: alertedRef.current.has(latest.id),
-          })
-        ) {
-          alertedRef.current.add(latest.id);
-          const here = (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId
-            ?? new URLSearchParams(window.location.search).get("player");
-          if (shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === latest.playerId })) {
-            playNotifySound();
-            void refreshNotifications();
-            if ("Notification" in window && Notification.permission === "granted") {
-              void showDesktopAlert(
-                "PlayVault — new message",
-                latest.preview ?? "New message from a player",
-                chatAlertTag(latest.playerId),
-                latest.playerId,
-                router,
-              );
-            }
+      // Poll fallback (2026-12-28 v2): alert on the newest unread
+      // message id created after this tab opened — even when the
+      // unread COUNT did not rise (one read + one new = same count,
+      // the count-only check missed exactly that). Deduped against
+      // realtime by id; silent only in that exact chat foreground,
+      // and the reason is recorded for Settings diagnostics.
+      void previous;
+      if (tabOpenedAtRef.current === null) tabOpenedAtRef.current = Date.now();
+      const latest = await getLatestUnreadPlayerMessage().catch(() => null);
+      if (
+        latest &&
+        shouldLatestUnreadAlert({
+          latestId: latest.id,
+          latestCreatedAt: latest.createdAt,
+          tabOpenedAt: tabOpenedAtRef.current ?? Date.now(),
+          alreadyAlerted: alertedRef.current.has(latest.id),
+        })
+      ) {
+        alertedRef.current.add(latest.id);
+        setAdminAlertStatus({ lastEventAt: new Date().toISOString() });
+        const here = (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId
+          ?? new URLSearchParams(window.location.search).get("player");
+        if (shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === latest.playerId })) {
+          playNotifySound();
+          setAdminAlertStatus({ lastAlertAt: new Date().toISOString(), lastSilentReason: null });
+          void refreshNotifications();
+          if ("Notification" in window && Notification.permission === "granted") {
+            void showDesktopAlert(
+              "PlayVault — new message",
+              latest.preview ?? "New message from a player",
+              chatAlertTag(latest.playerId),
+              latest.playerId,
+              router,
+            );
           }
+        } else {
+          setAdminAlertStatus({
+            lastSilentReason: "That exact chat was open in front of you",
+          });
         }
       }
     } catch {
@@ -288,6 +297,7 @@ export default function AdminShell({
               const msgId = String(rec.id ?? "");
               if (msgId && alertedRef.current.has(msgId)) return;
               if (msgId) alertedRef.current.add(msgId);
+              setAdminAlertStatus({ lastEventAt: new Date().toISOString() });
               // Badge moves instantly, even minimized/on another section.
               // If this exact chat is open, InboxShell's read-clear event
               // and the exact reconcile below settle it back down.
@@ -300,8 +310,14 @@ export default function AdminShell({
               // Already looking at this chat? No alert needed.
               const here = (window as { __pvAdminOpenPlayerId?: string | null }).__pvAdminOpenPlayerId
                 ?? new URLSearchParams(window.location.search).get("player");
-              if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === playerId })) return;
+              if (!shouldAlert({ hidden: document.hidden, focused: document.hasFocus(), viewingThatChat: here === playerId })) {
+                setAdminAlertStatus({
+                  lastSilentReason: "That exact chat was open in front of you",
+                });
+                return;
+              }
               playNotifySound();
+              setAdminAlertStatus({ lastAlertAt: new Date().toISOString(), lastSilentReason: null });
               void refreshNotifications();
               if ("Notification" in window && Notification.permission === "granted") {
                 const body = messagePreviewText(rec) ?? "New message from a player";
@@ -340,6 +356,12 @@ export default function AdminShell({
             },
           )
           .subscribe((status: string) => {
+            setAdminAlertStatus({
+              channel:
+                status === "SUBSCRIBED"
+                  ? "subscribed"
+                  : status.toLowerCase().replaceAll("_", " "),
+            });
             // A silently dead channel = admin hears nothing
             // (2026-12-28). Reconnect instead of staying deaf;
             // the unread poll fallback covers the gap.

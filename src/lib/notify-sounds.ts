@@ -75,6 +75,11 @@ export function installNotifyAudioUnlock() {
   };
 }
 
+export function notifyAudioState(): string {
+  if (!ctx) return "not started — click anywhere once";
+  return ctx.state; // running | suspended | closed
+}
+
 export function playNotifySound(id?: string, retried = false) {
   const choice = id ?? getNotifySound();
   if (choice === "off") return;

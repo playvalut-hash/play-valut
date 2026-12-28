@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   NOTIFY_SOUNDS,
   getNotifySound,
+  notifyAudioState,
   playNotifySound,
   setNotifySound,
+  unlockNotifyAudio,
 } from "@/lib/notify-sounds";
+import {
+  getAdminAlertStatus,
+  subscribeAdminAlertStatus,
+} from "@/lib/admin-alert-status";
 import {
   desktopAlertsState,
   disableDesktopAlerts,
@@ -38,6 +44,50 @@ export default function SettingsMenu() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [alerts, setAlerts] = useState(() => desktopAlertsState());
   const [alertsBusy, setAlertsBusy] = useState(false);
+  const [messageSound, setMessageSound] = useState(() => getNotifySound());
+  const [testNote, setTestNote] = useState<string | null>(null);
+  const alertStatus = useSyncExternalStore(
+    subscribeAdminAlertStatus,
+    getAdminAlertStatus,
+    getAdminAlertStatus,
+  );
+
+  async function onTestNotification() {
+    setTestNote(null);
+    if (!("Notification" in window)) {
+      setTestNote("Desktop notifications are not supported in this browser.");
+      return;
+    }
+    if (Notification.permission !== "granted") {
+      const state = await enableDesktopAlerts();
+      setAlerts(state);
+      if (!state.on) {
+        setTestNote(state.error ?? "Permission was not given.");
+        return;
+      }
+    } else if (!alerts.on) {
+      setTestNote("Desktop alerts toggle is Off — turn it On first.");
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration("/");
+      if (reg) {
+        await reg.showNotification("PlayVault — test notification", {
+          body: "Desktop alerts are working on this device.",
+          tag: "pv-test",
+          icon: "/icons/icon-192.png",
+        });
+      } else {
+        new Notification("PlayVault — test notification", {
+          body: "Desktop alerts are working on this device.",
+          icon: "/icons/icon-192.png",
+        });
+      }
+      setTestNote("Test notification sent — check your screen corner.");
+    } catch {
+      setTestNote("The browser refused the notification. Check site settings.");
+    }
+  }
 
   async function onToggleAlerts(next: boolean) {
     if (!next) {
@@ -107,7 +157,7 @@ export default function SettingsMenu() {
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-text-primary">
             Settings
           </h3>
-          {soundSelect("Message sound", getNotifySound(), setNotifySound)}
+          {soundSelect("Message sound", messageSound, (v) => { setMessageSound(v); setNotifySound(v); })}
           {soundSelect("Deposit sound", depositSound, (v) => {
             setDepositSound(v);
             try {
@@ -130,6 +180,80 @@ export default function SettingsMenu() {
               {alerts.error}
             </p>
           )}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                unlockNotifyAudio();
+                playNotifySound(messageSound);
+                setTestNote(
+                  messageSound === "off"
+                    ? "Message sound is Off — pick a sound above."
+                    : "Test sound played.",
+                );
+              }}
+              className="admin-focus flex-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-semibold text-text-primary hover:text-gold"
+            >
+              Test sound
+            </button>
+            <button
+              type="button"
+              onClick={() => void onTestNotification()}
+              className="admin-focus flex-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-semibold text-text-primary hover:text-gold"
+            >
+              Test notification
+            </button>
+          </div>
+          {testNote && (
+            <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
+              {testNote}
+            </p>
+          )}
+          <dl className="mt-3 space-y-1 border-t border-surface-border pt-2 text-[11px] leading-relaxed text-text-muted">
+            <div className="flex justify-between gap-2">
+              <dt>Permission</dt>
+              <dd className="font-semibold text-text-secondary">
+                {"Notification" in window ? Notification.permission : "unsupported"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Desktop toggle</dt>
+              <dd className="font-semibold text-text-secondary">{alerts.on ? "On" : "Off"}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Message sound</dt>
+              <dd className="font-semibold text-text-secondary">
+                {NOTIFY_SOUNDS.find((s) => s.id === messageSound)?.label ?? messageSound}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Audio</dt>
+              <dd className="font-semibold text-text-secondary">{notifyAudioState()}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Realtime channel</dt>
+              <dd className="font-semibold text-text-secondary">{alertStatus.channel}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Last player message</dt>
+              <dd className="font-semibold text-text-secondary">
+                {alertStatus.lastEventAt
+                  ? new Date(alertStatus.lastEventAt).toLocaleTimeString()
+                  : "none yet"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Last alert</dt>
+              <dd className="font-semibold text-text-secondary">
+                {alertStatus.lastAlertAt
+                  ? new Date(alertStatus.lastAlertAt).toLocaleTimeString()
+                  : "none yet"}
+              </dd>
+            </div>
+            {alertStatus.lastSilentReason && (
+              <p>Last message stayed silent: {alertStatus.lastSilentReason}.</p>
+            )}
+          </dl>
           <p className="mt-3 text-[11px] leading-relaxed text-text-muted">
             Tip: press Ctrl+K anywhere to jump to a player&apos;s chat.
           </p>

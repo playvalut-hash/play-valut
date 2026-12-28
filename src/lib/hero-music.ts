@@ -7,8 +7,8 @@
  * All 5 tracks are original loops generated live with WebAudio —
  * chord pads, a bass line, a soft plucked melody and light hats,
  * scheduled bar by bar. No audio files (speed), no copyrighted
- * game music. Volume is deliberately low: lobby background, not
- * a concert.
+ * game music. Volume is admin/player controlled (0-100 slider,
+ * default 70 — the old fixed 0.14 gain was far too quiet).
  *
  * Browsers block audio before a user tap, so callers start the
  * music from a tap (speaker unmute / admin preview) or arm it on
@@ -149,6 +149,28 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let currentTrackId: string | null = null;
 let step = 0; // global 16th-note step counter
 let nextStepTime = 0;
+let volumePercent = 70;
+
+/** Slider percent (0-100) -> master gain. Perceptual curve so the
+ *  low half of the slider still moves audibly; 70 lands ~0.53,
+ *  about 4x the old fixed 0.14. Compressor catches peaks. */
+export function heroVolumeToGain(percent: number): number {
+  const p = Math.min(100, Math.max(0, percent)) / 100;
+  return Math.pow(p, 1.5) * 0.9;
+}
+
+/** Set music volume live (admin preview + player slider). Safe
+ *  before the context exists — applied when it is created. */
+export function setHeroMusicVolume(percent: number) {
+  volumePercent = Math.min(100, Math.max(0, Math.round(percent)));
+  if (ctx && master) {
+    master.gain.setTargetAtTime(
+      heroVolumeToGain(volumePercent),
+      ctx.currentTime,
+      0.05,
+    );
+  }
+}
 
 function ensureContext(): AudioContext | null {
   try {
@@ -158,7 +180,7 @@ function ensureContext(): AudioContext | null {
       comp.threshold.value = -24;
       comp.connect(ctx.destination);
       master = ctx.createGain();
-      master.gain.value = 0.14; // low lobby volume
+      master.gain.value = heroVolumeToGain(volumePercent);
       // Gentle lowpass keeps generated tones warm, never harsh.
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
@@ -250,7 +272,8 @@ function scheduler(track: HeroTrack) {
 /** Start (or switch to) a looping background-music track. Safe to
  *  call repeatedly; same track keeps playing. Returns false when
  *  audio is unavailable/blocked so callers stay honest. */
-export function startHeroMusic(id: string): boolean {
+export function startHeroMusic(id: string, volume?: number): boolean {
+  if (typeof volume === "number") setHeroMusicVolume(volume);
   const trackId = resolveHeroTrackId(id);
   if (!trackId) return false;
   const audio = ensureContext();
