@@ -31,6 +31,10 @@ import {
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
 import { bubbleColor } from "@/lib/bubble-colors";
+import {
+  ScrollToBottomButton,
+  useChatScrollBottom,
+} from "@/components/chat-scroll-bottom";
 import { useShortcutMap } from "./use-shortcut-map";
 import ScreenshotViewer from "./screenshot-viewer";
 import {
@@ -624,7 +628,21 @@ export default function ThreadView({
   const [gamesOpen, setGamesOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [viewer, setViewer] = useState<{ src: string; caption: string | null } | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // WhatsApp-style scroll: opens at the bottom, down-arrow only when
+  // scrolled up, player messages badge on the arrow instead of
+  // yanking the agent down (2026-12-27).
+  const {
+    scrollRef,
+    away: chatAway,
+    unread: chatUnread,
+    onScroll: onChatScroll,
+    scrollToBottom: scrollChatToBottom,
+  } = useChatScrollBottom({
+    resetKey: player.id,
+    lastMessageId: thread[thread.length - 1]?.id,
+    messageCount: thread.length,
+    lastMessageOwn: thread[thread.length - 1]?.sender === "admin",
+  });
   const [chatSearch, setChatSearch] = useState("");
   const [searchIdx, setSearchIdx] = useState(0);
   const searchMatches = chatSearch.trim()
@@ -656,7 +674,6 @@ export default function ThreadView({
     };
     window.addEventListener("pv:jump-account", onJump);
     return () => window.removeEventListener("pv:jump-account", onJump);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread]);
   // Older-history paging (audit M3): the button shows while a full
   // window is on screen and the server has not said "no more".
@@ -718,14 +735,9 @@ export default function ThreadView({
     [],
   );
 
-  // Scroll to bottom only when the NEWEST message changes (or the
-  // player switches) — not on every poll refresh, so reading older
-  // history no longer gets yanked to the bottom every 10 s.
-  const lastMessageId = thread[thread.length - 1]?.id;
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [lastMessageId, player.id]);
+  // Newest-message scrolling lives in useChatScrollBottom above:
+  // bottom on open/player switch, own sends scroll, player messages
+  // while scrolled up badge on the arrow instead of yanking down.
 
   // After prepending older pages, keep the view stable instead of
   // jumping: the height was captured in loadOlder before the state
@@ -737,7 +749,7 @@ export default function ThreadView({
       el.scrollTop = pending.prevTop + (el.scrollHeight - pending.prevHeight);
       restoreRef.current = null;
     }
-  }, [thread]);
+  }, [thread, scrollRef]);
 
   async function loadOlder() {
     const oldest = thread[0];
@@ -1179,8 +1191,10 @@ export default function ThreadView({
       </div>
 
       {/* Messages */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
+        onScroll={onChatScroll}
         aria-live="polite"
         className="admin-chat-scroll min-h-0 flex-1 overflow-y-auto bg-near-black px-4 py-3 md:px-6"
       >
@@ -1220,6 +1234,12 @@ export default function ThreadView({
             </div>
           ))
         )}
+      </div>
+      <ScrollToBottomButton
+        away={chatAway}
+        unread={chatUnread}
+        onClick={() => scrollChatToBottom(true)}
+      />
       </div>
 
       {/* Player typing indicator */}

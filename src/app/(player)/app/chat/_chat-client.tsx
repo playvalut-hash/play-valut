@@ -22,6 +22,10 @@ import {
 import { validateDepositAmount } from "@/lib/utils";
 import { bubbleColor } from "@/lib/bubble-colors";
 import { useBubbleColor } from "@/lib/use-bubble-color";
+import {
+  ScrollToBottomButton,
+  useChatScrollBottom,
+} from "@/components/chat-scroll-bottom";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import {
   chatPick,
@@ -1141,7 +1145,6 @@ export default function ChatClient({
   const [olderExhausted, setOlderExhausted] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const hasOlderRef = useRef(false);
-  const threadScrollRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<{ prevHeight: number; prevTop: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState("");
@@ -1168,6 +1171,23 @@ export default function ChatClient({
   );
   // Own sends + server thread, in order. Everything below renders this.
   const visibleMessages = [...messages, ...echoes];
+  // WhatsApp-style scroll: opens at the bottom, down-arrow only when
+  // scrolled up, incoming messages badge on the arrow instead of
+  // yanking the view down (2026-12-27).
+  const {
+    scrollRef: threadScrollRef,
+    away: chatAway,
+    unread: chatUnread,
+    onScroll: onChatScroll,
+    scrollToBottom: scrollChatToBottom,
+    awayRef: chatAwayRef,
+  } = useChatScrollBottom({
+    resetKey: playerId,
+    lastMessageId: visibleMessages[visibleMessages.length - 1]?.id,
+    messageCount: visibleMessages.length,
+    lastMessageOwn:
+      visibleMessages[visibleMessages.length - 1]?.sender === "player",
+  });
 
   // Landed here from a promotion push/email (?promo=ID): mark opened
   // once, then clean the URL so a refresh does not re-mark.
@@ -1446,10 +1466,14 @@ export default function ChatClient({
     });
   }, []);
 
-  const lastMessageId = visibleMessages[visibleMessages.length - 1]?.id;
+  // Typing dots follow the newest message only while the reader is
+  // already at the bottom; scrolled up, the arrow badge does the job.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [lastMessageId, agentTyping, awaitingReply, preparing]);
+    if (!chatAwayRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentTyping, awaitingReply, preparing]);
 
   // After prepending older pages, keep the view stable: the height was
   // captured in loadOlder before the state change, so shift scrollTop
@@ -1461,7 +1485,7 @@ export default function ChatClient({
       el.scrollTop = pending.prevTop + (el.scrollHeight - pending.prevHeight);
       restoreRef.current = null;
     }
-  }, [messages]);
+  }, [messages, threadScrollRef]);
 
   async function loadOlder() {
     const oldest = messagesRef.current[0];
@@ -1576,9 +1600,11 @@ export default function ChatClient({
       if (nextH === lastH) return;
       lastH = nextH;
       setChatRootH(nextH);
-      // Keep the newest message in view as the keyboard opens.
+      // Keep the newest message in view as the keyboard opens —
+      // unless the reader is up in older history.
       const thread = threadScrollRef.current;
-      if (thread) thread.scrollTop = thread.scrollHeight;
+      if (thread && !chatAwayRef.current)
+        thread.scrollTop = thread.scrollHeight;
     };
     update();
     // The guest banner and offers ticker can appear above the chat after
@@ -1601,13 +1627,15 @@ export default function ChatClient({
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", update);
     };
-  }, []);
+  }, [chatAwayRef, threadScrollRef]);
 
   // The first measured height lands after mount: jump to the newest
   // message then, so the thread always opens at the bottom.
   useEffect(() => {
     const thread = threadScrollRef.current;
-    if (chatRootH && thread) thread.scrollTop = thread.scrollHeight;
+    if (chatRootH && thread && !chatAwayRef.current)
+      thread.scrollTop = thread.scrollHeight;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatRootH, emojiOpen]);
 
   // Auto-growing composer (Build 59): grows with the text up to a cap,
@@ -1833,8 +1861,10 @@ export default function ChatClient({
       </header>
 
       {/* Thread */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={threadScrollRef}
+        onScroll={onChatScroll}
         aria-live="polite"
         className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-near-black/60 px-3 py-4 md:px-6"
       >
@@ -1926,6 +1956,12 @@ export default function ChatClient({
           </div>
         ) : null}
         <div ref={bottomRef} />
+      </div>
+      <ScrollToBottomButton
+        away={chatAway}
+        unread={chatUnread}
+        onClick={() => scrollChatToBottom(true)}
+      />
       </div>
 
       {error ? (
@@ -2026,7 +2062,8 @@ export default function ChatClient({
             onFocus={() => {
               window.setTimeout(() => {
                 const thread = threadScrollRef.current;
-                if (thread) thread.scrollTop = thread.scrollHeight;
+                if (thread && !chatAwayRef.current)
+                  thread.scrollTop = thread.scrollHeight;
                 composerRef.current?.scrollIntoView({ block: "nearest" });
               }, 300);
             }}

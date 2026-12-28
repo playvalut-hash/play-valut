@@ -312,9 +312,16 @@ export function TopBar({
   );
   const chip =
     "hidden h-10 items-center gap-2 rounded-full border border-line bg-black/15 px-3.5 text-[13px] font-semibold text-text-secondary";
+  // Fixed, not sticky (2026-12-27): on phones the sticky header
+  // scrolled away with the page, so the PlayVault logo vanished.
+  // Fixed + an in-flow spacer of the same height keeps the header
+  // pinned on every screen size with no content jump. On the phone
+  // chat screen both hide (chat has its own header); desktop chat
+  // keeps the bar, so the spacer shows there too.
   return (
+    <>
     <header
-      className={`pv-bar sticky top-[env(safe-area-inset-top)] z-40 h-14 shrink-0 items-center gap-2 border-b border-line px-3 md:flex md:h-16 md:gap-3 md:px-5 ${
+      className={`pv-bar fixed inset-x-0 top-[env(safe-area-inset-top)] z-40 h-14 shrink-0 items-center gap-2 border-b border-line px-3 md:flex md:h-16 md:gap-3 md:px-5 ${
         pathname === "/app/chat" ? "hidden" : "flex"
       }`}
     >
@@ -406,6 +413,13 @@ export function TopBar({
         </Link>
       </div>
     </header>
+    <div
+      aria-hidden
+      className={`h-14 shrink-0 md:h-16 ${
+        pathname === "/app/chat" ? "hidden md:block" : "block"
+      }`}
+    />
+    </>
   );
 }
 
