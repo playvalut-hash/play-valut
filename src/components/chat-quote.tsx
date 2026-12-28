@@ -116,7 +116,7 @@ export function QuoteReplyWrap({
   return (
     <div
       ref={rootRef}
-      className="group/quote relative touch-pan-y"
+      className={`group/quote relative flex touch-pan-y items-center gap-1.5 ${align === "end" ? "justify-end" : "justify-start"}`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button,a,input,textarea,select")) {
           return;
@@ -162,6 +162,7 @@ export function QuoteReplyWrap({
         if (firedRef.current) e.preventDefault();
       }}
     >
+      <div className="min-w-0 max-w-[calc(100%-4.75rem)]">
       {children}
       {badge.length > 0 ? (
         <div
@@ -184,6 +185,7 @@ export function QuoteReplyWrap({
           </button>
         </div>
       ) : null}
+      </div>
       {pickerOpen && onReact ? (
         <div
           role="group"
@@ -212,8 +214,8 @@ export function QuoteReplyWrap({
         </div>
       ) : null}
       <div
-        className={`absolute top-1/2 z-10 flex -translate-y-1/2 gap-1 ${
-          align === "end" ? "left-0" : "right-0"
+        className={`z-10 flex shrink-0 gap-1 ${
+          align === "end" ? "order-first" : "order-last"
         }`}
       >
         {onReact ? (
@@ -222,7 +224,7 @@ export function QuoteReplyWrap({
             onClick={() => setPickerOpen((open) => !open)}
             aria-label="React to this message"
             title="React"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-0 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 group-hover/quote:opacity-100"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-70 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 lg:opacity-0 lg:group-hover/quote:opacity-100"
           >
             <SmileyIcon className="h-4 w-4" />
           </button>
@@ -233,7 +235,7 @@ export function QuoteReplyWrap({
             onClick={onReply}
             aria-label="Reply to this message"
             title="Reply"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-0 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 group-hover/quote:opacity-100"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-70 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 lg:opacity-0 lg:group-hover/quote:opacity-100"
           >
             <ReplyArrowIcon className="h-4 w-4" />
           </button>

@@ -1106,7 +1106,7 @@ function MessageView({
         {mine ? "You" : "Support"}
       </p>
       <div
-        className={`max-w-[min(82%,680px)] rounded-2xl px-[13px] py-[9px] text-[14.5px] leading-[1.45] shadow-sm shadow-black/20 ${
+        className={`max-w-[340px] rounded-2xl px-[13px] py-[9px] text-[14.5px] leading-[1.45] shadow-sm shadow-black/20 ${
           mine
             ? "rounded-br-[5px] font-semibold"
             : "rounded-bl-[5px] border border-line bg-card-2 text-ink"
