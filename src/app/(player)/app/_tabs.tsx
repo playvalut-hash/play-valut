@@ -113,7 +113,8 @@ function useUpdatesCount(playerId: string | null, pathname: string): number {
   useEffect(() => {
     if (!playerId) return;
     let on = true;
-    void (async () => {
+    const idle = window.setTimeout(() => {
+      void (async () => {
       try {
         const supabase = createClient();
         const { data: me, error } = await supabase
@@ -141,12 +142,14 @@ function useUpdatesCount(playerId: string | null, pathname: string): number {
             .limit(10),
         ]);
         if (on) setCount((d.data?.length ?? 0) + (a.data?.length ?? 0));
-      } catch {
-        // No badge is better than a broken bar.
-      }
-    })();
+        } catch {
+          // No badge is better than a broken bar.
+        }
+      })();
+    }, 1200);
     return () => {
       on = false;
+      window.clearTimeout(idle);
     };
   }, [playerId, onMenu]);
   return count;

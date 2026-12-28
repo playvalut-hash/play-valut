@@ -5,7 +5,27 @@ import { FALLBACK_BRANDING, type Branding } from "./_branding";
  * SERVER-ONLY: fetches the single branding row (id = 1).
  * Must never be imported from a client component (uses next/headers).
  */
+let brandingCache: { at: number; value: Branding } | null = null;
+let brandingInFlight: Promise<Branding> | null = null;
+const BRANDING_TTL_MS = 10_000;
+
 export async function getBranding(): Promise<Branding> {
+  if (brandingCache && performance.now() - brandingCache.at < BRANDING_TTL_MS) {
+    return brandingCache.value;
+  }
+  if (brandingInFlight) return brandingInFlight;
+  brandingInFlight = fetchBranding()
+    .then((value) => {
+      brandingCache = { at: performance.now(), value };
+      return value;
+    })
+    .finally(() => {
+      brandingInFlight = null;
+    });
+  return brandingInFlight;
+}
+
+async function fetchBranding(): Promise<Branding> {
   try {
     const supabase = await createClient();
     // email_signup_enabled arrives with migration 0041,

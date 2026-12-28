@@ -21,6 +21,8 @@ const bricolage = localFont({
   ],
   variable: "--font-bricolage",
   display: "swap",
+  // Headings only: do not compete with first paint on mobile.
+  preload: false,
 });
 
 const manrope = localFont({
@@ -42,6 +44,7 @@ const jetbrains = localFont({
   ],
   variable: "--font-jetbrains",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

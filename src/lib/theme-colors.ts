@@ -36,12 +36,11 @@ export const THEME_COLORS: readonly ThemeColor[] = [
   { id: "rose", label: "Rose", main: "#be123c", light: "#fb7185", ink: "#ffffff" },
   { id: "orange", label: "Orange", main: "#c2410c", light: "#fb923c", ink: "#ffffff" },
   { id: "slate", label: "Slate", main: "#475569", light: "#cbd5e1", ink: "#ffffff" },
-  // Premium dark green (user, 2026-12-27, reference sidebar): deep
-  // forest surfaces (#062B20 / #083829 / #0B3D2E) with a muted
-  // emerald accent — matte and luxurious, no neon. Unlike the
-  // accent-only options above, Forest also recolours the surface
-  // tokens (see FOREST_SURFACE_VARS) on both sides. The chat bubble
-  // colour stays independent, as with every theme.
+  // Emerald accent (user, 2026-12-27): green accent #35B779 on the
+  // previous navy surfaces. The all-green surfaces read as
+  // green-on-green and were reverted the same day; like every
+  // option here, Forest/Green now change the accent only. The chat
+  // bubble colour stays independent.
   {
     id: "forest",
     label: "Forest",
@@ -53,11 +52,11 @@ export const THEME_COLORS: readonly ThemeColor[] = [
 ] as const;
 
 /**
- * Surface tokens (backgrounds, panels, lines, text). Accent-only
- * themes keep the default navy surfaces; Forest swaps in the deep
- * green palette with translucent emerald panels. Every theme
- * returns the full set so switching away from Forest resets the
- * surfaces instead of leaving green behind.
+ * Surface tokens (backgrounds, panels, lines, text): the previous
+ * navy balance for EVERY theme. Green/Forest change the accent
+ * only (2026-12-27 revert: green surfaces on green background
+ * looked wrong). Every theme returns the full set so a browser
+ * that cached the old green surfaces resets to navy on next paint.
  */
 export const DEFAULT_SURFACE_VARS: Record<string, string> = {
   "--color-bg": "#0c1424",
@@ -82,29 +81,6 @@ export const DEFAULT_SURFACE_VARS: Record<string, string> = {
   "--pv-body-gradient": "none",
 };
 
-export const FOREST_SURFACE_VARS: Record<string, string> = {
-  "--color-bg": "#062b20",
-  "--color-bg-2": "#083829",
-  "--color-card": "rgba(11, 61, 46, 0.78)",
-  "--color-card-2": "#0c4534",
-  "--color-line": "rgba(53, 183, 121, 0.16)",
-  "--color-line-2": "rgba(53, 183, 121, 0.3)",
-  "--color-ink": "#eef7f1",
-  "--color-ink-2": "#b7d3c2",
-  "--color-ink-3": "#8fb3a0",
-  "--color-chip": "rgba(11, 61, 46, 0.85)",
-  "--color-navy": "#062b20",
-  "--color-near-black": "#041f17",
-  "--color-text-primary": "#eef7f1",
-  "--color-text-secondary": "#b7d3c2",
-  "--color-text-muted": "#8fb3a0",
-  "--color-surface-card": "rgba(11, 61, 46, 0.78)",
-  "--color-surface-elevated": "#0e4b39",
-  "--color-surface-border": "rgba(53, 183, 121, 0.16)",
-  "--color-surface-input": "rgba(6, 43, 32, 0.85)",
-  "--pv-body-gradient":
-    "radial-gradient(1100px 620px at 18% -8%, rgba(53, 183, 121, 0.16), transparent 60%), linear-gradient(165deg, #0b3d2e 0%, #062b20 52%, #041f17 100%)",
-};
 
 export const DEFAULT_THEME_COLOR = "forest";
 
@@ -127,9 +103,7 @@ export function themeColor(value: unknown): ThemeColor {
 export function themeCssVars(value: unknown): Record<string, string> {
   const c = themeColor(value);
   return {
-    ...((c.id === "forest" || c.id === "green")
-      ? FOREST_SURFACE_VARS
-      : DEFAULT_SURFACE_VARS),
+    ...DEFAULT_SURFACE_VARS,
     "--color-gold": c.main,
     "--color-gold-2": c.light,
     "--color-gold-light": c.light,

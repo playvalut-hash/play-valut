@@ -44,8 +44,12 @@ export default function ThemeSync() {
       );
     }
 
-    void refresh();
-    const onFocus = () => void refresh();
+    // Deferred: the cached colour already painted; the confirm
+    // query + realtime socket must not compete with first load.
+    const idle = window.setTimeout(() => void refresh(), 1500);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
 
@@ -65,6 +69,7 @@ export default function ThemeSync() {
 
     return () => {
       alive = false;
+      window.clearTimeout(idle);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
       void supabase.removeChannel(channel);

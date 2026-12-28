@@ -157,12 +157,12 @@ export default function GameGrid({
           fetchPriority="high"
           className="absolute bottom-0 right-0 h-[155%] w-full object-cover object-[62%_100%] sm:h-full sm:w-3/4 sm:object-[50%_72%]"
         />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,#062b20_12%,rgba(6,43,32,0.82)_45%,rgba(6,43,32,0.1)_100%)] sm:bg-[linear-gradient(90deg,#062b20_28%,rgba(6,43,32,0.75)_52%,rgba(6,43,32,0)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#0b0e14_12%,rgba(11,14,20,0.82)_45%,rgba(11,14,20,0.1)_100%)] sm:bg-[linear-gradient(90deg,#0b0e14_28%,rgba(11,14,20,0.75)_52%,rgba(11,14,20,0)_100%)]" />
         <div className="relative max-w-[17rem] px-5 py-6 sm:max-w-sm sm:px-8 sm:py-9">
           <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-[32px]">
             Welcome to {branding.brand_name}
           </h1>
-          <p className="mt-1.5 text-sm text-[#cfe6d9]">
+          <p className="mt-1.5 text-sm text-text-secondary">
             {hasAccount
               ? "Your game logins are ready to play."
               : "Get your game login from live support."}

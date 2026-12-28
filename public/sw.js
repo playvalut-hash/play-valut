@@ -1,15 +1,62 @@
-/* PlayVault service worker (2026-12-26).
- * Push notifications + click-to-chat only. Deliberately NO fetch
- * caching: the app is live chat/deposits and must never serve stale
- * pages; installability comes from the manifest + this worker.
+/* PlayVault service worker.
+ * Push notifications + click-to-chat, plus a static-asset cache
+ * (2026-12-27 speed fix: the installed app re-downloaded every JS
+ * chunk and image on every open and felt hung on mobile).
+ * ONLY immutable build assets (/_next/static/*, content-hashed by
+ * Next) and public images/icons are cached. HTML, RSC, API and
+ * auth responses are NEVER cached: chat/deposits must stay live.
  */
+const STATIC_CACHE = "pv-static-v1";
+const IMAGE_CACHE = "pv-images-v1";
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  const isStatic = url.pathname.startsWith("/_next/static/");
+  const isImage =
+    url.pathname.startsWith("/icons/") ||
+    /^\/login-bg-\d+\.webp$/.test(url.pathname);
+  if (!isStatic && !isImage) return; // network, untouched
+  event.respondWith(
+    caches.open(isStatic ? STATIC_CACHE : IMAGE_CACHE).then(async (cache) => {
+      const hit = await cache.match(req);
+      if (hit) {
+        // Refresh images in the background; hashed static never changes.
+        if (isImage) {
+          fetch(req)
+            .then((res) => {
+              if (res.ok) cache.put(req, res.clone());
+            })
+            .catch(function () {});
+        }
+        return hit;
+      }
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }),
+  );
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== STATIC_CACHE && k !== IMAGE_CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener("push", (event) => {

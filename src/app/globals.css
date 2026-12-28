@@ -2,17 +2,17 @@
 
 @theme {
   /* ── Skeleton v2 design tokens (EXACT match) ──
-     Defaults are the Forest palette so the very first paint is green;
+     Previous navy surfaces + emerald accent on first paint;
      ThemeSync then applies whatever the admin picked in Branding. */
-  --color-bg: #062b20;
-  --color-bg-2: #083829;
-  --color-card: rgba(11, 61, 46, 0.78);
-  --color-card-2: #0c4534;
-  --color-line: rgba(53, 183, 121, 0.16);
-  --color-line-2: rgba(53, 183, 121, 0.3);
-  --color-ink: #eef7f1;
-  --color-ink-2: #b7d3c2;
-  --color-ink-3: #8fb3a0;
+  --color-bg: #0c1424;
+  --color-bg-2: #111a2e;
+  --color-card: #151a26;
+  --color-card-2: #1b2231;
+  --color-line: #232c3e;
+  --color-line-2: #303c54;
+  --color-ink: #eef2f7;
+  --color-ink-2: #a7b2c3;
+  --color-ink-3: #6d7a8f;
   --color-gold: #35b779;
   --color-gold-2: #35b779;
   --color-gold-ink: #041f17;
@@ -23,25 +23,25 @@
   --color-red-bg: rgba(255, 107, 94, 0.13);
   --color-amber: #f5b942;
   --color-amber-bg: rgba(245, 185, 66, 0.14);
-  --color-chip: rgba(11, 61, 46, 0.85);
+  --color-chip: #1c2434;
 
   /* ── Legacy aliases (map to skeleton tokens) ── */
-  --color-navy: #062b20;
-  --color-near-black: #041f17;
+  --color-navy: #0b0e14;
+  --color-near-black: #04060a;
   --color-gold-light: var(--color-gold-2);
   --color-success: #10b981;
   --color-danger: #ff6b5e;
   --color-teal: #2bb3a3;
 
-  --color-text-primary: #eef7f1;
-  --color-text-secondary: #b7d3c2;
-  --color-text-muted: #8fb3a0;
+  --color-text-primary: #eef2f7;
+  --color-text-secondary: #a7b2c3;
+  --color-text-muted: #6d7a8f;
   --color-text-ongold: var(--color-gold-ink);
 
-  --color-surface-card: rgba(11, 61, 46, 0.78);
-  --color-surface-elevated: #0e4b39;
-  --color-surface-border: rgba(53, 183, 121, 0.16);
-  --color-surface-input: rgba(6, 43, 32, 0.85);
+  --color-surface-card: #151a26;
+  --color-surface-elevated: #1b2231;
+  --color-surface-border: #232c3e;
+  --color-surface-input: #151a26;
 
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-manrope), sans-serif;
@@ -57,7 +57,8 @@ body {
   margin: 0;
   background-color: var(--color-near-black);
   background-image: var(--pv-body-gradient, none);
-  background-attachment: fixed;
+  /* No background-attachment:fixed — it forces a full repaint on
+     every mobile scroll frame and made the installed app hang. */
   font-family: var(--font-sans);
   font-size: 15.5px;
   overscroll-behavior-y: none;
@@ -267,8 +268,7 @@ h3,
 /* ── Matte green chrome (2026-12-27) ───────────────────────────────────
    Shared look for sidebars, bars, tiles and buttons on both apps. It is
    built from the theme tokens, so another Branding colour still works. */
-.pv-side,
-html[data-theme="forest"] aside {
+.pv-side {
   background-image: linear-gradient(
     175deg,
     var(--color-bg-2) 0%,
@@ -276,15 +276,6 @@ html[data-theme="forest"] aside {
     var(--color-near-black) 100%
   );
   box-shadow: 10px 0 30px rgba(0, 0, 0, 0.22);
-}
-html[data-theme="forest"] .pv-side,
-html:not([data-theme]) .pv-side {
-  background-image: linear-gradient(
-    175deg,
-    #0b3d2e 0%,
-    #083829 45%,
-    #062b20 100%
-  );
 }
 .pv-bar {
   background-color: var(--color-bg);

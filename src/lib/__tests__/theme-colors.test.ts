@@ -41,17 +41,19 @@ describe("site theme colours", () => {
     }
   });
 
-  it("forest is the premium dark green theme with exact palette", () => {
+  it("forest/green are emerald accents on the previous navy surfaces", () => {
     expect(isThemeColorId("forest")).toBe(true);
+    for (const id of ["forest", "green"]) {
+      const vars = themeCssVars(id);
+      // Green-on-green surfaces reverted 2026-12-27: navy stays.
+      expect(vars["--color-bg"]).toBe("#0c1424");
+      expect(vars["--color-navy"]).toBe("#0b0e14");
+      expect(vars["--color-card"]).toBe("#151a26");
+      expect(vars["--pv-body-gradient"]).toBe("none");
+    }
     const vars = themeCssVars("forest");
-    // Exact colours: main #062B20, secondary #0B3D2E, accent #35B779.
-    expect(vars["--color-bg"]).toBe("#062b20");
-    expect(vars["--color-navy"]).toBe("#062b20");
-    expect(vars["--color-card"]).toContain("11, 61, 46"); // #0B3D2E
-    expect(vars["--color-surface-card"]).toContain("11, 61, 46");
     expect(vars["--color-gold"]).toBe("#35b779");
     expect(vars["--color-gold-2"]).toBe("#35b779");
-    expect(vars["--pv-body-gradient"]).toContain("#0b3d2e");
     // Bubble colour is independent: no bubble vars in theme output.
     expect(Object.keys(vars).some((k) => k.includes("bubble"))).toBe(false);
   });

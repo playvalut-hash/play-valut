@@ -80,7 +80,7 @@ export default function TickerSync({
     void setup();
 
     const poll = setInterval(() => {
-      void refetch();
+      if (document.visibilityState === "visible") void refetch();
     }, 30000);
     const sweep = setInterval(() => {
       const cur = getTickerSnapshot();
