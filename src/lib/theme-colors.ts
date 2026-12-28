@@ -53,7 +53,10 @@ export const THEME_COLORS: readonly ThemeColor[] = [
 
 /**
  * Surface tokens (backgrounds, panels, lines, text): the previous
- * navy balance for EVERY theme. Green/Forest change the accent
+ * navy balance for EVERY theme. Text tokens are the bold-white
+ * format (2026-12-28) and MUST stay in sync with globals.css —
+ * these vars override globals at paint, so dim values here would
+ * silently undo the bright text. Green/Forest change the accent
  * only (2026-12-27 revert: green surfaces on green background
  * looked wrong). Every theme returns the full set so a browser
  * that cached the old green surfaces resets to navy on next paint.
@@ -65,15 +68,15 @@ export const DEFAULT_SURFACE_VARS: Record<string, string> = {
   "--color-card-2": "#1b2231",
   "--color-line": "#232c3e",
   "--color-line-2": "#303c54",
-  "--color-ink": "#eef2f7",
-  "--color-ink-2": "#a7b2c3",
-  "--color-ink-3": "#6d7a8f",
+  "--color-ink": "#ffffff",
+  "--color-ink-2": "#e9f1fb",
+  "--color-ink-3": "#c9d8ec",
   "--color-chip": "#1c2434",
   "--color-navy": "#0b0e14",
   "--color-near-black": "#04060a",
-  "--color-text-primary": "#eef2f7",
-  "--color-text-secondary": "#a7b2c3",
-  "--color-text-muted": "#6d7a8f",
+  "--color-text-primary": "#ffffff",
+  "--color-text-secondary": "#e9f1fb",
+  "--color-text-muted": "#c9d8ec",
   "--color-surface-card": "#151a26",
   "--color-surface-elevated": "#1b2231",
   "--color-surface-border": "#232c3e",

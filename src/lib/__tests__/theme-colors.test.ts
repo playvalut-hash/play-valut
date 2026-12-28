@@ -65,6 +65,22 @@ describe("site theme colours", () => {
     expect(vars["--pv-body-gradient"]).toBe("none");
   });
 
+  it("text stays bold-white bright on the unchanged navy surfaces", () => {
+    for (const c of THEME_COLORS) {
+      const vars = themeCssVars(c.id);
+      // Backgrounds untouched (user correction 2026-12-28: only the
+      // text format changes, never a green background).
+      expect(vars["--color-bg"]).toBe("#0c1424");
+      expect(vars["--color-card"]).toBe("#151a26");
+      // Every text level reads clearly on bg and card.
+      for (const key of ["--color-ink", "--color-ink-2", "--color-ink-3"]) {
+        expect(contrast(vars[key], "#0c1424"), `${c.id} ${key} on bg`).toBeGreaterThanOrEqual(7);
+        expect(contrast(vars[key], "#151a26"), `${c.id} ${key} on card`).toBeGreaterThanOrEqual(7);
+      }
+      expect(vars["--color-ink"]).toBe("#ffffff");
+    }
+  });
+
   it("css vars override the whole gold token family", () => {
     const vars = themeCssVars("blue");
     expect(vars["--color-gold"]).toBe("#2563eb");

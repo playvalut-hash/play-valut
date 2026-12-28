@@ -10,9 +10,9 @@
   --color-card-2: #1b2231;
   --color-line: #232c3e;
   --color-line-2: #303c54;
-  --color-ink: #f5f9ff;
-  --color-ink-2: #c9d5e6;
-  --color-ink-3: #9db0c9;
+  --color-ink: #ffffff;
+  --color-ink-2: #e9f1fb;
+  --color-ink-3: #c9d8ec;
   --color-gold: #35b779;
   --color-gold-2: #35b779;
   --color-gold-ink: #041f17;
@@ -33,9 +33,9 @@
   --color-danger: #ff6b5e;
   --color-teal: #2bb3a3;
 
-  --color-text-primary: #f5f9ff;
-  --color-text-secondary: #c9d5e6;
-  --color-text-muted: #9db0c9;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #e9f1fb;
+  --color-text-muted: #c9d8ec;
   --color-text-ongold: var(--color-gold-ink);
 
   --color-surface-card: #151a26;
@@ -54,6 +54,15 @@
   --text-base: 1.0625rem;
   --text-base--line-height: 1.625rem;
   --font-display: var(--font-bricolage), var(--font-manrope), sans-serif;
+  /* Bold-white text format (2026-12-28, user screenshot): the whole
+     weight scale lifts one step so even font-normal/font-medium
+     utilities render strong. 800 is the heaviest loaded Manrope /
+     Bricolage weight, so bold/extrabold both land there. */
+  --font-weight-normal: 650;
+  --font-weight-medium: 700;
+  --font-weight-semibold: 800;
+  --font-weight-bold: 800;
+  --font-weight-extrabold: 800;
   --font-mono: var(--font-jetbrains), monospace;
 }
 
@@ -70,10 +79,10 @@ body {
      every mobile scroll frame and made the installed app hang. */
   font-family: var(--font-sans);
   font-size: 16px;
-  /* Bold, clean, bright everywhere (2026-12-28) — screenshot-menu
-     readability. Explicit font-normal utilities still win where a
-     screen deliberately asks for regular weight. */
-  font-weight: 600;
+  /* Bold white text everywhere (2026-12-28) — the user's
+     screenshot format. Backgrounds are untouched; only the text
+     goes pure white and strong. */
+  font-weight: 700;
   letter-spacing: 0.01em;
   overscroll-behavior-y: none;
   line-height: 1.5;
@@ -86,7 +95,14 @@ h3,
 .display {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+}
+/* Screenshot format: headings shout in bold white uppercase.
+   h3 stays sentence case (card titles, names) but equally strong. */
+h1,
+h2 {
+  text-transform: uppercase;
 }
 
 /* Base element colours live in the base layer so that Tailwind text
@@ -110,6 +126,31 @@ h3,
   }
   button {
     cursor: pointer;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  /* Labels, menus, tabs and table headers take the same bold
+     uppercase format; chat messages, paragraphs and typed input
+     keep their natural case so they stay easy to read. */
+  label,
+  nav a,
+  nav button,
+  [role="tab"],
+  th {
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  input,
+  select,
+  textarea {
+    font-weight: 700;
+  }
+  ::placeholder {
+    color: var(--color-ink-3);
+    font-weight: 650;
+    opacity: 1;
   }
   body {
     color: var(--color-ink);

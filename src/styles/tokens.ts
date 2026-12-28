@@ -22,11 +22,11 @@ export const tokens = {
 
     text: {
       /** Headings, primary content. */
-      primary: "#eef2f7",
+      primary: "#ffffff",
       /** Secondary labels, timestamps, hints. */
-      secondary: "#a7b2c3",
+      secondary: "#e9f1fb",
       /** Muted placeholders, disabled text. */
-      muted: "#6d7a8f",
+      muted: "#c9d8ec",
       /** Text on gold buttons/badges. */
       onGold: "#041f17",
     },
