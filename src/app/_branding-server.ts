@@ -48,7 +48,7 @@ export async function getBranding(): Promise<Branding> {
       // Pre-migration (0042) the retry above omits the column.
       chat_bubble_color: row.chat_bubble_color ?? "gold",
       // Pre-migration (0044) the retry above omits the column.
-      theme_color: row.theme_color ?? "gold",
+      theme_color: row.theme_color ?? "forest",
     };
   } catch {
     return FALLBACK_BRANDING;

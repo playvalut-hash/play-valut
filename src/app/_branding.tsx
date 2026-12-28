@@ -44,7 +44,7 @@ export const FALLBACK_BRANDING: Branding = {
   marketing_page_enabled: true,
   email_signup_enabled: true,
   chat_bubble_color: "gold",
-  theme_color: "gold",
+  theme_color: "forest",
 };
 
 /** Public URL for the brand logo (brand-logos bucket is public). */

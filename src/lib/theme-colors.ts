@@ -9,7 +9,7 @@
  * friends in globals.css). Applying a theme overrides those
  * variables on <html>, so every Tailwind gold utility follows with
  * no component changes. The stored value is the id
- * (branding.theme_color, migration 0044); unknown falls back gold.
+ * (branding.theme_color, migration 0044); unknown falls back forest.
  *
  * Each option: `main` = button/accent background, `light` = links
  * and light accents on the dark background, `ink` = text ON main.
@@ -106,7 +106,7 @@ export const FOREST_SURFACE_VARS: Record<string, string> = {
     "radial-gradient(1100px 620px at 18% -8%, rgba(53, 183, 121, 0.16), transparent 60%), linear-gradient(165deg, #0b3d2e 0%, #062b20 52%, #041f17 100%)",
 };
 
-export const DEFAULT_THEME_COLOR = "gold";
+export const DEFAULT_THEME_COLOR = "forest";
 
 /** localStorage key caching the picked theme for instant paint. */
 export const THEME_STORAGE_KEY = "pv-theme-color";
@@ -127,7 +127,9 @@ export function themeColor(value: unknown): ThemeColor {
 export function themeCssVars(value: unknown): Record<string, string> {
   const c = themeColor(value);
   return {
-    ...(c.id === "forest" ? FOREST_SURFACE_VARS : DEFAULT_SURFACE_VARS),
+    ...((c.id === "forest" || c.id === "green")
+      ? FOREST_SURFACE_VARS
+      : DEFAULT_SURFACE_VARS),
     "--color-gold": c.main,
     "--color-gold-2": c.light,
     "--color-gold-light": c.light,

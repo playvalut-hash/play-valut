@@ -21,12 +21,12 @@ function contrast(a: string, b: string): number {
 }
 
 describe("site theme colours", () => {
-  it("gold is the default and unknown values fall back to it", () => {
+  it("forest is the default and unknown values fall back to it", () => {
     expect(themeColor("gold").id).toBe("gold");
     expect(themeColor("blue").id).toBe("blue");
-    expect(themeColor("neon").id).toBe("gold");
-    expect(themeColor(null).id).toBe("gold");
-    expect(themeColor(undefined).id).toBe("gold");
+    expect(themeColor("neon").id).toBe("forest");
+    expect(themeColor(null).id).toBe("forest");
+    expect(themeColor(undefined).id).toBe("forest");
     expect(isThemeColorId("purple")).toBe(true);
     expect(isThemeColorId("neon")).toBe(false);
     expect(isThemeColorId(42)).toBe(false);

@@ -5,20 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BellIcon,
-  ChartIcon,
   ChatIcon,
   FlameIcon,
   GamepadIcon,
   HomeIcon,
   LogoutIcon,
-  MedalIcon,
   NoteIcon,
   PlusIcon,
   SearchIcon,
-  ShieldIcon,
   SparklesIcon,
-  StarIcon,
-  TrophyIcon,
   UserIcon,
   WalletIcon,
   WheelIcon,
@@ -57,8 +52,7 @@ type IconType = React.ComponentType<{ className?: string }>;
 interface NavEntry {
   label: string;
   Icon: IconType;
-  /** Missing href = the feature is not built yet: shown as "Soon". */
-  href?: string;
+  href: string;
   /** Lobby tab this entry selects on the way to /app. */
   lobbyTab?: "all" | "hot";
 }
@@ -71,9 +65,7 @@ const SECTIONS: Array<{ title: string | null; items: NavEntry[] }> = [
       { label: "Hot Games", Icon: FlameIcon, href: "/app", lobbyTab: "hot" },
       { label: "My Games", Icon: GamepadIcon, href: "/app/accounts" },
       { label: "Promotions", Icon: SparklesIcon, href: "/app/explore" },
-      { label: "Leaderboard", Icon: TrophyIcon },
-      { label: "Spin & Win", Icon: WheelIcon },
-      { label: "Trending", Icon: ChartIcon },
+      { label: "Spin & Win", Icon: WheelIcon, href: "/app/spin" },
     ],
   },
   {
@@ -82,9 +74,6 @@ const SECTIONS: Array<{ title: string | null; items: NavEntry[] }> = [
       { label: "Wallet", Icon: WalletIcon, href: "/app/wallet" },
       { label: "My Profile", Icon: UserIcon, href: "/app/menu" },
       { label: "Live Support", Icon: ChatIcon, href: "/app/chat" },
-      { label: "KYC", Icon: ShieldIcon },
-      { label: "Player Level", Icon: MedalIcon },
-      { label: "Write a Review", Icon: StarIcon },
     ],
   },
   {
@@ -236,21 +225,6 @@ function SideContent({
               </p>
             ) : null}
             {section.items.map(({ label, Icon, href, lobbyTab }) => {
-              if (!href) {
-                return (
-                  <div
-                    key={label}
-                    aria-disabled="true"
-                    className="flex min-h-[42px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-text-muted"
-                  >
-                    <Icon className="h-[18px] w-[18px] shrink-0 opacity-70" />
-                    <span className="flex-1">{label}</span>
-                    <span className="rounded-full border border-line-2 px-2 py-0.5 text-[10px] font-bold">
-                      Soon
-                    </span>
-                  </div>
-                );
-              }
               const active =
                 isActiveTab(activePath, href) &&
                 (lobbyTab === undefined || lobbyTab === tab);
@@ -388,11 +362,13 @@ export function TopBar({
       </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
-        <span className={`${chip} xl:flex`} title="Leaderboard is coming soon">
-          <TrophyIcon className="h-4 w-4 text-[#d4af37]" />
-          Leaderboard
-          <span className="text-[10px] font-bold text-text-muted">Soon</span>
-        </span>
+        <Link
+          href="/app/spin"
+          className={`${chip} transition hover:border-gold/50 hover:text-text-primary xl:flex`}
+        >
+          <WheelIcon className="h-4 w-4 text-gold" />
+          Spin &amp; Win
+        </Link>
         <Link
           href="/app/wallet"
           className={`${chip} transition hover:border-gold/50 hover:text-text-primary lg:flex`}

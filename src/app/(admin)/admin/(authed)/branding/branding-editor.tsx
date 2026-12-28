@@ -11,11 +11,13 @@ import {
   updateEmailSignup,
   updateGuestMode,
   updateMarketingPage,
+  updateSpinPrizes,
   updateThemeColor,
   uploadBrandLogo,
 } from "../../../_actions";
 import { BUBBLE_COLORS, bubbleColor } from "@/lib/bubble-colors";
 import { THEME_COLORS, applyThemeColor } from "@/lib/theme-colors";
+import { spinPrizesToText } from "@/lib/spin";
 import { EyeIcon, ImageIcon, UploadIcon } from "@/components/icons";
 
 /** Live preview: miniature mock of the player sign-in screen. */
@@ -85,6 +87,12 @@ export default function BrandingEditor({
   const [emailSignup, setEmailSignup] = useState(branding.emailSignupEnabled);
   const [bubbleColorId, setBubbleColorId] = useState(branding.chatBubbleColor);
   const [themeColorId, setThemeColorId] = useState(branding.themeColor);
+  const [spinText, setSpinText] = useState(() =>
+    spinPrizesToText(branding.spinPrizes),
+  );
+  const [spinBusy, setSpinBusy] = useState(false);
+  const [spinError, setSpinError] = useState<string | null>(null);
+  const [spinSaved, setSpinSaved] = useState(false);
 
   const preview: BrandingRow = {
     brandName: form.brandName || branding.brandName,
@@ -97,6 +105,8 @@ export default function BrandingEditor({
     emailSignupEnabled: emailSignup,
     chatBubbleColor: bubbleColorId,
     themeColor: themeColorId,
+    spinPrizes: branding.spinPrizes,
+    recentSpins: branding.recentSpins,
   };
 
   async function save() {
@@ -110,6 +120,20 @@ export default function BrandingEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSaveSpinPrizes() {
+    setSpinBusy(true);
+    setSpinError(null);
+    setSpinSaved(false);
+    const res = await updateSpinPrizes(admin.id, spinText);
+    setSpinBusy(false);
+    if (!res.ok) {
+      setSpinError(res.error);
+      return;
+    }
+    setSpinSaved(true);
+    router.refresh();
   }
 
   async function onLogoFile(file: File | undefined) {
@@ -421,6 +445,66 @@ export default function BrandingEditor({
               Own messages use this colour on both sites, player side and
               agent side. The other side stays dark. Saves instantly. Needs migration 0042.
             </p>
+          </div>
+
+          <div className="mt-6 border-t border-surface-border pt-4">
+            <span className={labelCls}>Spin &amp; Win prizes</span>
+            <textarea
+              value={spinText}
+              onChange={(e) => {
+                setSpinText(e.target.value);
+                setSpinSaved(false);
+              }}
+              rows={8}
+              aria-label="Spin and Win prizes, one per line"
+              className="admin-focus w-full rounded-md border border-surface-border bg-surface-input px-3 py-2 font-mono text-[12px] leading-relaxed text-text-primary"
+            />
+            <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
+              One segment per line: name, then | and a weight. One
+              free spin per registered player per day. Needs
+              migration 0045.
+            </p>
+            {spinError ? (
+              <p role="alert" className="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] font-semibold text-danger">
+                {spinError}
+              </p>
+            ) : null}
+            <div className="mt-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void onSaveSpinPrizes()}
+                disabled={spinBusy}
+                className="admin-focus rounded-md bg-gold px-4 py-2 text-[13px] font-semibold text-gold-ink hover:opacity-90 disabled:opacity-50"
+              >
+                {spinBusy ? "Saving…" : "Save prizes"}
+              </button>
+              {spinSaved ? (
+                <span className="text-[12px] font-semibold text-gold">Saved</span>
+              ) : null}
+            </div>
+            {branding.recentSpins.length > 0 ? (
+              <div className="mt-4">
+                <span className="mb-1 block text-[11px] font-medium text-text-secondary">
+                  Recent spins
+                </span>
+                <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+                  {branding.recentSpins.map((spin, i) => (
+                    <li
+                      key={`${spin.createdAt}-${i}`}
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]"
+                    >
+                      <span className="min-w-0 truncate font-semibold text-text-primary">
+                        {spin.playerName}
+                      </span>
+                      <span className="shrink-0 text-gold">{spin.prizeLabel}</span>
+                      <span className="shrink-0 text-text-muted">
+                        {new Date(spin.createdAt).toLocaleDateString()}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
 
           {admin.role === "super_admin" ? (

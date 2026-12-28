@@ -45,6 +45,11 @@ import {
 } from "@/lib/auto-messages";
 import { isBubbleColorId } from "@/lib/bubble-colors";
 import { isThemeColorId } from "@/lib/theme-colors";
+import {
+  normalizeSpinPrizes,
+  parseSpinPrizesText,
+  type SpinPrize,
+} from "@/lib/spin";
 import { assertSessionMatches, getSessionUserId } from "./_auth";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -302,6 +307,12 @@ export interface BrandingRow {
   emailSignupEnabled: boolean;
   chatBubbleColor: string;
   themeColor: string;
+  spinPrizes: SpinPrize[];
+  recentSpins: Array<{
+    playerName: string;
+    prizeLabel: string;
+    createdAt: string;
+  }>;
 }
 
 export interface SheetLogRow {
@@ -3239,7 +3250,10 @@ export async function getBranding(): Promise<BrandingRow> {
     // Same pre-migration story as guestModeEnabled (0042).
     chatBubbleColor: (row.chat_bubble_color as string | null) ?? "gold",
     // Same pre-migration story as chatBubbleColor (0044).
-    themeColor: (row.theme_color as string | null) ?? "gold",
+    themeColor: (row.theme_color as string | null) ?? "forest",
+    // Spin & Win prizes (0045); defaults while absent/malformed.
+    spinPrizes: normalizeSpinPrizes(row.spin_prizes),
+    recentSpins: await recentSpinWins(),
   };
 }
 
@@ -3405,6 +3419,64 @@ export async function updateThemeColor(
     return { ok: true };
   } catch {
     return { ok: false, error: "Not authorized — only an admin can change the theme colour" };
+  }
+}
+
+/** Latest Spin & Win results for the Branding page (fail-soft
+ *  pre-migration 0045: empty list, no crash). */
+async function recentSpinWins(): Promise<BrandingRow["recentSpins"]> {
+  try {
+    const { data, error } = await svc()
+      .from("spin_wins")
+      .select("prize_label, created_at, players(display_name)")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error || !data) return [];
+    return (data as Array<Record<string, unknown>>).map((r) => {
+      const player = r.players as { display_name?: string } | null;
+      return {
+        playerName: player?.display_name ?? "Player",
+        prizeLabel: (r.prize_label as string) ?? "",
+        createdAt: (r.created_at as string) ?? "",
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Admin: edit Spin & Win prizes, one per line "Label | weight".
+ *  Plain errors where Save was pressed; missing column means
+ *  migration 0045 hasn't run yet. */
+export async function updateSpinPrizes(
+  adminId: string,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await requireAdmin(adminId);
+    const parsed = parseSpinPrizesText(
+      z.string().trim().min(1).max(2000).parse(text),
+    );
+    if ("error" in parsed) return { ok: false, error: parsed.error };
+    const { error } = await svc()
+      .from("branding")
+      .upsert({ id: 1, spin_prizes: parsed.prizes });
+    if (error) {
+      if (error.message.includes("spin_prizes")) {
+        return {
+          ok: false,
+          error:
+            "Migration 0045 hasn't been run yet. Run the Spin & Win SQL in the Supabase SQL Editor, then try again.",
+        };
+      }
+      return { ok: false, error: "Could not save spin prizes" };
+    }
+    await audit(adminId, "branding.spin_prizes", `${parsed.prizes.length} prizes`);
+    revalidateSection("/admin/branding");
+    revalidatePath("/app/spin");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Not authorized — only an admin can change spin prizes" };
   }
 }
 
