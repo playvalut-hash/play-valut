@@ -44,6 +44,13 @@ import type {
 } from "./_types";
 import { isAdminOnlyMessage } from "./_types";
 import { makeChatQuote, type ChatQuote } from "@/lib/chat-quote";
+import {
+  isReactableKind,
+  isReactionEmoji,
+  parseChatReactions,
+  toggleReactionBody,
+  type ChatReactions,
+} from "@/lib/chat-reactions";
 
 /* ── input schemas (PRD §7.5: zod on every server action input) ─────────── */
 
@@ -894,6 +901,61 @@ export async function sendChatMessage(
   });
 
   return { ok: true, greeted: greetedNow };
+}
+
+/**
+ * WhatsApp-style reaction (2026-12-28): toggle the player's emoji on
+ * one message in their own thread. Same emoji removes, a different
+ * one replaces; the admin side is never touched. Rides in body jsonb
+ * (no migration); the UPDATE fires realtime on both sides.
+ */
+export async function reactToMessage(
+  rawMessageId: string,
+  rawEmoji: string,
+): Promise<
+  { ok: true; reactions: ChatReactions } | { ok: false; error: string }
+> {
+  if (!uuidSchema.safeParse(rawMessageId).success || !isReactionEmoji(rawEmoji)) {
+    return { ok: false, error: "That reaction is not available." };
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "You're signed out. Please sign in again." };
+  if (await isPlayerBlocked(user.id)) {
+    return { ok: false, error: "Your account has been blocked. Please contact support." };
+  }
+  const service = createServiceClient();
+  const { data: row } = await service
+    .from("chat_messages")
+    .select("id, sender, kind, body")
+    .eq("id", rawMessageId)
+    .eq("player_id", user.id)
+    .maybeSingle();
+  if (
+    !row ||
+    !isReactableKind(row.kind) ||
+    isAdminOnlyMessage({
+      kind: row.kind,
+      sender: row.sender,
+      body: (row.body ?? {}) as Record<string, unknown>,
+    })
+  ) {
+    return { ok: false, error: "That message can't be reacted to." };
+  }
+  const body = toggleReactionBody(
+    row.body as Record<string, unknown> | null,
+    "player",
+    rawEmoji,
+  );
+  const { error } = await service
+    .from("chat_messages")
+    .update({ body })
+    .eq("id", row.id)
+    .eq("player_id", user.id);
+  if (error) return { ok: false, error: "Couldn't react. Try again." };
+  return { ok: true, reactions: parseChatReactions(body) };
 }
 
 /**

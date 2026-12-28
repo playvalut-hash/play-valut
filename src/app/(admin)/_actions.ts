@@ -65,6 +65,13 @@ import {
   parseChatQuote,
   type ChatQuote,
 } from "@/lib/chat-quote";
+import {
+  isReactableKind,
+  isReactionEmoji,
+  parseChatReactions,
+  toggleReactionBody,
+  type ChatReactions,
+} from "@/lib/chat-reactions";
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 
@@ -211,6 +218,8 @@ export interface ChatMessageView {
   /** WhatsApp-style quote snapshot (body.quote), when this message
    *  replies to an earlier one. Optional: echoes may omit it. */
   quote?: ChatQuote | null;
+  /** WhatsApp-style reactions (body.reactions), one per side. */
+  reactions?: ChatReactions;
 }
 
 export interface AdminNoteView {
@@ -1800,6 +1809,7 @@ async function resolveThreadViews(
           ? body.caption
           : null,
       quote: parseChatQuote(body),
+      reactions: parseChatReactions(body),
     });
   }
   // Mint ALL screenshot URLs in ONE Storage batch call (was one HTTP
@@ -2057,6 +2067,63 @@ export async function sendAdminMessage(
   const { playerId, text, quoteId } = textSchema.parse(input);
   await insertAdminText(adminId, playerId, text, quoteId);
   await audit(adminId, "chat.send_message", playerId);
+}
+
+const reactSchema = z.object({
+  playerId: z.string().uuid(),
+  messageId: z.string().uuid(),
+  emoji: z.string().min(1).max(8),
+});
+
+/**
+ * WhatsApp-style reaction (2026-12-28): toggle the admin side's
+ * emoji on one message in this player's thread. Same emoji removes,
+ * a different one replaces; the player's side is never touched.
+ * Rides in body jsonb (no migration); the UPDATE fires realtime on
+ * both sides. Plain {ok,error} — never a thrown redacted message.
+ */
+export async function reactToMessage(
+  adminId: string,
+  input: z.input<typeof reactSchema>,
+): Promise<
+  { ok: true; reactions: ChatReactions } | { ok: false; error: string }
+> {
+  await requireAdmin(adminId);
+  const parsed = reactSchema.safeParse(input);
+  if (!parsed.success || !isReactionEmoji(parsed.data.emoji)) {
+    return { ok: false, error: "That reaction is not available." };
+  }
+  const { playerId, messageId, emoji } = parsed.data;
+  const { data: row } = await svc()
+    .from("chat_messages")
+    .select("id, sender, kind, body")
+    .eq("id", messageId)
+    .eq("player_id", playerId)
+    .maybeSingle();
+  if (
+    !row ||
+    !isReactableKind(row.kind) ||
+    isPlayerOnlyMessage({
+      kind: row.kind,
+      sender: row.sender,
+      body: (row.body ?? {}) as Record<string, unknown>,
+    })
+  ) {
+    return { ok: false, error: "That message can't be reacted to." };
+  }
+  const body = toggleReactionBody(
+    row.body as Record<string, unknown> | null,
+    "admin",
+    emoji,
+  );
+  const { error } = await svc()
+    .from("chat_messages")
+    .update({ body })
+    .eq("id", row.id)
+    .eq("player_id", playerId);
+  if (error) return { ok: false, error: "Couldn't react. Try again." };
+  await audit(adminId, "chat.react", `${playerId}:${messageId}`);
+  return { ok: true, reactions: parseChatReactions(body) };
 }
 
 const quickReplySchema = z.object({

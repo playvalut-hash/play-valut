@@ -40,12 +40,19 @@ import {
   jumpToChatMessage,
 } from "@/components/chat-quote";
 import {
+  isReactableKind,
+  parseChatReactions,
+  toggleReactionBody,
+  type ReactionEmoji,
+} from "@/lib/chat-reactions";
+import {
   chatPick,
   getAccountCard,
   getScreenshotUrl,
   getThread,
   getThreadOlder,
   markThreadRead,
+  reactToMessage,
   sendChatMessage,
   sendChatImage,
   submitChatDeposit,
@@ -1137,6 +1144,40 @@ function MessageView({
   );
 }
 
+/**
+ * Row wrapper so the reaction handler reaches QuoteReplyWrap as a
+ * bare callback (the React Compiler lint flags inline arrows that
+ * call ref-reading callbacks as props — same pattern as pick ticks).
+ */
+function ReactableRow({
+  message,
+  onReactMessage,
+  onReply,
+  children,
+}: {
+  message: ChatMessage;
+  onReactMessage: (message: ChatMessage, emoji: ReactionEmoji) => void;
+  onReply?: () => void;
+  children: React.ReactNode;
+}) {
+  const reactions = parseChatReactions(message.body);
+  return (
+    <QuoteReplyWrap
+      align={message.sender === "player" ? "end" : "start"}
+      onReply={onReply}
+      reactions={reactions}
+      myReaction={reactions.player}
+      onReact={
+        !message.id.startsWith("echo-") && isReactableKind(message.kind)
+          ? (emoji) => onReactMessage(message, emoji)
+          : undefined
+      }
+    >
+      {children}
+    </QuoteReplyWrap>
+  );
+}
+
 const EMOJI = [
   "😀", "😂", "😊", "😍", "😎", "🤔", "😢", "🙏",
   "👍", "👌", "👏", "🙌", "🔥", "🎉", "💚", "⭐",
@@ -1553,6 +1594,36 @@ export default function ChatClient({
     setQuote(armed);
     requestAnimationFrame(() => document.getElementById("chat-input")?.focus());
   }, []);
+
+  // Reaction: instant optimistic badge, server toggle behind it,
+  // rollback + plain error if it fails (never silent). Realtime
+  // UPDATE refresh reconciles with the admin side.
+  const handleReact = useCallback(
+    (message: ChatMessage, emoji: ReactionEmoji) => {
+      let previous: ChatMessage[] = [];
+      setMessages((prev) => {
+        previous = prev;
+        return prev.map((m) =>
+          m.id === message.id
+            ? { ...m, body: toggleReactionBody(m.body, "player", emoji) }
+            : m,
+        );
+      });
+      void (async () => {
+        try {
+          const res = await reactToMessage(message.id, emoji);
+          if (!res.ok) throw new Error(res.error);
+          void refresh();
+        } catch (e) {
+          setMessages(previous);
+          setError(
+            e instanceof Error ? e.message : "Couldn't react. Try again.",
+          );
+        }
+      })();
+    },
+    [refresh],
+  );
 
   async function jumpToQuote(id: string) {
     if (jumpToChatMessage(id)) return;
@@ -1994,8 +2065,9 @@ export default function ChatClient({
         ) : (
           visibleMessages.map((m) => (
             <div key={m.id} id={`msg-${m.id}`} className="transition-shadow">
-            <QuoteReplyWrap
-              align={m.sender === "player" ? "end" : "start"}
+            <ReactableRow
+              message={m}
+              onReactMessage={handleReact}
               onReply={
                 !m.id.startsWith("echo-") && makeChatQuote(m)
                   ? () => startQuote(m)
@@ -2030,7 +2102,7 @@ export default function ChatClient({
               }
               onQuoteJump={(id) => void jumpToQuote(id)}
             />
-            </QuoteReplyWrap>
+            </ReactableRow>
             </div>
           ))
         )}

@@ -8,6 +8,7 @@ import type { AdminInfo, ChatMessageView, PlayerOverview } from "../../_actions"
 import {
   decryptAccountPassword,
   markAccountActive,
+  reactToMessage,
   sendActivationCard,
   sendAdminMessage,
   adminSendChatImage,
@@ -43,6 +44,11 @@ import {
   QuoteReplyWrap,
   jumpToChatMessage,
 } from "@/components/chat-quote";
+import {
+  isReactableKind,
+  type ChatReactions,
+  type ReactionEmoji,
+} from "@/lib/chat-reactions";
 import {
   ScrollToBottomButton,
   useChatScrollBottom,
@@ -652,6 +658,13 @@ export default function ThreadView({
     quote: ChatQuote;
   } | null>(null);
   const quote = quoteState?.playerId === player.id ? quoteState.quote : null;
+  // Optimistic reaction overrides by message id (thread state lives
+  // in the inbox shell; realtime refresh reconciles and the override
+  // then matches the server copy).
+  const [reactionOverrides, setReactionOverrides] = useState<
+    Record<string, ChatReactions>
+  >({});
+  const [reactError, setReactError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // Composer send queue: rapid sends must never wait on the send
   // button. Each click echoes instantly and clears the composer at
@@ -885,6 +898,40 @@ export default function ThreadView({
     await loadOlder();
     window.setTimeout(() => jumpToChatMessage(id), 80);
   }
+
+  // Reaction: instant optimistic badge, server toggle behind it,
+  // rollback + plain error if it fails (never silent).
+  const handleReact = useCallback(
+    (msg: ChatMessageView, emoji: ReactionEmoji) => {
+      const current = reactionOverrides[msg.id] ?? msg.reactions ?? {};
+      const optimistic: ChatReactions = { ...current };
+      if (optimistic.admin === emoji) delete optimistic.admin;
+      else optimistic.admin = emoji;
+      setReactError(null);
+      setReactionOverrides((prev) => ({ ...prev, [msg.id]: optimistic }));
+      void (async () => {
+        try {
+          const res = await reactToMessage(admin.id, {
+            playerId: player.id,
+            messageId: msg.id,
+            emoji,
+          });
+          if (!res.ok) throw new Error(res.error);
+          setReactionOverrides((prev) => ({
+            ...prev,
+            [msg.id]: res.reactions,
+          }));
+          changed();
+        } catch (e) {
+          setReactionOverrides((prev) => ({ ...prev, [msg.id]: current }));
+          setReactError(
+            e instanceof Error ? e.message : "Couldn't react. Try again.",
+          );
+        }
+      })();
+    },
+    [admin.id, player.id, reactionOverrides, changed],
+  );
 
   async function sendText() {
     const text = draft.trim();
@@ -1307,6 +1354,13 @@ export default function ThreadView({
                   ? () => startQuote(m)
                   : undefined
               }
+              reactions={reactionOverrides[m.id] ?? m.reactions}
+              myReaction={(reactionOverrides[m.id] ?? m.reactions)?.admin}
+              onReact={
+                !m.id.startsWith("echo-") && isReactableKind(m.kind)
+                  ? (emoji) => handleReact(m, emoji)
+                  : undefined
+              }
             >
             <MessageItem
               admin={admin}
@@ -1336,6 +1390,12 @@ export default function ThreadView({
         onClick={() => scrollChatToBottom(true)}
       />
       </div>
+
+      {reactError ? (
+        <p role="alert" className="shrink-0 bg-danger/10 px-4 py-1.5 text-[11px] text-danger md:px-6">
+          {reactError}
+        </p>
+      ) : null}
 
       {/* Player typing indicator */}
       {playerTyping ? (

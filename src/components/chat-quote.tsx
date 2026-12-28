@@ -1,14 +1,40 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatQuote } from "@/lib/chat-quote";
+import {
+  REACTION_EMOJIS,
+  type ChatReactions,
+  type ReactionEmoji,
+} from "@/lib/chat-reactions";
 
 /**
- * WhatsApp-style quote-reply pieces shared by the player chat and the
- * admin thread (2026-12-28): swipe right / long-press / hover reply
- * button to quote, a preview strip above the composer, and the quote
- * block inside the sent bubble (click jumps to the original).
+ * WhatsApp-style quote-reply + reaction pieces shared by the player
+ * chat and the admin thread (2026-12-28): swipe right / hover reply
+ * button to quote, long-press / hover smiley for the reaction row
+ * (❤️👍😂😮😢🙏, tap again removes), a preview strip above the
+ * composer, and the quote block inside the sent bubble (click jumps
+ * to the original).
  */
+
+function SmileyIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" />
+      <path d="M9 9.5h.01M15 9.5h.01" strokeWidth="2.8" />
+    </svg>
+  );
+}
 
 function ReplyArrowIcon({ className }: { className?: string }) {
   return (
@@ -29,26 +55,56 @@ function ReplyArrowIcon({ className }: { className?: string }) {
 }
 
 /**
- * Wraps one message: swipe right (touch), long-press (touch/mouse),
- * or the hover reply button starts a quote reply. Interactive
+ * Wraps one message: swipe right (touch) or the hover reply button
+ * starts a quote reply; long-press (touch/mouse) or the hover smiley
+ * opens the reaction row. Reactions show as a small badge under the
+ * bubble; tapping the badge reopens the row (tap same emoji removes,
+ * a different one replaces — the server toggles). Interactive
  * children (buttons, links, inputs) never trigger the gesture, and
  * vertical scrolling stays native (touch-pan-y).
  */
 export function QuoteReplyWrap({
   onReply,
   align,
+  reactions,
+  myReaction,
+  onReact,
   children,
 }: {
   onReply?: () => void;
-  /** Which side the bubble sits on — the hover button goes opposite. */
+  /** Which side the bubble sits on — the hover buttons go opposite. */
   align: "start" | "end";
+  reactions?: ChatReactions;
+  myReaction?: ReactionEmoji;
+  onReact?: (emoji: ReactionEmoji) => void;
   children: ReactNode;
 }) {
   const startRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firedRef = useRef(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
-  if (!onReply) return <>{children}</>;
+  // Picker closes on outside tap / Escape, like WhatsApp.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pickerOpen]);
+
+  if (!onReply && !onReact) return <>{children}</>;
+
+  const badge = [reactions?.player, reactions?.admin].filter(Boolean);
 
   const clearLongPress = () => {
     if (longPressRef.current) {
@@ -59,6 +115,7 @@ export function QuoteReplyWrap({
 
   return (
     <div
+      ref={rootRef}
       className="group/quote relative touch-pan-y"
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button,a,input,textarea,select")) {
@@ -69,7 +126,10 @@ export function QuoteReplyWrap({
         clearLongPress();
         longPressRef.current = setTimeout(() => {
           firedRef.current = true;
-          onReply();
+          // Long-press = reaction row (WhatsApp); quote stays on
+          // swipe / hover reply so the two never fight.
+          if (onReact) setPickerOpen(true);
+          else onReply?.();
         }, 550);
       }}
       onPointerMove={(e) => {
@@ -82,7 +142,7 @@ export function QuoteReplyWrap({
           return;
         }
         // Swipe right past the threshold = reply, like WhatsApp.
-        if (dx > 56 && dy < 32) {
+        if (dx > 56 && dy < 32 && onReply) {
           firedRef.current = true;
           clearLongPress();
           onReply();
@@ -103,17 +163,82 @@ export function QuoteReplyWrap({
       }}
     >
       {children}
-      <button
-        type="button"
-        onClick={onReply}
-        aria-label="Reply to this message"
-        title="Reply"
-        className={`absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-0 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 group-hover/quote:opacity-100 ${
+      {badge.length > 0 ? (
+        <div
+          className={`relative z-[5] -mt-2.5 flex ${
+            align === "end" ? "justify-end pr-2" : "justify-start pl-2"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onReact && setPickerOpen(true)}
+            aria-label={`Reactions: ${badge.join(" ")}`}
+            title="React"
+            className="flex items-center gap-0.5 rounded-full border border-line bg-card-2 px-1.5 py-0.5 text-[13px] leading-none shadow-md shadow-black/30"
+          >
+            {badge.map((emoji, i) => (
+              <span key={`${emoji}-${i}`} aria-hidden="true">
+                {emoji}
+              </span>
+            ))}
+          </button>
+        </div>
+      ) : null}
+      {pickerOpen && onReact ? (
+        <div
+          role="group"
+          aria-label="React to this message"
+          className={`absolute -top-3 z-20 flex -translate-y-full items-center gap-0.5 rounded-full border border-line bg-card-2 p-1 shadow-xl shadow-black/40 ${
+            align === "end" ? "right-0" : "left-0"
+          }`}
+        >
+          {REACTION_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`React ${emoji}`}
+              aria-pressed={myReaction === emoji}
+              onClick={() => {
+                setPickerOpen(false);
+                onReact(emoji);
+              }}
+              className={`flex h-9 w-9 items-center justify-center rounded-full text-[19px] leading-none transition hover:scale-125 hover:bg-white/10 ${
+                myReaction === emoji ? "bg-gold/25 ring-1 ring-gold" : ""
+              }`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div
+        className={`absolute top-1/2 z-10 flex -translate-y-1/2 gap-1 ${
           align === "end" ? "left-0" : "right-0"
         }`}
       >
-        <ReplyArrowIcon className="h-4 w-4" />
-      </button>
+        {onReact ? (
+          <button
+            type="button"
+            onClick={() => setPickerOpen((open) => !open)}
+            aria-label="React to this message"
+            title="React"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-0 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 group-hover/quote:opacity-100"
+          >
+            <SmileyIcon className="h-4 w-4" />
+          </button>
+        ) : null}
+        {onReply ? (
+          <button
+            type="button"
+            onClick={onReply}
+            aria-label="Reply to this message"
+            title="Reply"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card-2 text-text-secondary opacity-0 shadow-md shadow-black/30 transition hover:text-gold focus-visible:opacity-100 group-hover/quote:opacity-100"
+          >
+            <ReplyArrowIcon className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
