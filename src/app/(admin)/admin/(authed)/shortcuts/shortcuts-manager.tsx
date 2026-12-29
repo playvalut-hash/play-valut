@@ -14,6 +14,7 @@ import {
   type TextShortcut,
 } from "../../../_actions";
 import { cn } from "@/lib/utils";
+import { reportActionError } from "@/lib/stale-client";
 import { parseBlazeExport } from "@/lib/blaze-import";
 
 /**
@@ -151,7 +152,7 @@ export default function ShortcutsManager({
       router.refresh();
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Could not save the shortcut.",
+        reportActionError(e, "Could not save the shortcut."),
       );
     } finally {
       setBusy(false);

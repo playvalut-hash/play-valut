@@ -28,6 +28,7 @@ import {
   setPlayerBlocked,
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
+import { reportActionError } from "@/lib/stale-client";
 import { tagColor } from "@/lib/tag-colors";
 import {
   gameMenuPlacement,
@@ -1715,7 +1716,7 @@ depositRejected(note),
                     onDropOptimistic?.(noteEcho.id);
                     onDetailPatch?.(detail.player.id, { accounts: prevAccounts });
                     setCreateError(
-                      e instanceof Error ? e.message : "Could not create account",
+                      reportActionError(e, "Could not create account"),
                     );
                   } finally {
                     setCreating(false);

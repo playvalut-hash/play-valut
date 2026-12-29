@@ -65,6 +65,10 @@ import {
 } from "../_actions";
 import type { AccountCard, ChatMessage } from "../_types";
 import { safeHref } from "@/lib/urls";
+import {
+  isStaleClientError,
+  reportActionError,
+} from "@/lib/stale-client";
 import { parseChip, type ChipKind } from "@/lib/promotions";
 import { promptInstall, requestNotifyPermission } from "../_notify-setup";
 import { markPromotionOpened } from "../_notify-actions";
@@ -1431,9 +1435,9 @@ export default function ChatClient({
       // short window means the full history fits, so stale older pages
       // drop and pagination resets.
       const merged = hasOlderRef.current
-        ? mergeThreadMessages(messagesRef.current, thread, 60, (m) => m.created_at)
+        ? mergeThreadMessages(messagesRef.current, thread, 30, (m) => m.created_at)
         : thread;
-      if (thread.length < 60) {
+      if (thread.length < 30) {
         hasOlderRef.current = false;
         setOlderExhausted(false);
       }
@@ -1681,7 +1685,7 @@ export default function ChatClient({
         } catch (e) {
           setMessages(previous);
           setError(
-            e instanceof Error ? e.message : "Couldn't react. Try again.",
+            reportActionError(e, "Couldn't react. Try again."),
           );
         }
       })();
@@ -1707,8 +1711,8 @@ export default function ChatClient({
       setCatalogLoading(true);
       try {
         setCatalog(await getChatCatalog());
-      } catch {
-        setError("Couldn't load the list. Try again.");
+      } catch (e) {
+        setError(reportActionError(e, "Couldn't load the list. Try again."));
         setCatalogOpen(null);
       } finally {
         setCatalogLoading(false);
@@ -1745,7 +1749,7 @@ export default function ChatClient({
     } catch (e) {
       setEchoes((prev) => prev.filter((x) => x.id !== echo.id));
       stopPreparing();
-      setError(e instanceof Error ? e.message : "Couldn't set that up. Try again.");
+      setError(reportActionError(e, "Couldn't set that up. Try again."));
     } finally {
       setCatalogBusy(null);
       void refresh();
@@ -1773,7 +1777,7 @@ export default function ChatClient({
     } catch (e) {
       setEchoes((prev) => prev.filter((x) => x.id !== echo.id));
       stopPreparing();
-      setError(e instanceof Error ? e.message : "Couldn't send. Try again.");
+      setError(reportActionError(e, "Couldn't send. Try again."));
     } finally {
       setCatalogBusy(null);
       void refresh();
@@ -1812,10 +1816,16 @@ export default function ChatClient({
           sessionStorage.setItem("pv_greeted", "1");
           greetedRef.current = true;
         }
-      } catch {
+      } catch (err) {
         setEchoes((prev) => prev.filter((e) => e.id !== echo.id));
         setInput((prev) => (prev ? `${t}\n${prev}` : t));
         if (armedQuote) setQuote(armedQuote);
+        // Stale build after a deploy: plain note + one auto-reload
+        // (draft above is restored first; ordinary failures keep
+        // the existing silent-restore behaviour).
+        if (isStaleClientError(err)) {
+          setError(reportActionError(err, "Couldn't send. Try again."));
+        }
       }
       void refresh();
     });
@@ -2181,11 +2191,11 @@ export default function ChatClient({
             aria-expanded={catalogOpen === "games"}
             className={`flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-bold transition active:scale-95 ${
               catalogOpen === "games"
-                ? "border-gold bg-gold/15 text-gold"
-                : "border-gold/50 text-gold hover:bg-gold/10"
+                ? "border-gold bg-gold/15 text-white"
+                : "border-gold/50 text-white hover:bg-gold/10"
             }`}
           >
-            <GamepadIcon className="h-4 w-4" />
+            <GamepadIcon className="h-4 w-4 text-gold" />
             Games
             <span className={`transition-transform ${catalogOpen === "games" ? "rotate-180" : ""}`}>▾</span>
           </button>
@@ -2195,11 +2205,11 @@ export default function ChatClient({
             aria-expanded={catalogOpen === "pay"}
             className={`flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-bold transition active:scale-95 ${
               catalogOpen === "pay"
-                ? "border-gold bg-gold/15 text-gold"
-                : "border-surface-border text-text-secondary hover:border-gold/50 hover:text-gold"
+                ? "border-gold bg-gold/15 text-white"
+                : "border-surface-border text-white hover:border-gold/50"
             }`}
           >
-            <CardIcon className="h-4 w-4" />
+            <CardIcon className="h-4 w-4 text-gold" />
             Payment Methods
             <span className={`transition-transform ${catalogOpen === "pay" ? "rotate-180" : ""}`}>▾</span>
           </button>
@@ -2230,11 +2240,11 @@ export default function ChatClient({
                         type="button"
                         disabled={catalogBusy !== null}
                         onClick={() => void pickGame(g)}
-                        className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                        className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-extrabold text-white transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
                       >
                         {catalogBusy === g.id ? "Sending…" : g.name}
                         {owned ? (
-                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-extrabold text-gold">
+                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-extrabold text-white">
                             Your account
                           </span>
                         ) : null}
@@ -2255,7 +2265,7 @@ export default function ChatClient({
                     type="button"
                     disabled={catalogBusy !== null}
                     onClick={() => void pickMethod(m)}
-                    className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                    className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-extrabold text-white transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
                   >
                     {m.brand_color ? (
                       <span
@@ -2282,7 +2292,7 @@ export default function ChatClient({
         aria-live="polite"
         className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-near-black/60 px-3 py-4 md:px-6"
       >
-        {messages.length >= 60 && !olderExhausted ? (
+        {messages.length >= 30 && !olderExhausted ? (
           <button
             type="button"
             onClick={() => void loadOlder()}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import ThemeSync from "./_theme-sync";
+import StaleClientGuard from "./_stale-client-guard";
 import {
   THEME_COLORS,
   THEME_STORAGE_KEY,
@@ -105,6 +106,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="preconnect" href="https://zirtfosxmjdtmqqtovtx.supabase.co" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: THEME_PAINT_SCRIPT }} />
         <ThemeSync />
+        <StaleClientGuard />
         {children}
       </body>
     </html>

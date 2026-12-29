@@ -49,6 +49,28 @@ export async function createClient() {
  */
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient();
+  // Fast path (2026-12-29 cold-open speed): getClaims() verifies the
+  // JWT signature locally (asymmetric signing keys) instead of a
+  // network round trip to the Auth server on every cold open. Same
+  // trust level as getUser() per Supabase docs. Callers only use
+  // id/email/is_anonymous. Any doubt -> fall back to getUser().
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    const claims = data?.claims as
+      | { sub?: string; email?: string; is_anonymous?: boolean }
+      | undefined;
+    if (!error && claims?.sub) {
+      return {
+        id: claims.sub,
+        email: claims.email ?? null,
+        is_anonymous: claims.is_anonymous === true,
+      } as Awaited<
+        ReturnType<typeof supabase.auth.getUser>
+      >["data"]["user"];
+    }
+  } catch {
+    // fall through to the network-validated path
+  }
   const {
     data: { user },
   } = await supabase.auth.getUser();

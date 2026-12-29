@@ -19,6 +19,7 @@ import {
   getThreadOlder,
 } from "../../_actions";
 import { cn } from "@/lib/utils";
+import { reportActionError } from "@/lib/stale-client";
 import {
   CardIcon,
   CheckIcon,
@@ -942,7 +943,7 @@ export default function ThreadView({
         } catch (e) {
           setReactionOverrides((prev) => ({ ...prev, [msg.id]: current }));
           setReactError(
-            e instanceof Error ? e.message : "Couldn't react. Try again.",
+            reportActionError(e, "Couldn't react. Try again."),
           );
         }
       })();

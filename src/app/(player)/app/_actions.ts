@@ -1181,14 +1181,14 @@ export async function getThread(): Promise<ChatMessage[]> {
     .from("chat_messages")
     .select("id, player_id, sender, kind, body, is_read_by_admin, is_read_by_player, created_at")
     .eq("player_id", user.id)
-    // LATEST 60 (2026-12-29 mobile speed: was 200; this runs on
+    // LATEST 30 (2026-12-29 cold-open speed: 200 -> 60 -> 30; runs on
     // every 5s safety poll, so the window is the poll payload —
     // older history pages in via getThreadOlder) — see chat/page.tsx.
     // Secondary id order makes the window boundary deterministic, so
     // the getThreadOlder cursor never skips or repeats a tied row.
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(60);
+    .limit(30);
   // Side-specific notes (see _types): the admin's discussion note never
   // reaches the player app.
   return ((data ?? []) as unknown as ChatMessage[])

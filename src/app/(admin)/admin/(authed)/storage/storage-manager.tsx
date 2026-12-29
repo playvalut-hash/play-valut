@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { AdminInfo } from "../../../_actions";
 import { runStorageCleanup } from "../../../_actions";
+import { reportActionError } from "@/lib/stale-client";
 
 type Result = {
   decided: number;
@@ -25,7 +26,7 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
     try {
       setResult(await runStorageCleanup(admin.id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cleanup failed");
+      setError(reportActionError(e, "Cleanup failed"));
     } finally {
       setBusy(false);
     }
