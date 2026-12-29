@@ -958,6 +958,27 @@ export async function reactToMessage(
   return { ok: true, reactions: parseChatReactions(body) };
 }
 
+/** The payment card exactly as an admin-sent method lands (snapshot
+ *  of the admin-set handle/note/pay link + I've-paid screenshot
+ *  form). Shared by pay_list picks and the composer Payment Methods
+ *  dropdown so both paths are identical. */
+async function insertPaymentCard(
+  playerId: string,
+  method: PaymentMethod,
+): Promise<void> {
+  await insertSystemMessage(playerId, "payment_card", {
+    payment_method_id: method.id,
+    snapshot: {
+      name: method.name,
+      account_name: method.account_name,
+      brand_color: method.brand_color,
+      handle: method.handle,
+      note: method.note,
+      pay_link: method.pay_link,
+    },
+  });
+}
+
 /**
  * Player picks an item from a games_list / pay_list message.
  * Games → create-or-return account (R1). Payment method → payment card.
@@ -1007,19 +1028,7 @@ export async function chatPick(
     const methods = await fetchActiveMethods();
     const method = methods.find((m) => m.id === pickId);
     if (!method) return { ok: false, error: "Unknown payment method." };
-    deliver = async () => {
-      await insertSystemMessage(user.id, "payment_card", {
-        payment_method_id: method.id,
-        snapshot: {
-          name: method.name,
-          account_name: method.account_name,
-          brand_color: method.brand_color,
-          handle: method.handle,
-          note: method.note,
-          pay_link: method.pay_link,
-        },
-      });
-    };
+    deliver = () => insertPaymentCard(user.id, method);
   }
 
   await service
@@ -1030,6 +1039,134 @@ export async function chatPick(
     .eq("id", messageId);
   await background(deliver);
 
+  return { ok: true };
+}
+
+/**
+ * Composer dropdown catalog (2026-12-29): the player chat ribbon
+ * carries Games + Payment Methods chips like the admin SEND bar.
+ * Loaded lazily on first chip tap so chat first paint pays nothing.
+ * ownedGameIds lets the dropdown badge games the player already has.
+ */
+export async function getChatCatalog(): Promise<{
+  games: { id: string; name: string }[];
+  methods: { id: string; name: string; brand_color: string | null }[];
+  ownedGameIds: string[];
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { games: [], methods: [], ownedGameIds: [] };
+  const [games, methods, owned] = await Promise.all([
+    fetchActiveGames(),
+    fetchActiveMethods(),
+    supabase
+      .from("game_accounts")
+      .select("game_id")
+      .eq("player_id", user.id),
+  ]);
+  return {
+    games: games.map((g) => ({ id: g.id, name: g.name })),
+    methods: methods.map((m) => ({
+      id: m.id,
+      name: m.name,
+      brand_color: m.brand_color,
+    })),
+    ownedGameIds: ((owned.data ?? []) as { game_id: string }[]).map(
+      (r) => r.game_id,
+    ),
+  };
+}
+
+/**
+ * Player selects a game from the composer Games dropdown
+ * (2026-12-29). Same flow as picking from an admin-sent games list:
+ * deliverAccount announces the player's request (admin sees the game
+ * named in thread + bell), an existing account re-surfaces the old
+ * card, a new one runs setup note -> card. A repeat tap inside the
+ * 2-minute dedupe window is a no-op (card already just landed).
+ */
+export async function pickComposerGame(
+  rawGameId: string,
+): Promise<ActionResult & { deduped?: boolean }> {
+  const parsed = gameIdSchema.safeParse(rawGameId);
+  if (!parsed.success) return { ok: false, error: "Unknown game." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "You're signed out. Please sign in again." };
+  if (await isPlayerBlocked(user.id)) {
+    return { ok: false, error: "Your account has been blocked. Please contact support." };
+  }
+  const games = await fetchActiveGames();
+  const game = games.find((g) => g.id === parsed.data);
+  if (!game) return { ok: false, error: "Unknown game." };
+  if (await recentRequestMessageExists(user.id, game)) {
+    return { ok: true, deduped: true };
+  }
+  try {
+    await deliverAccount(user.id, game, true);
+  } catch {
+    return { ok: false, error: "Couldn't set that up. Try again." };
+  }
+  return { ok: true };
+}
+
+/**
+ * Player selects a payment method from the composer Payment Methods
+ * dropdown (2026-12-29). Their own message names the method (admin
+ * thread + bell), then the same payment card an admin send produces
+ * — handle, Pay link, I've-paid screenshot — opens for the player.
+ */
+export async function pickComposerMethod(
+  rawMethodId: string,
+): Promise<ActionResult & { deduped?: boolean }> {
+  const parsed = gameIdSchema.safeParse(rawMethodId);
+  if (!parsed.success) return { ok: false, error: "Unknown payment method." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "You're signed out. Please sign in again." };
+  if (await isPlayerBlocked(user.id)) {
+    return { ok: false, error: "Your account has been blocked. Please contact support." };
+  }
+  const methods = await fetchActiveMethods();
+  const method = methods.find((m) => m.id === parsed.data);
+  if (!method) return { ok: false, error: "Unknown payment method." };
+  const text = `I want to pay with ${method.name}`;
+  // Dedupe double taps: same request inside 2 minutes already put
+  // the card in thread.
+  const service = createServiceClient();
+  const { data: recent } = await service
+    .from("chat_messages")
+    .select("body, created_at")
+    .eq("player_id", user.id)
+    .eq("sender", "player")
+    .eq("kind", "text")
+    .order("created_at", { ascending: false })
+    .limit(5);
+  const cutoff = Date.now() - 2 * 60 * 1000;
+  const dup = ((recent ?? []) as { body: { text?: string } | null; created_at: string }[]).some(
+    (r) => r.body?.text === text && new Date(r.created_at).getTime() >= cutoff,
+  );
+  if (dup) return { ok: true, deduped: true };
+  const { error } = await supabase.from("chat_messages").insert({
+    player_id: user.id,
+    sender: "player",
+    kind: "text",
+    body: { text },
+    is_read_by_admin: false,
+    is_read_by_player: true,
+  });
+  if (error) return { ok: false, error: "Couldn't send. Try again." };
+  await background(async () => {
+    await markPromoChatted(createServiceClient(), user.id);
+    await notifyAdmin("message", user.id, text);
+  });
+  await insertPaymentCard(user.id, method);
   return { ok: true };
 }
 

@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";import Link fro
 import { createClient } from "@/lib/supabase/client";
 import {
   BellIcon,
+  CardIcon,
   CheckIcon,
   ChevronLeftIcon,
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  GamepadIcon,
   HeadsetIcon,
   ImageIcon,
   LinkIcon,
@@ -49,6 +51,9 @@ import { THUMBS_UP, isThumbsUpOnly } from "@/lib/chat-thumbs";
 import {
   chatPick,
   getAccountCard,
+  getChatCatalog,
+  pickComposerGame,
+  pickComposerMethod,
   getScreenshotUrl,
   getThread,
   getThreadOlder,
@@ -1243,6 +1248,18 @@ export default function ChatClient({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  // Composer ribbon dropdowns (2026-12-29): Games + Payment Methods
+  // chips like the admin SEND bar. Catalog loads lazily on first tap
+  // so chat first paint pays nothing; picks reuse the games_list /
+  // pay_list flows server-side.
+  const [catalogOpen, setCatalogOpen] = useState<"games" | "pay" | null>(null);
+  const [catalog, setCatalog] = useState<{
+    games: { id: string; name: string }[];
+    methods: { id: string; name: string; brand_color: string | null }[];
+    ownedGameIds: string[];
+  } | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogBusy, setCatalogBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Own sends render instantly (echoes) — previously a sent message
   // appeared only after the server round trip + refresh, so the player
@@ -1650,6 +1667,91 @@ export default function ChatClient({
     // Original may sit in an older page — load one page and retry.
     await loadOlder();
     window.setTimeout(() => jumpToChatMessage(id), 80);
+  }
+
+  async function toggleCatalog(kind: "games" | "pay") {
+    setEmojiOpen(false);
+    if (catalogOpen === kind) {
+      setCatalogOpen(null);
+      return;
+    }
+    setCatalogOpen(kind);
+    if (!catalog && !catalogLoading) {
+      setCatalogLoading(true);
+      try {
+        setCatalog(await getChatCatalog());
+      } catch {
+        setError("Couldn't load the list. Try again.");
+        setCatalogOpen(null);
+      } finally {
+        setCatalogLoading(false);
+      }
+    }
+  }
+
+  // Game pick from the ribbon: request echoes instantly, panel
+  // closes, typing dots run until the account card lands (existing
+  // account = old card re-mentioned, new = setup + card).
+  async function pickGame(game: { id: string; name: string }) {
+    if (catalogBusy) return;
+    setCatalogBusy(game.id);
+    setCatalogOpen(null);
+    setError(null);
+    const echo = makeEcho("text", {
+      text: `Hi, I want a ${game.name} account please 🙏`,
+    });
+    setEchoes((prev) => [...prev, echo]);
+    startPreparing("account");
+    try {
+      const res = await pickComposerGame(game.id);
+      if (!res.ok) throw new Error(res.error);
+      if (res.deduped) {
+        setEchoes((prev) => prev.filter((e) => e.id !== echo.id));
+        stopPreparing();
+      }
+      // Owned badge stays fresh for the next open.
+      setCatalog((prev) =>
+        prev && !prev.ownedGameIds.includes(game.id)
+          ? { ...prev, ownedGameIds: [...prev.ownedGameIds, game.id] }
+          : prev,
+      );
+    } catch (e) {
+      setEchoes((prev) => prev.filter((x) => x.id !== echo.id));
+      stopPreparing();
+      setError(e instanceof Error ? e.message : "Couldn't set that up. Try again.");
+    } finally {
+      setCatalogBusy(null);
+      void refresh();
+      scrollChatToBottom(true);
+    }
+  }
+
+  // Payment pick from the ribbon: own message names the method,
+  // then the same payment card an admin send produces opens here.
+  async function pickMethod(method: { id: string; name: string }) {
+    if (catalogBusy) return;
+    setCatalogBusy(method.id);
+    setCatalogOpen(null);
+    setError(null);
+    const echo = makeEcho("text", { text: `I want to pay with ${method.name}` });
+    setEchoes((prev) => [...prev, echo]);
+    startPreparing("payment_card");
+    try {
+      const res = await pickComposerMethod(method.id);
+      if (!res.ok) throw new Error(res.error);
+      if (res.deduped) {
+        setEchoes((prev) => prev.filter((e) => e.id !== echo.id));
+        stopPreparing();
+      }
+    } catch (e) {
+      setEchoes((prev) => prev.filter((x) => x.id !== echo.id));
+      stopPreparing();
+      setError(e instanceof Error ? e.message : "Couldn't send. Try again.");
+    } finally {
+      setCatalogBusy(null);
+      void refresh();
+      scrollChatToBottom(true);
+    }
   }
 
   function send(text: string, opts?: { ignoreQuote?: boolean }) {
@@ -2167,6 +2269,107 @@ export default function ChatClient({
             onCancel={() => setQuote(null)}
           />
         ) : null}
+        {/* Ribbon dropdowns (2026-12-29): Games + Payment Methods in
+            the same ribbon above the composer, like the admin SEND
+            bar. One compact row, horizontally scrollable on small
+            phones; the panel wraps chips and caps its height so the
+            composer never leaves the screen. */}
+        {catalogOpen ? (
+          <div
+            role="group"
+            aria-label={catalogOpen === "games" ? "Choose a game" : "Choose a payment method"}
+            className="mb-2 max-h-[38dvh] overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-2"
+          >
+            {catalogLoading || !catalog ? (
+              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                Loading…
+              </p>
+            ) : catalogOpen === "games" ? (
+              catalog.games.length === 0 ? (
+                <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                  No games right now. Ask support.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {catalog.games.map((g) => {
+                    const owned = catalog.ownedGameIds.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        disabled={catalogBusy !== null}
+                        onClick={() => void pickGame(g)}
+                        className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                      >
+                        {catalogBusy === g.id ? "Sending…" : g.name}
+                        {owned ? (
+                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-extrabold text-gold">
+                            Your account
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            ) : catalog.methods.length === 0 ? (
+              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                No payment methods right now. Ask support.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {catalog.methods.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={catalogBusy !== null}
+                    onClick={() => void pickMethod(m)}
+                    className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                  >
+                    {m.brand_color ? (
+                      <span
+                        aria-hidden
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: m.brand_color }}
+                      />
+                    ) : null}
+                    {catalogBusy === m.id ? "Sending…" : m.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+        <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => void toggleCatalog("games")}
+            aria-expanded={catalogOpen === "games"}
+            className={`flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold transition active:scale-95 ${
+              catalogOpen === "games"
+                ? "border-gold bg-gold/15 text-gold"
+                : "border-gold/50 text-gold hover:bg-gold/10"
+            }`}
+          >
+            <GamepadIcon className="h-4 w-4" />
+            Games
+            <span className={`transition-transform ${catalogOpen === "games" ? "rotate-180" : ""}`}>▾</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleCatalog("pay")}
+            aria-expanded={catalogOpen === "pay"}
+            className={`flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold transition active:scale-95 ${
+              catalogOpen === "pay"
+                ? "border-gold bg-gold/15 text-gold"
+                : "border-surface-border text-text-secondary hover:border-gold/50 hover:text-gold"
+            }`}
+          >
+            <CardIcon className="h-4 w-4" />
+            Payment Methods
+            <span className={`transition-transform ${catalogOpen === "pay" ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        </div>
         {emojiOpen ? (
           <div
             role="group"
@@ -2231,7 +2434,7 @@ export default function ChatClient({
           </button>
           <button
             type="button"
-            onClick={() => setEmojiOpen((v) => !v)}
+            onClick={() => { setCatalogOpen(null); setEmojiOpen((v) => !v); }}
             aria-label="Emoji"
             aria-expanded={emojiOpen}
             className={`flex h-11 w-9 shrink-0 items-center justify-center rounded-full transition hover:text-gold ${
