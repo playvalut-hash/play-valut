@@ -12,6 +12,20 @@ const IMAGE_CACHE = "pv-images-v1";
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
+  // Navigation preload (2026-12-29 mobile speed): the browser starts
+  // fetching the page in parallel with service-worker boot instead
+  // of waiting for it — the installed app's first paint no longer
+  // pays SW startup serially. HTML itself is never cached.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        const preload = await event.preloadResponse;
+        if (preload) return preload;
+        return fetch(req);
+      })(),
+    );
+    return;
+  }
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const isStatic = url.pathname.startsWith("/_next/static/");
@@ -41,10 +55,33 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  // Precache the app-shell images so a cold open never waits on
+  // them; hashed JS/CSS chunks runtime-cache on first use.
+  event.waitUntil(
+    caches
+      .open(IMAGE_CACHE)
+      .then((cache) =>
+        cache.addAll([
+          "/icons/icon-192.png",
+          "/icons/icon-512.png",
+          "/login-bg-640.webp",
+        ]),
+      )
+      .catch(function () {})
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload
+          .enable()
+          .catch(function () {});
+      }
+    })(),
+  );
   event.waitUntil(
     caches
       .keys()

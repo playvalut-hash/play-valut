@@ -55,6 +55,10 @@ export default async function ChatPage() {
         .filter((v): v is string => typeof v === "string"),
     ),
   ];
+  // Cards and screenshot URLs are independent — resolve them in
+  // PARALLEL (2026-12-29 mobile speed: they used to run one after
+  // the other, two server round trips before first paint).
+  const resolveCards = async (): Promise<Record<string, AccountCard>> => {
   const initialCards: Record<string, AccountCard> = {};
   if (accountIds.length > 0) {
     const { data: rows } = await supabase
@@ -90,7 +94,11 @@ export default async function ChatPage() {
     }
   }
 
+  return initialCards;
+  };
+
   // ── Batch-mint screenshot URLs (one Storage call for all shots) ──
+  const resolveShotUrls = async (): Promise<Record<string, string>> => {
   const shotPaths = [
     ...new Set(
       initialMessages
@@ -116,6 +124,14 @@ export default async function ChatPage() {
       }
     }
   }
+
+  return initialShotUrls;
+  };
+
+  const [initialCards, initialShotUrls] = await Promise.all([
+    resolveCards(),
+    resolveShotUrls(),
+  ]);
 
   return (
     <ChatClient

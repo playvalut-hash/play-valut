@@ -6,14 +6,11 @@ import { getBranding } from "../../_branding-server";
 import { getTickerState, signOut } from "./_actions";
 import { LockIcon } from "@/components/icons";
 import GuestBanner from "./_guest-banner";
-import PresenceHeartbeat from "./_presence";
-import HistoryLiveSync from "./_history-live-sync";
-import NotifySetup from "./_notify-setup";
 import Tabs, { TabBarSpacer, TopBar } from "./_tabs";
 import { DesktopOffersRail, MobileOffersTicker } from "./_offers-ticker";
 import TickerSync from "./_ticker-sync";
-import FloatingContactButtons from "./_floating-contact";
-import FloatingChat from "./_floating-chat";
+import ChatBackGuard from "./_chat-back-guard";
+import DeferredShell from "./_deferred-shell";
 
 /** All pages here are auth-gated: skip prerendering. */
 export const instant = false;
@@ -165,19 +162,16 @@ export default async function PlayerLayout({
           </main>
           <DesktopOffersRail initial={initialTicker} />
         </div>
-        <PresenceHeartbeat />
-        <HistoryLiveSync playerId={blockedInfo.playerId} />
-        <NotifySetup
+        {/* Phone back from a cold-open chat goes to the dashboard,
+            not app-close (2026-12-29). */}
+        <ChatBackGuard />
+        {/* Presence, notify setup, floating buttons/chat: split out
+            of the first-load bundle so the first screen paints fast
+            on mobile (2026-12-29). */}
+        <DeferredShell
           playerId={blockedInfo.playerId}
           isGuest={blockedInfo.isGuest}
-        />
-        {/* Floating WhatsApp/Facebook/Telegram buttons (admin
-            Branding toggles + links); guest and registered both. */}
-        <FloatingContactButtons links={branding.contact_links} />
-        {/* Floating green chat button + overlay inbox (2026-12-28):
-            unread badge while on the dashboard, full chat inside. */}
-        <FloatingChat
-          playerId={blockedInfo.playerId}
+          contactLinks={branding.contact_links}
           bubbleColorId={branding.chat_bubble_color}
         />
       </div>
