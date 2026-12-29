@@ -1,25 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { shouldSeedChatBack } from "../chat-back";
+import { chatBackSeedUrls, shouldSeedChatBack } from "../chat-back";
 
 describe("shouldSeedChatBack", () => {
-  it("seeds when chat is the first screen of the session (PWA open)", () => {
-    expect(
-      shouldSeedChatBack({ pathname: "/app/chat", sessionStarted: false }),
-    ).toBe(true);
+  it("seeds when chat is the first screen of the load (PWA open)", () => {
+    expect(shouldSeedChatBack({ initialPathname: "/app/chat" })).toBe(true);
   });
 
-  it("does not seed when chat was reached from inside the app", () => {
-    expect(
-      shouldSeedChatBack({ pathname: "/app/chat", sessionStarted: true }),
-    ).toBe(false);
+  it("seeds on every cold open — no session flag to go stale", () => {
+    // Regression: the sessionStorage gate stopped seeding after the
+    // first session because Android restores it on app reopen.
+    for (let open = 0; open < 5; open++) {
+      expect(shouldSeedChatBack({ initialPathname: "/app/chat" })).toBe(true);
+    }
   });
 
-  it("never seeds on the dashboard or other pages", () => {
+  it("never seeds when the load started elsewhere (in-app chat)", () => {
+    expect(shouldSeedChatBack({ initialPathname: "/app" })).toBe(false);
+    expect(shouldSeedChatBack({ initialPathname: "/app/accounts" })).toBe(
+      false,
+    );
+    expect(shouldSeedChatBack({ initialPathname: "/login" })).toBe(false);
+  });
+});
+
+describe("chatBackSeedUrls", () => {
+  it("puts the dashboard under chat so back pops to /app", () => {
     expect(
-      shouldSeedChatBack({ pathname: "/app", sessionStarted: false }),
-    ).toBe(false);
+      chatBackSeedUrls({ pathname: "/app/chat", search: "", hash: "" }),
+    ).toEqual({ under: "/app", top: "/app/chat" });
+  });
+
+  it("keeps the chat query and hash on the top entry", () => {
     expect(
-      shouldSeedChatBack({ pathname: "/app/accounts", sessionStarted: false }),
-    ).toBe(false);
+      chatBackSeedUrls({
+        pathname: "/app/chat",
+        search: "?from=push",
+        hash: "#msg-1",
+      }),
+    ).toEqual({ under: "/app", top: "/app/chat?from=push#msg-1" });
   });
 });

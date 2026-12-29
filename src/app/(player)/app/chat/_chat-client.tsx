@@ -1248,7 +1248,7 @@ export default function ChatClient({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  // Composer ribbon dropdowns (2026-12-29): Games + Payment Methods
+  // Top action bar dropdowns (2026-12-29): Games + Payment Methods
   // chips like the admin SEND bar. Catalog loads lazily on first tap
   // so chat first paint pays nothing; picks reuse the games_list /
   // pay_list flows server-side.
@@ -1689,7 +1689,7 @@ export default function ChatClient({
     }
   }
 
-  // Game pick from the ribbon: request echoes instantly, panel
+  // Game pick from the top bar: request echoes instantly, panel
   // closes, typing dots run until the account card lands (existing
   // account = old card re-mentioned, new = setup + card).
   async function pickGame(game: { id: string; name: string }) {
@@ -1726,7 +1726,7 @@ export default function ChatClient({
     }
   }
 
-  // Payment pick from the ribbon: own message names the method,
+  // Payment pick from the top bar: own message names the method,
   // then the same payment card an admin send produces opens here.
   async function pickMethod(method: { id: string; name: string }) {
     if (catalogBusy) return;
@@ -2076,7 +2076,7 @@ export default function ChatClient({
     >
       {/* Support card header. On phones it replaces the top bar, so
           back and menu live here and the chat gets the full screen. */}
-      <header className="pv-bar z-10 flex shrink-0 items-center gap-2 border-b border-line px-2 py-2.5 md:gap-3 md:px-5 md:py-3">
+      <header className="pv-bar z-10 flex shrink-0 items-center gap-2 px-2 py-2 md:gap-3 md:px-5 md:py-2.5">
         {embedded ? (
           <button
             type="button"
@@ -2131,6 +2131,110 @@ export default function ChatClient({
           </span>
         </button>
       </header>
+
+        {/* Top action bar (2026-12-29): Games + Payment Methods sit
+            compactly under the Live Support header, not in a bottom
+            ribbon — the composer stays slim. Panel overlays the
+            thread so opening it never shifts the layout. */}
+      <div className="pv-bar relative z-20 shrink-0 border-b border-line px-2 py-1.5 md:px-5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => void toggleCatalog("games")}
+            aria-expanded={catalogOpen === "games"}
+            className={`flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-bold transition active:scale-95 ${
+              catalogOpen === "games"
+                ? "border-gold bg-gold/15 text-gold"
+                : "border-gold/50 text-gold hover:bg-gold/10"
+            }`}
+          >
+            <GamepadIcon className="h-4 w-4" />
+            Games
+            <span className={`transition-transform ${catalogOpen === "games" ? "rotate-180" : ""}`}>▾</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleCatalog("pay")}
+            aria-expanded={catalogOpen === "pay"}
+            className={`flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-bold transition active:scale-95 ${
+              catalogOpen === "pay"
+                ? "border-gold bg-gold/15 text-gold"
+                : "border-surface-border text-text-secondary hover:border-gold/50 hover:text-gold"
+            }`}
+          >
+            <CardIcon className="h-4 w-4" />
+            Payment Methods
+            <span className={`transition-transform ${catalogOpen === "pay" ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        </div>
+
+        {catalogOpen ? (
+          <div
+            role="group"
+            aria-label={catalogOpen === "games" ? "Choose a game" : "Choose a payment method"}
+            className="absolute inset-x-2 top-full z-30 mt-1 max-h-[38dvh] overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-2 shadow-2xl md:inset-x-5"
+          >
+            {catalogLoading || !catalog ? (
+              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                Loading…
+              </p>
+            ) : catalogOpen === "games" ? (
+              catalog.games.length === 0 ? (
+                <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                  No games right now. Ask support.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {catalog.games.map((g) => {
+                    const owned = catalog.ownedGameIds.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        disabled={catalogBusy !== null}
+                        onClick={() => void pickGame(g)}
+                        className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                      >
+                        {catalogBusy === g.id ? "Sending…" : g.name}
+                        {owned ? (
+                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-extrabold text-gold">
+                            Your account
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            ) : catalog.methods.length === 0 ? (
+              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
+                No payment methods right now. Ask support.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {catalog.methods.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={catalogBusy !== null}
+                    onClick={() => void pickMethod(m)}
+                    className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
+                  >
+                    {m.brand_color ? (
+                      <span
+                        aria-hidden
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: m.brand_color }}
+                      />
+                    ) : null}
+                    {catalogBusy === m.id ? "Sending…" : m.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
 
       {/* Thread */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -2259,8 +2363,8 @@ export default function ChatClient({
           standard 44px touch size; desktop keeps its larger size. */}
       <form
         onSubmit={onSubmit}
-        className="relative shrink-0 border-t border-line bg-bg px-2 py-2 md:px-5 md:py-3"
-        style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
+        className="relative shrink-0 border-t border-line bg-bg px-2 py-1.5 md:px-5 md:py-2"
+        style={{ paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))" }}
       >
         {quote ? (
           <ComposerQuotePreview
@@ -2269,107 +2373,6 @@ export default function ChatClient({
             onCancel={() => setQuote(null)}
           />
         ) : null}
-        {/* Ribbon dropdowns (2026-12-29): Games + Payment Methods in
-            the same ribbon above the composer, like the admin SEND
-            bar. One compact row, horizontally scrollable on small
-            phones; the panel wraps chips and caps its height so the
-            composer never leaves the screen. */}
-        {catalogOpen ? (
-          <div
-            role="group"
-            aria-label={catalogOpen === "games" ? "Choose a game" : "Choose a payment method"}
-            className="mb-2 max-h-[38dvh] overflow-y-auto rounded-2xl border border-line bg-surface-elevated p-2"
-          >
-            {catalogLoading || !catalog ? (
-              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
-                Loading…
-              </p>
-            ) : catalogOpen === "games" ? (
-              catalog.games.length === 0 ? (
-                <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
-                  No games right now. Ask support.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {catalog.games.map((g) => {
-                    const owned = catalog.ownedGameIds.includes(g.id);
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        disabled={catalogBusy !== null}
-                        onClick={() => void pickGame(g)}
-                        className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
-                      >
-                        {catalogBusy === g.id ? "Sending…" : g.name}
-                        {owned ? (
-                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-extrabold text-gold">
-                            Your account
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              )
-            ) : catalog.methods.length === 0 ? (
-              <p className="px-2 py-3 text-center text-[13px] font-semibold text-text-secondary">
-                No payment methods right now. Ask support.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {catalog.methods.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={catalogBusy !== null}
-                    onClick={() => void pickMethod(m)}
-                    className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[13px] font-bold text-gold transition hover:bg-gold/10 active:scale-95 disabled:opacity-40"
-                  >
-                    {m.brand_color ? (
-                      <span
-                        aria-hidden
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: m.brand_color }}
-                      />
-                    ) : null}
-                    {catalogBusy === m.id ? "Sending…" : m.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : null}
-        <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => void toggleCatalog("games")}
-            aria-expanded={catalogOpen === "games"}
-            className={`flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold transition active:scale-95 ${
-              catalogOpen === "games"
-                ? "border-gold bg-gold/15 text-gold"
-                : "border-gold/50 text-gold hover:bg-gold/10"
-            }`}
-          >
-            <GamepadIcon className="h-4 w-4" />
-            Games
-            <span className={`transition-transform ${catalogOpen === "games" ? "rotate-180" : ""}`}>▾</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void toggleCatalog("pay")}
-            aria-expanded={catalogOpen === "pay"}
-            className={`flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold transition active:scale-95 ${
-              catalogOpen === "pay"
-                ? "border-gold bg-gold/15 text-gold"
-                : "border-surface-border text-text-secondary hover:border-gold/50 hover:text-gold"
-            }`}
-          >
-            <CardIcon className="h-4 w-4" />
-            Payment Methods
-            <span className={`transition-transform ${catalogOpen === "pay" ? "rotate-180" : ""}`}>▾</span>
-          </button>
-        </div>
         {emojiOpen ? (
           <div
             role="group"
@@ -2408,7 +2411,7 @@ export default function ChatClient({
             ))}
           </div>
         ) : null}
-        <div className="flex items-end gap-1.5 md:gap-2">
+        <div className="flex items-end gap-1 md:gap-2">
           <label className="sr-only" htmlFor="chat-input">
             Type a message
           </label>
@@ -2428,7 +2431,7 @@ export default function ChatClient({
             onClick={() => imageInputRef.current?.click()}
             aria-label="Send an image"
             title="Send an image (or paste one)"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition hover:bg-gold/10 hover:text-gold disabled:opacity-50"
+            className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary transition hover:bg-gold/10 hover:text-gold disabled:opacity-50"
           >
             <ImageIcon className="h-[22px] w-[22px]" />
           </button>
@@ -2437,7 +2440,7 @@ export default function ChatClient({
             onClick={() => { setCatalogOpen(null); setEmojiOpen((v) => !v); }}
             aria-label="Emoji"
             aria-expanded={emojiOpen}
-            className={`flex h-11 w-9 shrink-0 items-center justify-center rounded-full transition hover:text-gold ${
+            className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-full transition hover:text-gold ${
               emojiOpen ? "text-gold" : "text-text-secondary"
             }`}
           >
@@ -2476,14 +2479,14 @@ export default function ChatClient({
                 composerRef.current?.scrollIntoView({ block: "nearest" });
               }, 300);
             }}
-            className="max-h-[150px] no-scrollbar min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[22px] border border-surface-border bg-surface-input px-4 py-2.5 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:text-[15px]"
+            className="max-h-[150px] no-scrollbar min-h-[40px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[20px] border border-surface-border bg-surface-input px-3.5 py-2 text-base leading-snug text-text-primary placeholder:text-text-muted focus:border-gold/60 focus:outline-none md:text-[15px]"
           />
           <button
             type="button"
             onClick={() => send(THUMBS_UP, { ignoreQuote: true })}
             aria-label="Send thumbs up"
             title="Send thumbs up"
-            className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[20px] leading-none transition hover:scale-110 hover:bg-gold/10 active:scale-95"
+            className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[19px] leading-none transition hover:scale-110 hover:bg-gold/10 active:scale-95"
           >
             {THUMBS_UP}
           </button>
@@ -2491,7 +2494,7 @@ export default function ChatClient({
             type="submit"
             disabled={!input.trim()}
             aria-label="Send message"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition hover:brightness-110 disabled:opacity-50"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold text-gold-ink transition hover:brightness-110 disabled:opacity-50"
           >
             <SendIcon className="h-5 w-5" />
           </button>
