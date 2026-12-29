@@ -200,6 +200,8 @@ function ShotMessage({
             <img
               src={url}
               alt={caption || "Screenshot"}
+              loading="lazy"
+              decoding="async"
               className="max-h-56 w-full object-cover"
             />
           ) : (
@@ -289,26 +291,21 @@ function AccountCardMessage({
           // Transient failure — keep showing the current card.
         });
     };
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`account-card:${message.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "game_accounts",
-          filter: `id=eq.${accountId}`,
-        },
-        (payload) => {
-          if (payload.eventType === "DELETE") {
-            if (!cancelled) setDeleted(true);
-          } else {
-            refetch();
-          }
-        },
-      )
-      .subscribe();
+    // One shared game_accounts channel for the whole thread lives in
+    // ChatClient (2026-12-29 mobile speed: every card used to open
+    // its own realtime subscription — a long thread meant dozens of
+    // channels joining on open). It re-broadcasts row changes here.
+    const onAccountChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ id?: string; deleted?: boolean }>)
+        .detail;
+      if (!detail || detail.id !== accountId) return;
+      if (detail.deleted) {
+        if (!cancelled) setDeleted(true);
+      } else {
+        refetch();
+      }
+    };
+    window.addEventListener("pv:account-changed", onAccountChanged);
     const onVisible = () => {
       if (document.visibilityState === "visible") refetch();
     };
@@ -316,7 +313,7 @@ function AccountCardMessage({
     window.addEventListener("focus", onVisible);
     return () => {
       cancelled = true;
-      void supabase.removeChannel(channel);
+      window.removeEventListener("pv:account-changed", onAccountChanged);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
@@ -1434,9 +1431,9 @@ export default function ChatClient({
       // short window means the full history fits, so stale older pages
       // drop and pagination resets.
       const merged = hasOlderRef.current
-        ? mergeThreadMessages(messagesRef.current, thread, 200, (m) => m.created_at)
+        ? mergeThreadMessages(messagesRef.current, thread, 60, (m) => m.created_at)
         : thread;
-      if (thread.length < 200) {
+      if (thread.length < 60) {
         hasOlderRef.current = false;
         setOlderExhausted(false);
       }
@@ -1542,8 +1539,38 @@ export default function ChatClient({
         },
       )
       .subscribe();
+    // Shared account-row channel: one subscription for every card in
+    // the thread (see AccountCardMessage). Changes re-broadcast as a
+    // window event; only the matching card refetches.
+    const accountChannel = supabase
+      .channel(`accounts:${playerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "game_accounts",
+          filter: `player_id=eq.${playerId}`,
+        },
+        (payload) => {
+          const row = (payload.new ?? payload.old) as
+            | { id?: string }
+            | null;
+          if (!row?.id) return;
+          window.dispatchEvent(
+            new CustomEvent("pv:account-changed", {
+              detail: {
+                id: row.id,
+                deleted: payload.eventType === "DELETE",
+              },
+            }),
+          );
+        },
+      )
+      .subscribe();
     return () => {
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(accountChannel);
     };
   }, [playerId, refresh]);
 
@@ -2074,6 +2101,16 @@ export default function ChatClient({
       className="flex min-h-0 flex-1 flex-col"
       style={!embedded && chatRootH ? { height: chatRootH, flex: "none" } : undefined}
     >
+      {/* Pinned chat head (2026-12-29): Live Support header + chips
+          stick together under the offers ticker, so page scroll can
+          never slide the header away and leave chips covering it. */}
+      <div
+        className={`pv-bar sticky z-20 shrink-0 ${
+          embedded
+            ? "top-0"
+            : "top-[calc(env(safe-area-inset-top)+var(--pv-ticker-h,0px))] md:top-16"
+        }`}
+      >
       {/* Support card header. On phones it replaces the top bar, so
           back and menu live here and the chat gets the full screen. */}
       <header className="pv-bar z-10 flex shrink-0 items-center gap-2 px-2 py-2 md:gap-3 md:px-5 md:py-2.5">
@@ -2235,6 +2272,7 @@ export default function ChatClient({
           </div>
         ) : null}
       </div>
+      </div>
 
       {/* Thread */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -2244,7 +2282,7 @@ export default function ChatClient({
         aria-live="polite"
         className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-near-black/60 px-3 py-4 md:px-6"
       >
-        {messages.length >= 200 && !olderExhausted ? (
+        {messages.length >= 60 && !olderExhausted ? (
           <button
             type="button"
             onClick={() => void loadOlder()}

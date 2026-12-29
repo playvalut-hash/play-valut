@@ -33,11 +33,13 @@ export default async function ChatPage() {
         "id, player_id, sender, kind, body, is_read_by_admin, is_read_by_player, created_at",
       )
       .eq("player_id", user.id)
-      // LATEST 500, not the OLDEST 500 (Build 42): ascending+limit silently
-      // hid every message past #500 in long threads — the player stopped
-      // seeing new admin messages while the admin still saw them.
+      // LATEST 60 (2026-12-29 mobile speed: was 200 — first paint
+      // rendered 200 bubbles/cards/screenshots and every poll
+      // re-fetched them; older history pages in via Load older).
+      // Latest, not oldest (Build 42): ascending+limit silently hid
+      // every message past the window in long threads.
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(60),
   ]);
 
   // Side-specific notes: the admin's discussion note never reaches the
