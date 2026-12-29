@@ -9,6 +9,7 @@ import {
   subscribeActivate,
 } from "./_guest-activate-store";
 import { trackGuestDevice } from "./_actions";
+import { prepareGuestGoogleActivation } from "./_guest-activate-actions";
 
 /** Guest banner + activate sheet. Shows ONLY for anonymous (guest)
  *  sessions. The guest's chat, accounts and deposits already live
@@ -128,13 +129,33 @@ export default function GuestBanner({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      if (error) {
-        setNotice("Google sign-in isn't set up yet. Please try again.");
+      if (!error) return;
+      // Manual linking is disabled in Supabase Auth (verified live:
+      // linkIdentity returns manual_linking_disabled), and the same
+      // fallback covers a Google identity that already belongs to
+      // another account. Fall back to a plain Google sign-in; the
+      // signed cookie minted server-side lets the callback merge
+      // this guest's chat/games/deposits into the Google account,
+      // so activation still loses nothing. Plain Google LOGIN was
+      // never affected — it never needed manual linking.
+      const code = (error as { code?: string }).code;
+      if (code === "manual_linking_disabled" || code === "identity_already_exists") {
+        const prepared = await prepareGuestGoogleActivation();
+        if (prepared.ok) {
+          const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: `${window.location.origin}/auth/callback`,
+            },
+          });
+          if (!oauthErr) return;
+        }
       }
+      setNotice("Google sign-in could not start. Please try again.");
       // On success the browser leaves for Google; the callback brings
-      // the same (now linked) user back to /app.
+      // the same (now linked/merged) user back to /app.
     } catch {
-      setNotice("Google sign-in isn't set up yet. Please try again.");
+      setNotice("Google sign-in could not start. Please try again.");
     } finally {
       setBusy(false);
     }

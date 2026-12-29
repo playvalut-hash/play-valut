@@ -2,6 +2,13 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import {
+  GUEST_MERGE_COOKIE,
+  mergeGuestIntoPlayer,
+  readGuestMergeToken,
+} from "@/lib/guest-merge";
+import { createServiceClient } from "@/lib/supabase/service";
+
 /**
  * OAuth / email-confirmation callback: exchange the code for a session,
  * then land on /app. The DB trigger creates the players row for
@@ -46,6 +53,36 @@ export async function GET(request: Request) {
           data: { user },
         } = await supabase.auth.getUser();
         if (user) {
+          // Guest activation fallback: manual linking is disabled in
+          // Supabase Auth, so the Activate sheet signed the guest in
+          // with Google instead of linking. A valid signed cookie
+          // names the guest whose chat/games/deposits merge into
+          // this account now (lib/guest-merge.ts). Ordinary logins
+          // carry no such cookie and skip this entirely.
+          try {
+            const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+            const guestId = secret
+              ? readGuestMergeToken(
+                  cookieStore.get(GUEST_MERGE_COOKIE)?.value,
+                  secret,
+                )
+              : null;
+            if (guestId && guestId !== user.id) {
+              await mergeGuestIntoPlayer(
+                createServiceClient(),
+                guestId,
+                user.id,
+              );
+            }
+          } catch (e) {
+            console.error("[guest-merge] callback merge failed:", e);
+          } finally {
+            try {
+              cookieStore.delete(GUEST_MERGE_COOKIE);
+            } catch {
+              // Cookie cleanup must never break the sign-in.
+            }
+          }
           const { data: row } = await supabase
             .from("players")
             .select("email, display_name")
