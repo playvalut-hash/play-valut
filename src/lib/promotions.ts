@@ -65,14 +65,76 @@ export function normalizeChannels(channels: PromoChannels): PromoChannels {
  * queue held, Resume continues where it stopped; "cancelled" =
  * unsent recipients dropped, already-sent messages stay.
  */
-export type PromoQueueState = "sending" | "paused" | "cancelled";
+export type PromoQueueState = "sending" | "paused" | "cancelled" | "scheduled";
 
 export function promoQueueState(channels: unknown): PromoQueueState {
   if (channels && typeof channels === "object") {
     const s = (channels as { queue_state?: unknown }).queue_state;
-    if (s === "paused" || s === "cancelled") return s;
+    if (s === "paused" || s === "cancelled" || s === "scheduled") return s;
   }
   return "sending";
+}
+
+/* ── Scheduled promotions + message variations (2027-01-02) ──────────
+ * Both live in promotions.channels jsonb — no SQL migration.
+ * Scheduled: queue_state "scheduled" + scheduled_at ISO; recipients
+ * are created only when due (audience = customers at send time), then
+ * the normal paced queue takes over. Variations: channels.variations
+ * holds extra message bodies; each customer gets one variation so
+ * 1500 customers do not all receive identical text (spam signal for
+ * Chrome/Google and for customers). Unlimited variation boxes, random
+ * pick per customer, previous variation excluded when known.
+ */
+
+export function promoScheduledAt(channels: unknown): string | null {
+  if (channels && typeof channels === "object") {
+    const s = (channels as { scheduled_at?: unknown }).scheduled_at;
+    if (typeof s === "string" && Number.isFinite(Date.parse(s))) return s;
+  }
+  return null;
+}
+
+export function isPromoDue(
+  channels: unknown,
+  now: number = Date.now(),
+): boolean {
+  if (promoQueueState(channels) !== "scheduled") return false;
+  const at = promoScheduledAt(channels);
+  return at !== null && Date.parse(at) <= now;
+}
+
+/** All message bodies for a promotion: main body first, then extras. */
+export function promoVariations(body: string, channels: unknown): string[] {
+  const extras =
+    channels && typeof channels === "object"
+      ? (channels as { variations?: unknown }).variations
+      : null;
+  const list = [body];
+  if (Array.isArray(extras)) {
+    for (const v of extras) {
+      if (typeof v === "string" && v.trim()) {
+        list.push(v);
+      }
+    }
+  }
+  return list;
+}
+
+/**
+ * Random variation pick (like the extension auto-send variations):
+ * every customer gets a random one; when the customer's previous
+ * variation index is known it is excluded, so no back-to-back repeat.
+ */
+export function pickVariationIndex(
+  count: number,
+  avoidIndex: number | null = null,
+  rng: () => number = Math.random,
+): number {
+  if (count <= 1) return 0;
+  const choices = Array.from({ length: count }, (_, i) => i).filter(
+    (i) => i !== avoidIndex,
+  );
+  return choices[Math.floor(rng() * choices.length)] ?? 0;
 }
 
 /* ── Safe pacing (2027-01-02) ────────────────────────────────────────

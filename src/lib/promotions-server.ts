@@ -20,6 +20,10 @@ import {
   normalizeChannels,
   personalize,
   promoQueueState,
+  promoScheduledAt,
+  promoVariations,
+  pickVariationIndex,
+  isPromoDue,
   promoHistoryCutoffIso,
   promotionsToDelete,
   PROMO_BATCH_SIZE,
@@ -218,6 +222,8 @@ export interface PromotionView {
   audience: Audience;
   channels: PromoChannels;
   queueState: PromoQueueState;
+  scheduledAt: string | null;
+  variationCount: number;
   createdAt: string;
   sentAt: string | null;
   stats: RecipientStats;
@@ -235,13 +241,16 @@ export async function cleanupOldPromotions(svc: Svc): Promise<number> {
   try {
     const { data, error } = await svc
       .from("promotions")
-      .select("id, created_at")
+      .select("id, created_at, channels")
       .lt("created_at", promoHistoryCutoffIso())
       .limit(200);
     if (error || !data || data.length === 0) return 0;
-    const old = (data as Array<{ id: string; created_at: string }>).map(
-      (r) => ({ id: r.id, createdAt: r.created_at }),
-    );
+    const old = (
+      data as Array<{ id: string; created_at: string; channels: unknown }>
+    )
+      // A future-scheduled promotion is never history-deleted.
+      .filter((r) => promoQueueState(r.channels) !== "scheduled")
+      .map((r) => ({ id: r.id, createdAt: r.created_at }));
     const { data: queued } = await svc
       .from("promotion_recipients")
       .select("promotion_id")
@@ -273,7 +282,7 @@ export async function listPromotions(
   const { data, error } = await svc
     .from("promotions")
     .select("id, title, body, audience, channels, created_at, sent_at")
-    .gte("created_at", promoHistoryCutoffIso())
+    .or(`created_at.gte.${promoHistoryCutoffIso()},sent_at.is.null`)
     .order("created_at", { ascending: false })
     .limit(30);
   if (error) {
@@ -326,6 +335,8 @@ export async function listPromotions(
         email: r.channels?.email === true,
       },
       queueState: promoQueueState(r.channels),
+      scheduledAt: promoScheduledAt(r.channels),
+      variationCount: promoVariations(r.body, r.channels).length,
       createdAt: r.created_at,
       sentAt: r.sent_at,
       stats: summarizeRecipients(byPromo.get(r.id) ?? [], { inbox: r.channels?.inbox === true }),
@@ -363,6 +374,10 @@ export interface SendPromotionInput {
   adminId: string;
   title: string;
   body: string;
+  /** Extra message variations; each customer gets one (rotated). */
+  variations?: string[];
+  /** Future ISO time = schedule instead of sending now. */
+  scheduledAt?: string | null;
   channels: PromoChannels;
   /** Super-admin only; caller enforces the role. */
   overrideDailyLimit: boolean;
@@ -381,6 +396,7 @@ export type SendPromotionResult =
       pushFailed: number;
       pushNote: string | null;
       offerSet: boolean;
+      scheduledAt: string | null;
       perHour: number;
       estimatedMinutes: number;
     }
@@ -435,24 +451,40 @@ export async function sendPromotionCore(
     return { ok: false, error: "Turn on Notification, Inbox message, or both." };
   }
 
-  // Max 3 promotions per rolling 24h (anti-spam).
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count: sentLast24h, error: lastErr } = await svc
+  const scheduledAt =
+    input.scheduledAt && Date.parse(input.scheduledAt) > Date.now() + 60_000
+      ? new Date(input.scheduledAt).toISOString()
+      : null;
+  const variations = (input.variations ?? [])
+    .map((v) => v.trim())
+    .filter(Boolean)
+  const sendMoment = scheduledAt ? Date.parse(scheduledAt) : Date.now();
+  const since = new Date(sendMoment - 24 * 60 * 60 * 1000).toISOString();
+  const { data: recentPromos, error: lastErr } = await svc
     .from("promotions")
-    .select("id", { count: "exact", head: true })
-    .gte("sent_at", since);
+    .select("sent_at, channels")
+    .gte("created_at", new Date(sendMoment - 8 * 24 * 60 * 60 * 1000).toISOString())
+    .limit(100);
+  const sentLast24h = ((recentPromos ?? []) as Array<{
+    sent_at: string | null; channels: unknown;
+  }>).filter((r) => {
+    const t = r.sent_at ?? promoScheduledAt(r.channels);
+    return t !== null && t >= since && Date.parse(t) <= sendMoment;
+  }).length;
   if (lastErr) {
     return {
       ok: false,
       error: isMissingPromoSchema(lastErr) ? MIGRATION_HINT : "Could not check recent promotions. Try again.",
     };
   }
-  const guard = promoDailyLimit(sentLast24h ?? 0, input.overrideDailyLimit);
+  const guard = promoDailyLimit(sentLast24h, input.overrideDailyLimit);
   if (!guard.allowed) return { ok: false, error: guard.reason! };
 
-  const { players } = await fetchAudiencePlayers(svc);
+  const { players } = scheduledAt
+    ? { players: [] as AudiencePlayer[] }
+    : await fetchAudiencePlayers(svc);
   const audience = filterAudience(players, "all");
-  if (audience.length === 0) {
+  if (!scheduledAt && audience.length === 0) {
     return { ok: false, error: "No customers yet." };
   }
 
@@ -464,9 +496,16 @@ export async function sendPromotionCore(
       // DB check constraint predates the "all" audience; the recipient
       // rows are the truth (everyone non-blocked).
       audience: "all_registered",
-      channels: { ...channels, last_batch_at: null },
+      channels: {
+        ...channels,
+        last_batch_at: null,
+        ...(variations.length ? { variations } : {}),
+        ...(scheduledAt
+          ? { queue_state: "scheduled", scheduled_at: scheduledAt }
+          : {}),
+      },
       created_by: input.adminId,
-      sent_at: new Date().toISOString(),
+      sent_at: scheduledAt ? null : new Date().toISOString(),
     })
     .select("id")
     .single();
@@ -477,6 +516,15 @@ export async function sendPromotionCore(
     };
   }
   const promotionId = (promo as { id: string }).id;
+
+  if (scheduledAt) {
+    return {
+      ok: true, promotionId, recipients: 0, sentNow: 0, queuedRemaining: 0,
+      inboxSent: 0, inboxFailed: 0, pushSent: 0, pushFailed: 0,
+      pushNote: null, offerSet: false, scheduledAt,
+      perHour: PROMO_PER_HOUR, estimatedMinutes: 0,
+    };
+  }
 
   const recipientRows = audience.map((p) => ({
     promotion_id: promotionId,
@@ -514,6 +562,7 @@ export async function sendPromotionCore(
     pushFailed: first.pushFailed,
     pushNote: first.pushNote,
     offerSet,
+    scheduledAt: null,
     perHour: PROMO_PER_HOUR,
     estimatedMinutes: estimatePromoMinutes(audience.length),
   };
@@ -526,9 +575,55 @@ export async function sendPromotionCore(
  * claimed (queued -> sent) before delivery so two processors can
  * never send the same player twice.
  */
+/** Activate due scheduled promotions: create recipients (audience at
+ *  send time), set the in-app offer, hand over to the paced queue. */
+async function activateDueScheduledPromotions(svc: Svc): Promise<void> {
+  const { data } = await svc
+    .from("promotions")
+    .select("id, title, body, channels")
+    .is("sent_at", null)
+    .limit(20);
+  const due = ((data ?? []) as Array<{
+    id: string; title: string; body: string;
+    channels: Record<string, unknown> | null;
+  }>).filter((r) => isPromoDue(r.channels));
+  for (const promo of due) {
+    const { players } = await fetchAudiencePlayers(svc);
+    const audience = filterAudience(players, "all");
+    const channels = normalizeChannels({
+      inbox: promo.channels?.inbox === true,
+      push: promo.channels?.push === true,
+      email: false,
+    });
+    // Claim first so two processors never double-create recipients.
+    const { data: claimed } = await svc
+      .from("promotions")
+      .update({
+        sent_at: new Date().toISOString(),
+        channels: { ...(promo.channels ?? {}), queue_state: "sending" },
+      })
+      .eq("id", promo.id)
+      .is("sent_at", null)
+      .select("id");
+    if (!claimed || claimed.length === 0) continue;
+    const rows = audience.map((pl) => ({
+      promotion_id: promo.id,
+      player_id: pl.id,
+      status: "queued",
+      push_status: channels.push ? "queued" : null,
+      email_status: null,
+    }));
+    for (const part of chunk(rows, 500)) {
+      await svc.from("promotion_recipients").insert(part);
+    }
+    if (channels.push) await setOfferInApp(svc, promo.title, promo.body);
+  }
+}
+
 export async function processPromotionQueueCore(
   svc: Svc,
 ): Promise<PromoQueueResult> {
+  await activateDueScheduledPromotions(svc).catch(() => null);
   const empty: PromoQueueResult = {
     processed: 0, remaining: 0, waitMs: 0,
     inboxSent: 0, inboxFailed: 0, pushSent: 0, pushFailed: 0, pushNote: null,
@@ -553,10 +648,10 @@ export async function processPromotionQueueCore(
   ];
   const { data: promoData } = await svc
     .from("promotions")
-    .select("id, title, body, channels")
+    .select("id, title, body, channels, created_at")
     .in("id", queuedPromoIds);
   const promoRows = (promoData ?? []) as Array<{
-    id: string; title: string; body: string;
+    id: string; title: string; body: string; created_at: string;
     channels: (Partial<PromoChannels> & { last_batch_at?: string | null }) | null;
   }>;
   const promoById = new Map(promoRows.map((r) => [r.id, r]));
@@ -657,6 +752,35 @@ export async function processPromotionQueueCore(
       email: false,
     });
     const live = list.filter((r) => playerById.get(r.player_id)?.is_blocked !== true);
+    const bodies = promoVariations(promo.body, promo.channels);
+    // Previous variation per customer (from their last promo inbox
+    // message) is excluded from the random pick — no back-to-back.
+    const avoidByPlayer = new Map<string, number>();
+    if (bodies.length > 1) {
+      const { data: lastPromoMsgs } = await svc
+        .from("chat_messages")
+        .select("player_id, body, created_at")
+        .in("player_id", live.map((r) => r.player_id))
+        .not("body->promo_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      for (const m of (lastPromoMsgs ?? []) as Array<{
+        player_id: string;
+        body: { promo_variation?: unknown } | null;
+      }>) {
+        if (avoidByPlayer.has(m.player_id)) continue;
+        const idx = m.body?.promo_variation;
+        if (typeof idx === "number") avoidByPlayer.set(m.player_id, idx);
+      }
+    }
+    const pickFor = new Map<string, number>();
+    for (const r of live) {
+      pickFor.set(
+        r.player_id,
+        pickVariationIndex(bodies.length, avoidByPlayer.get(r.player_id) ?? null),
+      );
+    }
+    const bodyFor = (playerId: string) => bodies[pickFor.get(playerId) ?? 0];
 
     if (channels.inbox) {
       const messages = live.map((r) => ({
@@ -664,8 +788,9 @@ export async function processPromotionQueueCore(
         sender: "admin",
         kind: "text",
         body: {
-          text: personalize(promo.body, playerById.get(r.player_id)?.display_name),
+          text: personalize(bodyFor(r.player_id), playerById.get(r.player_id)?.display_name),
           promo_id: promotionId,
+          promo_variation: pickFor.get(r.player_id) ?? 0,
         },
         is_read_by_player: false,
         is_read_by_admin: true,
@@ -723,7 +848,7 @@ export async function processPromotionQueueCore(
                 sub,
                 {
                   title: personalize(promo.title || "PlayVault", player?.display_name),
-                  body: personalize(promo.body, player?.display_name),
+                  body: personalize(bodyFor(r.player_id), player?.display_name),
                   url: channels.inbox ? `/app/chat?promo=${promotionId}` : "/app",
                   tag: `promo-${promotionId}`,
                   promoId: promotionId,

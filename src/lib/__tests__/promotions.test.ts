@@ -16,6 +16,9 @@ import {
   promoHistoryCutoffIso,
   promotionsToDelete,
   isWithinPromoHistory,
+  isPromoDue,
+  pickVariationIndex,
+  promoVariations,
   PROMO_HISTORY_DAYS,
   nextBatchWaitMs,
   promoQueueState,
@@ -286,5 +289,29 @@ describe("normalizeChannels", () => {
     );
     expect(s.inboxSent).toBe(0);
     expect(s.queued).toBe(1);
+  });
+});
+
+describe("scheduled promotions + variations", () => {
+  it("due only when scheduled time passed", () => {
+    const ch = { queue_state: "scheduled", scheduled_at: "2027-01-02T10:00:00Z" };
+    expect(isPromoDue(ch, Date.parse("2027-01-02T09:59:00Z"))).toBe(false);
+    expect(isPromoDue(ch, Date.parse("2027-01-02T10:01:00Z"))).toBe(true);
+    expect(isPromoDue({ queue_state: "sending" })).toBe(false);
+  });
+  it("variations list is main body plus extras, capped", () => {
+    expect(promoVariations("A", { variations: ["B", "", "C"] })).toEqual(["A", "B", "C"]);
+    expect(promoVariations("A", null)).toEqual(["A"]);
+  });
+  it("random pick excludes previous variation, unlimited boxes", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(pickVariationIndex(3, 1)).not.toBe(1);
+    }
+    expect(pickVariationIndex(1, 0)).toBe(0);
+    expect(pickVariationIndex(4, null, () => 0)).toBe(0);
+    const many = promoVariations("A", {
+      variations: Array.from({ length: 20 }, (_, i) => `V${i}`),
+    });
+    expect(many.length).toBe(21);
   });
 });

@@ -110,6 +110,9 @@ export default function PromotionsManager({
   const [overview, setOverview] = useState(initial);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [variations, setVariations] = useState<string[]>([]);
+  const [sendLater, setSendLater] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
   // Inbox defaults OFF every time (M, 2027-01-02): admin turns it on only when wanted.
   const [channels, setChannels] = useState({ notification: true, inbox: false });
   const [openInfo, setOpenInfo] = useState<string | null>(null);
@@ -150,8 +153,11 @@ export default function PromotionsManager({
   // Auto-process the paced queue while this page is open. The server
   // gate (one batch per 5 minutes) makes frequent calls harmless.
   const queueRemaining = overview.queueRemaining;
+  const hasScheduled = overview.promotions.some(
+    (p) => p.queueState === "scheduled",
+  );
   useEffect(() => {
-    if (queueRemaining <= 0) return;
+    if (queueRemaining <= 0 && !hasScheduled) return;
     let cancelled = false;
     const tick = async () => {
       if (processing.current) return;
@@ -173,7 +179,7 @@ export default function PromotionsManager({
       cancelled = true;
       clearInterval(id);
     };
-  }, [admin.id, queueRemaining, refresh]);
+  }, [admin.id, queueRemaining, hasScheduled, refresh]);
 
   async function onSend() {
     if (sending) return;
@@ -185,9 +191,18 @@ export default function PromotionsManager({
     setError(null);
     setNotice(null);
     try {
+      const scheduledIso =
+        sendLater && scheduleAt ? new Date(scheduleAt).toISOString() : null;
+      if (sendLater && (!scheduledIso || Date.parse(scheduledIso) <= Date.now())) {
+        setError("Pick a future date and time for the scheduled promotion.");
+        setSending(false);
+        return;
+      }
       const result = await sendPromotion(admin.id, {
         title,
         body,
+        variations: variations.map((v) => v.trim()).filter(Boolean),
+        scheduledAt: scheduledIso,
         channels,
         overrideDailyLimit: override,
       });
@@ -195,7 +210,11 @@ export default function PromotionsManager({
         setError(result.error);
         return;
       }
-      const parts = [
+      const parts = result.scheduledAt
+        ? [
+            `Promotion scheduled for ${new Date(result.scheduledAt).toLocaleString()}. It will send automatically at the safe rate — no need to keep this page open.`,
+          ]
+        : [
         `Promotion queued for all ${result.recipients} customers.`,
         `First batch sent now: ${result.sentNow} customers.`,
         result.queuedRemaining > 0
@@ -211,6 +230,9 @@ export default function PromotionsManager({
       setNotice(parts.join(" "));
       setTitle("");
       setBody("");
+      setVariations([]);
+      setSendLater(false);
+      setScheduleAt("");
       setChannels({ notification: true, inbox: false });
       setOverride(false);
       await refresh();
@@ -388,6 +410,72 @@ export default function PromotionsManager({
           </div>
 
           <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-text-secondary">
+                Message variations (optional) — each customer gets a
+                different one, never the same twice in a row. Less spam risk.
+              </p>
+              <button
+                  type="button"
+                  onClick={() => setVariations((v) => [...v, ""])}
+                  className="rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-[12px] font-bold text-gold hover:bg-gold/20"
+                >
+                  + Add variation
+              </button>
+            </div>
+            {variations.map((v, i) => (
+              <div key={i} className="mt-2 flex items-start gap-2">
+                <textarea
+                  value={v}
+                  onChange={(e) =>
+                    setVariations((list) =>
+                      list.map((x, j) => (j === i ? e.target.value : x)),
+                    )
+                  }
+                  placeholder={`Variation ${i + 2} — same offer, different words. Use {name}.`}
+                  rows={3}
+                  maxLength={2000}
+                  className="w-full resize-y rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-white placeholder:text-text-muted"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove variation ${i + 2}`}
+                  onClick={() =>
+                    setVariations((list) => list.filter((_, j) => j !== i))
+                  }
+                  className="rounded-full border border-red-400/50 bg-red-400/10 px-3 py-1 text-[12px] font-bold text-red-200 hover:bg-red-400/20"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-border px-3 py-2.5">
+            <div>
+              <p className="text-sm font-bold text-white">Send later</p>
+              <p className="text-[12px] text-text-muted">
+                Schedule date and time — sends automatically, page can stay closed.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {sendLater && (
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="rounded-xl border border-surface-border bg-surface-input px-3 py-2 text-sm text-white"
+                />
+              )}
+              <ToggleSwitch
+                label="Send later"
+                checked={sendLater}
+                onChange={setSendLater}
+              />
+            </div>
+          </div>
+
+          <div>
             <p className="text-xs font-semibold text-text-secondary">
               Send to all {total} customers
               {preview && ` (${preview.notifyOnCount} have notifications on)`}
@@ -526,7 +614,11 @@ export default function PromotionsManager({
               "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90 disabled:opacity-40",
             )}
           >
-            {sending ? "Sending…" : `Send to all ${total} customers`}
+            {sending
+              ? "Sending…"
+              : sendLater
+                ? "Schedule promotion"
+                : `Send to all ${total} customers`}
           </button>
         </div>
       </section>
@@ -601,16 +693,30 @@ export default function PromotionsManager({
                             {" · "}Paused
                           </span>
                         )}
+                        {p.variationCount > 1 && (
+                          <>{" · "}{p.variationCount} variations</>
+                        )}
+                        {p.queueState === "scheduled" && p.scheduledAt && (
+                          <span className="text-gold">
+                            {" · "}Scheduled{" "}
+                            {new Date(p.scheduledAt).toLocaleString(undefined, {
+                              day: "numeric", month: "short",
+                              hour: "numeric", minute: "2-digit",
+                            })}
+                          </span>
+                        )}
                         {p.queueState === "cancelled" && (
                           <span className="text-red-300">
                             {" · "}Cancelled
                           </span>
                         )}
                       </p>
-                      {(p.stats.queued > 0 || p.queueState === "paused") &&
+                      {(p.stats.queued > 0 ||
+                        p.queueState === "paused" ||
+                        p.queueState === "scheduled") &&
                         p.queueState !== "cancelled" && (
                           <div className="mt-1.5 flex gap-1.5">
-                            {p.queueState === "paused" ? (
+                            {p.queueState === "scheduled" ? null : p.queueState === "paused" ? (
                               <button
                                 type="button"
                                 disabled={queueBusyId === p.id}

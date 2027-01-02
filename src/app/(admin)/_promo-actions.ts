@@ -102,6 +102,8 @@ export async function previewPromotionAudience(
 const sendSchema = z.object({
   title: z.string().trim().max(120),
   body: z.string().trim().min(1, "Write the promotion message first").max(2000),
+  variations: z.array(z.string().trim().max(2000)).max(50).optional(),
+  scheduledAt: z.string().nullable().optional(),
   channels: z.object({
     notification: z.boolean(),
     inbox: z.boolean(),
@@ -125,6 +127,7 @@ export async function sendPromotion(
       pushFailed: number;
       pushNote: string | null;
       offerSet: boolean;
+      scheduledAt: string | null;
       perHour: number;
       estimatedMinutes: number;
     }
@@ -142,6 +145,8 @@ export async function sendPromotion(
     adminId: me.id,
     title: parsed.data.title,
     body: parsed.data.body,
+    variations: parsed.data.variations ?? [],
+    scheduledAt: parsed.data.scheduledAt ?? null,
     channels: {
       inbox: parsed.data.channels.inbox,
       push: parsed.data.channels.notification,
@@ -184,7 +189,7 @@ export async function setPromotionQueueState(
   if (!z.string().uuid().safeParse(promotionId).success) {
     return { ok: false, error: "Invalid promotion" };
   }
-  if (state !== "sending" && state !== "paused" && state !== "cancelled") {
+  if (state !== "sending" && state !== "paused" && state !== "cancelled" && state !== "scheduled") {
     return { ok: false, error: "Invalid queue action" };
   }
   return setPromotionQueueStateCore(
