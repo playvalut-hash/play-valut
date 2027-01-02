@@ -110,7 +110,9 @@ export default function PromotionsManager({
   const [overview, setOverview] = useState(initial);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [channels, setChannels] = useState({ notification: true, inbox: true });
+  // Inbox defaults OFF every time (M, 2027-01-02): admin turns it on only when wanted.
+  const [channels, setChannels] = useState({ notification: true, inbox: false });
+  const [openInfo, setOpenInfo] = useState<string | null>(null);
   const [override, setOverride] = useState(false);
   const [preview, setPreview] = useState<{
     total: number;
@@ -209,6 +211,7 @@ export default function PromotionsManager({
       setNotice(parts.join(" "));
       setTitle("");
       setBody("");
+      setChannels({ notification: true, inbox: false });
       setOverride(false);
       await refresh();
     } catch {
@@ -294,8 +297,7 @@ export default function PromotionsManager({
       <div>
         <h1 className="text-xl font-extrabold text-white">Promotions</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          One offer to every player — registered or guest. Personalised with{" "}
-          {"{name}"}, sent slowly and safely so it never looks like spam.
+          One offer to every player, personalised with {"{name}"}.
         </p>
       </div>
 
@@ -389,47 +391,95 @@ export default function PromotionsManager({
               Send to all {total} players
               {preview && ` (${preview.notifyOnCount} have notifications on)`}
             </p>
-            <div className="mt-2 space-y-3">
-              <div className="flex items-start justify-between gap-3 text-sm text-white">
-                <span>
-                  <span className="font-bold">Notification</span>
-                  <span className="block text-[12px] text-text-muted">
-                    Offer shows inside the app for everyone. Phone notification
-                    reaches players who allowed notifications — browsers do not
-                    allow sending to anyone else.
-                  </span>
-                </span>
-                <ToggleSwitch
-                  label="Notification"
-                  checked={channels.notification}
-                  onChange={(next) => setChannels((c) => ({ ...c, notification: next }))}
-                />
-              </div>
-              <div className="flex items-start justify-between gap-3 text-sm text-white">
-                <span>
-                  <span className="font-bold">Inbox message</span>
-                  <span className="block text-[12px] text-text-muted">
-                    Message lands in every player&apos;s chat — admin and player
-                    side both, whether notifications are on or not.
-                  </span>
-                </span>
-                <ToggleSwitch
-                  label="Inbox message"
-                  checked={channels.inbox}
-                  onChange={(next) => setChannels((c) => ({ ...c, inbox: next }))}
-                />
-              </div>
+            <div className="mt-2 divide-y divide-surface-border rounded-xl border border-surface-border">
+              {([
+                {
+                  key: "notification" as const,
+                  label: "Notification",
+                  hint: "Offer in app + phone alert",
+                  detail:
+                    "Offer shows inside the app for everyone. Phone notification reaches players who allowed notifications — browsers do not allow sending to anyone else.",
+                },
+                {
+                  key: "inbox" as const,
+                  label: "Inbox message",
+                  hint: "Message in every chat",
+                  detail:
+                    "Message lands in every player's chat — admin and player side both, whether notifications are on or not. Off by default; turn on only when needed.",
+                },
+              ]).map((row) => (
+                <div key={row.key} className="px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-3 text-sm text-white">
+                    <button
+                      type="button"
+                      aria-expanded={openInfo === row.key}
+                      onClick={() =>
+                        setOpenInfo((v) => (v === row.key ? null : row.key))
+                      }
+                      className="flex min-w-0 items-center gap-2 text-left"
+                    >
+                      <span className="font-bold">{row.label}</span>
+                      <span className="truncate text-[12px] text-text-muted">
+                        {row.hint}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "shrink-0 text-[10px] text-text-muted transition-transform",
+                          openInfo === row.key && "rotate-180",
+                        )}
+                      >
+                        ▼
+                      </span>
+                    </button>
+                    <ToggleSwitch
+                      label={row.label}
+                      checked={channels[row.key]}
+                      onChange={(next) =>
+                        setChannels((c) => ({ ...c, [row.key]: next }))
+                      }
+                    />
+                  </div>
+                  {openInfo === row.key && (
+                    <p className="mt-1.5 text-[12px] leading-relaxed text-text-muted">
+                      {row.detail}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
-            <p className="mt-3 rounded-xl border border-surface-border bg-navy px-3 py-2.5 text-[12.5px] leading-relaxed text-text-secondary">
-              <strong className="text-white">Safe sending:</strong>{" "}
-              {PROMO_BATCH_SIZE} players every 5 minutes ({PROMO_PER_HOUR} per
-              hour), never all at once. Each player gets only one personalised
-              message, and players already inside the app get no phone buzz.
-              {estMinutes > 0
-                ? ` All ${total} players will finish in about ${estMinutes} minutes.`
-                : ` All ${total} players fit in the first batch.`}{" "}
-              Max {PROMO_MAX_PER_DAY} promotions per day.
-            </p>
+            <div className="mt-2 rounded-xl border border-surface-border bg-navy px-3 py-2 text-[12.5px] text-text-secondary">
+              <button
+                type="button"
+                aria-expanded={openInfo === "safe"}
+                onClick={() => setOpenInfo((v) => (v === "safe" ? null : "safe"))}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <span>
+                  <strong className="text-white">Safe sending:</strong>{" "}
+                  {PROMO_BATCH_SIZE} players / 5 min ({PROMO_PER_HOUR}/hour)
+                  {estMinutes > 0
+                    ? ` · done in ~${estMinutes} min`
+                    : " · first batch covers everyone"}
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "shrink-0 text-[10px] text-text-muted transition-transform",
+                    openInfo === "safe" && "rotate-180",
+                  )}
+                >
+                  ▼
+                </span>
+              </button>
+              {openInfo === "safe" && (
+                <p className="mt-1.5 leading-relaxed">
+                  Never all at once. Each player gets only one personalised
+                  message, and players already inside the app get no phone
+                  buzz. Max {PROMO_MAX_PER_DAY} promotions per day.
+                </p>
+              )}
+            </div>
           </div>
 
           {limitHit && (
