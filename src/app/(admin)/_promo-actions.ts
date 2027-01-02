@@ -9,13 +9,15 @@
 import { z } from "zod";
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { chipText, type Audience, type ChipKind } from "@/lib/promotions";
+import { chipText, type ChipKind } from "@/lib/promotions";
 import {
   getPlayerNotify,
   getPromoTotals,
   listPromotions,
   previewAudience,
   processEmailBatch,
+  processPromotionQueueCore,
+  type PromoQueueResult,
   sendPromotionCore,
   type EmailBatchResult,
   type PlayerNotifyView,
@@ -42,7 +44,7 @@ export interface PromotionsOverview {
   totals: PromoTotals;
   promotions: PromotionView[];
   needsMigration: boolean;
-  emailQueueRemaining: number;
+  queueRemaining: number;
   pushConfigured: boolean;
   emailConfigured: boolean;
 }
@@ -58,13 +60,13 @@ export async function getPromotionsOverview(
     svc
       .from("promotion_recipients")
       .select("id", { count: "exact", head: true })
-      .eq("email_status", "queued"),
+      .eq("status", "queued"),
   ]);
   return {
     totals,
     promotions: list.promotions,
     needsMigration: totals.needsMigration || list.needsMigration,
-    emailQueueRemaining: queue.count ?? 0,
+    queueRemaining: queue.count ?? 0,
     pushConfigured: Boolean(
       process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY,
     ),
@@ -74,37 +76,23 @@ export async function getPromotionsOverview(
   };
 }
 
-const audienceSchema = z.enum([
-  "all_registered",
-  "regulars",
-  "inactive_7d",
-  "notify_on",
-]);
-
 export async function previewPromotionAudience(
   adminId: string,
-  audience: Audience,
 ): Promise<{
   total: number;
-  emailEligibleCount: number;
   notifyOnCount: number;
   needsMigration: boolean;
 }> {
   await requireAdmin(adminId);
-  return previewAudience(
-    createServiceClient(),
-    audienceSchema.parse(audience),
-  );
+  return previewAudience(createServiceClient());
 }
 
 const sendSchema = z.object({
   title: z.string().trim().max(120),
   body: z.string().trim().min(1, "Write the promotion message first").max(2000),
-  audience: audienceSchema,
   channels: z.object({
+    notification: z.boolean(),
     inbox: z.boolean(),
-    push: z.boolean(),
-    email: z.boolean(),
   }),
   overrideDailyLimit: z.boolean(),
 });
@@ -117,12 +105,16 @@ export async function sendPromotion(
       ok: true;
       promotionId: string;
       recipients: number;
+      sentNow: number;
+      queuedRemaining: number;
       inboxSent: number;
       inboxFailed: number;
       pushSent: number;
       pushFailed: number;
       pushNote: string | null;
-      emailQueued: number;
+      offerSet: boolean;
+      perHour: number;
+      estimatedMinutes: number;
     }
   | { ok: false; error: string }
 > {
@@ -138,8 +130,11 @@ export async function sendPromotion(
     adminId: me.id,
     title: parsed.data.title,
     body: parsed.data.body,
-    audience: parsed.data.audience,
-    channels: parsed.data.channels,
+    channels: {
+      inbox: parsed.data.channels.inbox,
+      push: parsed.data.channels.notification,
+      email: false,
+    },
     overrideDailyLimit: override,
   });
   if (result.ok) {
@@ -156,7 +151,15 @@ export async function sendPromotion(
   return result;
 }
 
-/** One throttled email batch (the page loops until the queue drains). */
+/** Send the next paced promotion batch if the 5-minute gate is open. */
+export async function processPromotionQueue(
+  adminId: string,
+): Promise<PromoQueueResult> {
+  await requireAdmin(adminId);
+  return processPromotionQueueCore(createServiceClient());
+}
+
+/** One throttled email batch (legacy queue; email channel removed). */
 export async function processPromotionEmailQueue(
   adminId: string,
 ): Promise<EmailBatchResult> {

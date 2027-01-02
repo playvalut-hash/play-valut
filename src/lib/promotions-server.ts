@@ -13,13 +13,16 @@ import { randomBytes } from "node:crypto";
 import type { createServiceClient } from "@/lib/supabase/service";
 import {
   chunk,
-  emailEligible,
   escapeHtml,
   eventForObservation,
   filterAudience,
+  nextBatchWaitMs,
   normalizeChannels,
   personalize,
-  promoDayGuard,
+  PROMO_BATCH_SIZE,
+  PROMO_PER_HOUR,
+  estimatePromoMinutes,
+  promoDailyLimit,
   reducePermissionEvents,
   statusAfterEvent,
   summarizeRecipients,
@@ -273,37 +276,41 @@ export async function listPromotions(
       },
       createdAt: r.created_at,
       sentAt: r.sent_at,
-      stats: summarizeRecipients(byPromo.get(r.id) ?? []),
+      stats: summarizeRecipients(byPromo.get(r.id) ?? [], { inbox: r.channels?.inbox === true }),
     })),
   };
 }
 
 export async function previewAudience(
   svc: Svc,
-  audience: Audience,
 ): Promise<{
   total: number;
-  emailEligibleCount: number;
   notifyOnCount: number;
   needsMigration: boolean;
 }> {
   const { players, needsMigration } = await fetchAudiencePlayers(svc);
-  const picked = filterAudience(players, audience);
+  const picked = filterAudience(players, "all");
   return {
     total: picked.length,
-    emailEligibleCount: picked.filter(emailEligible).length,
     notifyOnCount: picked.filter((p) => p.notifyStatus === "granted").length,
     needsMigration,
   };
 }
 
-/* ── Sending a promotion ─────────────────────────────────────────────── */
+/* ── Sending a promotion (simple model, 2027-01-02) ───────────────────
+ * All players (guest or registered, blocked excluded). Two channels:
+ * Notification (push — technically only reaches players who allowed
+ * notifications; the offer is also set inside the app ticker) and/or
+ * Inbox message (chat message to everyone, both sides). Delivery is
+ * paced: PROMO_BATCH_SIZE every 5 minutes (600/hour), first batch
+ * immediately, the rest from the queue — admin page auto-processes
+ * while open, /api/promo/process lets a cron do it unattended.
+ */
 
 export interface SendPromotionInput {
   adminId: string;
   title: string;
   body: string;
-  audience: Audience;
   channels: PromoChannels;
   /** Super-admin only; caller enforces the role. */
   overrideDailyLimit: boolean;
@@ -314,48 +321,87 @@ export type SendPromotionResult =
       ok: true;
       promotionId: string;
       recipients: number;
+      sentNow: number;
+      queuedRemaining: number;
       inboxSent: number;
       inboxFailed: number;
       pushSent: number;
       pushFailed: number;
       pushNote: string | null;
-      emailQueued: number;
+      offerSet: boolean;
+      perHour: number;
+      estimatedMinutes: number;
     }
   | { ok: false; error: string };
+
+export interface PromoQueueResult {
+  processed: number;
+  remaining: number;
+  waitMs: number;
+  inboxSent: number;
+  inboxFailed: number;
+  pushSent: number;
+  pushFailed: number;
+  pushNote: string | null;
+}
+
+async function queuedRemaining(svc: Svc): Promise<number> {
+  const { count } = await svc
+    .from("promotion_recipients")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "queued");
+  return count ?? 0;
+}
+
+/** Put the offer inside the app (offers ticker) for 24 hours. */
+async function setOfferInApp(
+  svc: Svc,
+  title: string,
+  body: string,
+): Promise<boolean> {
+  const raw = (title.trim() || body.trim().split("\n")[0] || "")
+    .replace(/\{\s*name\s*\}/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  if (!raw) return false;
+  const { error } = await svc.from("offers").insert({
+    text: raw,
+    sort_order: -100,
+    is_active: true,
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  });
+  return !error;
+}
 
 export async function sendPromotionCore(
   svc: Svc,
   input: SendPromotionInput,
 ): Promise<SendPromotionResult> {
-  // Inbox is mandatory: the promotion must show in every recipient's
-  // chat on BOTH admin and customer side (user rule 2026-12-26).
   const channels = normalizeChannels(input.channels);
+  if (!channels.inbox && !channels.push) {
+    return { ok: false, error: "Turn on Notification, Inbox message, or both." };
+  }
 
-  // Once-a-day guard.
-  const { data: last, error: lastErr } = await svc
+  // Max 3 promotions per rolling 24h (anti-spam).
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count: sentLast24h, error: lastErr } = await svc
     .from("promotions")
-    .select("sent_at")
-    .not("sent_at", "is", null)
-    .order("sent_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .select("id", { count: "exact", head: true })
+    .gte("sent_at", since);
   if (lastErr) {
     return {
       ok: false,
       error: isMissingPromoSchema(lastErr) ? MIGRATION_HINT : "Could not check recent promotions. Try again.",
     };
   }
-  const guard = promoDayGuard(
-    (last as { sent_at: string } | null)?.sent_at,
-    Date.now(),
-    input.overrideDailyLimit,
-  );
+  const guard = promoDailyLimit(sentLast24h ?? 0, input.overrideDailyLimit);
   if (!guard.allowed) return { ok: false, error: guard.reason! };
 
   const { players } = await fetchAudiencePlayers(svc);
-  const audience = filterAudience(players, input.audience);
+  const audience = filterAudience(players, "all");
   if (audience.length === 0) {
-    return { ok: false, error: "No players match this audience yet." };
+    return { ok: false, error: "No players yet." };
   }
 
   const { data: promo, error: promoErr } = await svc
@@ -363,8 +409,10 @@ export async function sendPromotionCore(
     .insert({
       title: input.title,
       body: input.body,
-      audience: input.audience,
-      channels,
+      // DB check constraint predates the "all" audience; the recipient
+      // rows are the truth (everyone non-blocked).
+      audience: "all_registered",
+      channels: { ...channels, last_batch_at: null },
       created_by: input.adminId,
       sent_at: new Date().toISOString(),
     })
@@ -378,21 +426,12 @@ export async function sendPromotionCore(
   }
   const promotionId = (promo as { id: string }).id;
 
-  // Recipient rows first, so stats exist even if a channel fails.
   const recipientRows = audience.map((p) => ({
     promotion_id: promotionId,
     player_id: p.id,
-    status: channels.email && !channels.inbox && !channels.push
-      ? "email_queued"
-      : "queued",
+    status: "queued",
     push_status: channels.push ? "queued" : null,
-    email_status: channels.email
-      ? emailEligible(p)
-        ? "queued"
-        : p.emailUnsubscribed
-          ? "unsubscribed"
-          : "skipped"
-      : null,
+    email_status: null,
   }));
   for (const part of chunk(recipientRows, 500)) {
     const { error } = await svc.from("promotion_recipients").insert(part);
@@ -403,165 +442,272 @@ export async function sendPromotionCore(
       };
     }
   }
-  const emailQueued = recipientRows.filter(
-    (r) => r.email_status === "queued",
-  ).length;
 
-  // Inbox: one personalised chat message per player, landing at the
-  // bottom of their thread like any support message.
+  // Notification on = the offer also lives inside the app, so players
+  // who never allowed notifications still see it when they open it.
+  const offerSet = channels.push
+    ? await setOfferInApp(svc, input.title, input.body)
+    : false;
+
+  const first = await processPromotionQueueCore(svc);
+  return {
+    ok: true,
+    promotionId,
+    recipients: audience.length,
+    sentNow: first.processed,
+    queuedRemaining: first.remaining,
+    inboxSent: first.inboxSent,
+    inboxFailed: first.inboxFailed,
+    pushSent: first.pushSent,
+    pushFailed: first.pushFailed,
+    pushNote: first.pushNote,
+    offerSet,
+    perHour: PROMO_PER_HOUR,
+    estimatedMinutes: estimatePromoMinutes(audience.length),
+  };
+}
+
+/**
+ * Send the next paced batch (oldest queued first, across promotions).
+ * Global gate: one batch per PROMO_BATCH_INTERVAL_MS, tracked in
+ * promotions.channels.last_batch_at — no new column needed. Rows are
+ * claimed (queued -> sent) before delivery so two processors can
+ * never send the same player twice.
+ */
+export async function processPromotionQueueCore(
+  svc: Svc,
+): Promise<PromoQueueResult> {
+  const empty: PromoQueueResult = {
+    processed: 0, remaining: 0, waitMs: 0,
+    inboxSent: 0, inboxFailed: 0, pushSent: 0, pushFailed: 0, pushNote: null,
+  };
+  const { data: queued, error } = await svc
+    .from("promotion_recipients")
+    .select("id, promotion_id, player_id")
+    .eq("status", "queued")
+    .order("created_at", { ascending: true })
+    .limit(PROMO_BATCH_SIZE);
+  if (error || !queued || queued.length === 0) {
+    return { ...empty, remaining: error ? 0 : await queuedRemaining(svc) };
+  }
+  const rows = queued as Array<{ id: string; promotion_id: string; player_id: string }>;
+
+  // Pacing gate from the most recent batch of any recent promotion.
+  const { data: recent } = await svc
+    .from("promotions")
+    .select("id, title, body, channels")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const promoRows = (recent ?? []) as Array<{
+    id: string; title: string; body: string;
+    channels: (Partial<PromoChannels> & { last_batch_at?: string | null }) | null;
+  }>;
+  const lastBatchAt = promoRows
+    .map((r) => r.channels?.last_batch_at ?? null)
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? null;
+  const waitMs = nextBatchWaitMs(lastBatchAt);
+  if (waitMs > 0) {
+    return { ...empty, remaining: await queuedRemaining(svc), waitMs };
+  }
+  const promoById = new Map(promoRows.map((r) => [r.id, r]));
+  // Promotions older than the recent window (long queue): fetch missing.
+  const missing = [...new Set(rows.map((r) => r.promotion_id))].filter(
+    (id) => !promoById.has(id),
+  );
+  if (missing.length > 0) {
+    const { data } = await svc
+      .from("promotions")
+      .select("id, title, body, channels")
+      .in("id", missing);
+    for (const r of (data ?? []) as typeof promoRows) promoById.set(r.id, r);
+  }
+
+  // Claim first.
+  const { data: claimed } = await svc
+    .from("promotion_recipients")
+    .update({ status: "sent" })
+    .in("id", rows.map((r) => r.id))
+    .eq("status", "queued")
+    .select("id, promotion_id, player_id");
+  const claimedRows = (claimed ?? []) as typeof rows;
+  if (claimedRows.length === 0) {
+    return { ...empty, remaining: await queuedRemaining(svc) };
+  }
+
+  // Stamp the batch time on each involved promotion.
+  const nowIso = new Date().toISOString();
+  for (const pid of new Set(claimedRows.map((r) => r.promotion_id))) {
+    const promo = promoById.get(pid);
+    await svc
+      .from("promotions")
+      .update({ channels: { ...(promo?.channels ?? {}), last_batch_at: nowIso } })
+      .eq("id", pid);
+  }
+
+  const playerIds = [...new Set(claimedRows.map((r) => r.player_id))];
+  const { data: playerData } = await svc
+    .from("players")
+    .select("id, display_name, is_online, last_seen_at, is_blocked")
+    .in("id", playerIds);
+  const playerById = new Map(
+    ((playerData ?? []) as Array<{
+      id: string; display_name: string; is_online: boolean | null;
+      last_seen_at: string | null; is_blocked: boolean | null;
+    }>).map((p) => [p.id, p]),
+  );
+
   let inboxSent = 0;
   let inboxFailed = 0;
-  {
-    const messages = audience.map((p) => ({
-      player_id: p.id,
-      sender: "admin",
-      kind: "text",
-      body: { text: personalize(input.body, p.displayName), promo_id: promotionId },
-      is_read_by_player: false,
-      is_read_by_admin: true,
-    }));
-    for (const part of chunk(messages, 500)) {
-      const { error } = await svc.from("chat_messages").insert(part);
-      if (!error) {
-        inboxSent += part.length;
+  let pushSent = 0;
+  let pushFailed = 0;
+  let pushNote: string | null = null;
+
+  const byPromo = new Map<string, typeof claimedRows>();
+  for (const r of claimedRows) {
+    const list = byPromo.get(r.promotion_id) ?? [];
+    list.push(r);
+    byPromo.set(r.promotion_id, list);
+  }
+
+  for (const [promotionId, list] of byPromo) {
+    const promo = promoById.get(promotionId);
+    if (!promo) continue;
+    const channels = normalizeChannels({
+      inbox: promo.channels?.inbox === true,
+      push: promo.channels?.push === true,
+      email: false,
+    });
+    const live = list.filter((r) => playerById.get(r.player_id)?.is_blocked !== true);
+
+    if (channels.inbox) {
+      const messages = live.map((r) => ({
+        player_id: r.player_id,
+        sender: "admin",
+        kind: "text",
+        body: {
+          text: personalize(promo.body, playerById.get(r.player_id)?.display_name),
+          promo_id: promotionId,
+        },
+        is_read_by_player: false,
+        is_read_by_admin: true,
+      }));
+      const { error: insErr } = await svc.from("chat_messages").insert(messages);
+      if (!insErr) {
+        inboxSent += messages.length;
       } else {
-        // One bad row must not lose the whole batch: retry row by row
-        // and count failures plainly instead of silently dropping.
-        for (const row of part) {
+        for (const row of messages) {
           const { error: rowErr } = await svc.from("chat_messages").insert(row);
           if (!rowErr) inboxSent++;
           else inboxFailed++;
         }
       }
     }
-  }
 
-  // Push: every subscription of every recipient who allowed it.
-  let pushSent = 0;
-  let pushFailed = 0;
-  let pushNote: string | null = null;
-  if (channels.push) {
-    const cfg = vapidFromEnv();
-    if (!cfg) {
-      pushNote =
-        "Push is not configured yet (VAPID keys missing in Vercel) — inbox/email still went out.";
-      await svc
-        .from("promotion_recipients")
-        .update({ push_status: "not_configured" })
-        .eq("promotion_id", promotionId);
-    } else {
-      const subs = await fetchAll<{
-        player_id: string;
-        endpoint: string;
-        p256dh: string;
-        auth: string;
-      }>((from, to) =>
-        svc
+    if (channels.push) {
+      const cfg = vapidFromEnv();
+      if (!cfg) {
+        pushNote = "Notification is not configured yet (VAPID keys missing in Vercel).";
+        await svc
+          .from("promotion_recipients")
+          .update({ push_status: "not_configured" })
+          .in("id", list.map((r) => r.id));
+      } else {
+        const { data: subData } = await svc
           .from("push_subscriptions")
           .select("player_id, endpoint, p256dh, auth")
-          .in(
-            "player_id",
-            audience.map((p) => p.id),
-          )
-          .range(from, to) as never,
-      );
-      const byPlayer = new Map<string, typeof subs.rows>();
-      for (const s of subs.rows) {
-        const list = byPlayer.get(s.player_id) ?? [];
-        list.push(s);
-        byPlayer.set(s.player_id, list);
-      }
-      const nameById = new Map(audience.map((p) => [p.id, p.displayName]));
-      // Anti-spam (2026-12-26): a player inside the app right now
-      // sees the promotion land in chat — no phone buzz on top.
-      const inAppIds = new Set(
-        audience
-          .filter((p) => playerInApp(p.isOnline, p.lastSeenAt))
-          .map((p) => p.id),
-      );
-      const jobs: Array<() => Promise<void>> = [];
-      const perPlayer = new Map<string, boolean>();
-      const goneEndpoints: string[] = [];
-      for (const [playerId, list] of byPlayer) {
-        if (inAppIds.has(playerId)) continue;
-        for (const sub of list) {
-          jobs.push(async () => {
-            const result = await sendPush(
-              sub,
-              {
-                title: personalize(input.title || "PlayVault", nameById.get(playerId)),
-                body: personalize(input.body, nameById.get(playerId)),
-                url: `/app/chat?promo=${promotionId}`,
-                tag: `promo-${promotionId}`,
-                promoId: promotionId,
-                playerId,
-              },
-              cfg,
-            );
-            if (result.ok) {
-              pushSent++;
-              perPlayer.set(playerId, true);
-            } else {
-              pushFailed++;
-              if (!perPlayer.has(playerId)) perPlayer.set(playerId, false);
-              if (result.gone) goneEndpoints.push(sub.endpoint);
-            }
-          });
+          .in("player_id", live.map((r) => r.player_id));
+        const subs = (subData ?? []) as Array<{
+          player_id: string; endpoint: string; p256dh: string; auth: string;
+        }>;
+        const byPlayer = new Map<string, typeof subs>();
+        for (const s of subs) {
+          const l = byPlayer.get(s.player_id) ?? [];
+          l.push(s);
+          byPlayer.set(s.player_id, l);
         }
-      }
-      for (const part of chunk(jobs, 20)) {
-        await Promise.all(part.map((j) => j()));
-      }
-      if (goneEndpoints.length > 0) {
-        await svc
-          .from("push_subscriptions")
-          .delete()
-          .in("endpoint", goneEndpoints);
-      }
-      const sentIds = [...perPlayer.entries()].filter(([, ok]) => ok).map(([id]) => id);
-      const failedIds = [...perPlayer.entries()].filter(([, ok]) => !ok).map(([id]) => id);
-      const noSubIds = audience
-        .filter((p) => !byPlayer.has(p.id) && !inAppIds.has(p.id))
-        .map((p) => p.id);
-      for (const [ids, status] of [
-        [sentIds, "sent"],
-        [failedIds, "failed"],
-        [noSubIds, "no_subscription"],
-        [[...inAppIds], "in_app"],
-      ] as Array<[string[], string]>) {
-        for (const part of chunk(ids, 500)) {
-          if (part.length === 0) continue;
+        const perPlayer = new Map<string, boolean>();
+        const gone: string[] = [];
+        const jobs: Array<() => Promise<void>> = [];
+        for (const r of live) {
+          const player = playerById.get(r.player_id);
+          // Inside the app right now: they see the offer/inbox land —
+          // no phone buzz on top (anti-spam, 2026-12-26).
+          if (playerInApp(player?.is_online, player?.last_seen_at)) {
+            perPlayer.set(r.player_id, true);
+            continue;
+          }
+          const list2 = byPlayer.get(r.player_id) ?? [];
+          if (list2.length === 0) continue; // no subscription: cannot reach
+          for (const sub of list2) {
+            jobs.push(async () => {
+              const result = await sendPush(
+                sub,
+                {
+                  title: personalize(promo.title || "PlayVault", player?.display_name),
+                  body: personalize(promo.body, player?.display_name),
+                  url: channels.inbox ? `/app/chat?promo=${promotionId}` : "/app",
+                  tag: `promo-${promotionId}`,
+                  promoId: promotionId,
+                  playerId: r.player_id,
+                },
+                cfg,
+              );
+              if (result.ok) {
+                pushSent++;
+                perPlayer.set(r.player_id, true);
+              } else {
+                pushFailed++;
+                if (!perPlayer.has(r.player_id)) perPlayer.set(r.player_id, false);
+                if (result.gone) gone.push(sub.endpoint);
+              }
+            });
+          }
+        }
+        for (const part of chunk(jobs, 10)) {
+          await Promise.all(part.map((j) => j()));
+        }
+        if (gone.length > 0) {
+          await svc.from("push_subscriptions").delete().in("endpoint", gone);
+        }
+        const inAppIds = list
+          .filter((r) => {
+            const p = playerById.get(r.player_id);
+            return playerInApp(p?.is_online, p?.last_seen_at);
+          })
+          .map((r) => r.id);
+        const noSubIds = list
+          .filter(
+            (r) =>
+              !inAppIds.includes(r.id) && !perPlayer.has(r.player_id),
+          )
+          .map((r) => r.id);
+        for (const [ids, status] of [
+          [inAppIds, "in_app"],
+          [noSubIds, "no_subscription"],
+          [list.filter((r) => perPlayer.get(r.player_id) === true && !inAppIds.includes(r.id)).map((r) => r.id), "sent"],
+          [list.filter((r) => perPlayer.get(r.player_id) === false).map((r) => r.id), "failed"],
+        ] as Array<[string[], string]>) {
+          if (ids.length === 0) continue;
           await svc
             .from("promotion_recipients")
             .update({ push_status: status })
-            .eq("promotion_id", promotionId)
-            .in("player_id", part);
+            .in("id", ids);
         }
-      }
-      if (subs.rows.length === 0) {
-        pushNote = "No player has a push subscription yet — ask them to turn on notifications.";
       }
     }
   }
 
-  if (channels.inbox || channels.push) {
-    await svc
-      .from("promotion_recipients")
-      .update({ status: "sent" })
-      .eq("promotion_id", promotionId)
-      .eq("status", "queued");
-  }
-
   return {
-    ok: true,
-    promotionId,
-    recipients: audience.length,
+    processed: claimedRows.length,
+    remaining: await queuedRemaining(svc),
+    waitMs: 0,
     inboxSent,
     inboxFailed,
     pushSent,
     pushFailed,
     pushNote,
-    emailQueued,
   };
 }
 

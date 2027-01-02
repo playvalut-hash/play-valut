@@ -1,10 +1,14 @@
 "use client";
 
 /**
- * Promotions manager (2026-12-26): notification totals, compose with
- * {name} personalisation + live audience preview, channel toggles,
- * once-a-day guard (super-admin override), past promotions with
- * sent/opened/chatted stats, and the throttled email queue drain.
+ * Promotions manager — simple model (2027-01-02).
+ * One message to ALL players (guest or registered, blocked excluded).
+ * Only two channels: Notification and/or Inbox message. Notification
+ * also sets the offer inside the app; push itself can only reach
+ * players who allowed notifications (browser rule, stated plainly).
+ * Sending is paced (50 players every 5 minutes = 600/hour) so it
+ * never looks like spam; this page auto-processes the queue while
+ * open, and /api/promo/process lets a cron do it unattended.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,11 +18,17 @@ import type { AdminInfo } from "../../../_actions";
 import {
   getPromotionsOverview,
   previewPromotionAudience,
-  processPromotionEmailQueue,
+  processPromotionQueue,
   sendPromotion,
   type PromotionsOverview,
 } from "../../../_promo-actions";
-import { AUDIENCES, personalize, type Audience } from "@/lib/promotions";
+import {
+  estimatePromoMinutes,
+  personalize,
+  PROMO_BATCH_SIZE,
+  PROMO_MAX_PER_DAY,
+  PROMO_PER_HOUR,
+} from "@/lib/promotions";
 import { cn } from "@/lib/utils";
 
 function StatCard({ label, value, hint }: { label: string; value: number; hint?: string }) {
@@ -27,13 +37,12 @@ function StatCard({ label, value, hint }: { label: string; value: number; hint?:
       <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-extrabold text-text-primary">{value}</p>
+      <p className="mt-1 text-2xl font-extrabold text-white">{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-text-muted">{hint}</p>}
     </div>
   );
 }
 
-/** Insert a placeholder at the cursor (or append) and refocus the field. */
 function insertAtCursor(
   el: HTMLInputElement | HTMLTextAreaElement | null,
   value: string,
@@ -79,21 +88,18 @@ export default function PromotionsManager({
   const [overview, setOverview] = useState(initial);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<Audience>("all_registered");
-  const [channels, setChannels] = useState({ inbox: true, push: true, email: false });
+  const [channels, setChannels] = useState({ notification: true, inbox: true });
   const [override, setOverride] = useState(false);
   const [preview, setPreview] = useState<{
     total: number;
-    emailEligibleCount: number;
     notifyOnCount: number;
   } | null>(null);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [emailProgress, setEmailProgress] = useState<string | null>(null);
-  const draining = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const processing = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -105,7 +111,7 @@ export default function PromotionsManager({
 
   useEffect(() => {
     let cancelled = false;
-    void previewPromotionAudience(admin.id, audience)
+    void previewPromotionAudience(admin.id)
       .then((p) => {
         if (!cancelled) setPreview(p);
       })
@@ -113,45 +119,42 @@ export default function PromotionsManager({
     return () => {
       cancelled = true;
     };
-  }, [admin.id, audience]);
+  }, [admin.id]);
 
-  /** Drain the email queue one throttled batch at a time. */
-  const drainEmailQueue = useCallback(async () => {
-    if (draining.current) return;
-    draining.current = true;
-    try {
-      let sentTotal = 0;
-      for (;;) {
-        const batch = await processPromotionEmailQueue(admin.id);
-        sentTotal += batch.sent;
-        if (batch.error && batch.processed === 0) {
-          setEmailProgress(batch.error);
-          break;
+  // Auto-process the paced queue while this page is open. The server
+  // gate (one batch per 5 minutes) makes frequent calls harmless.
+  const queueRemaining = overview.queueRemaining;
+  useEffect(() => {
+    if (queueRemaining <= 0) return;
+    let cancelled = false;
+    const tick = async () => {
+      if (processing.current) return;
+      processing.current = true;
+      try {
+        const r = await processPromotionQueue(admin.id);
+        if (!cancelled && (r.processed > 0 || r.remaining !== queueRemaining)) {
+          await refresh();
         }
-        if (batch.remaining === 0) {
-          setEmailProgress(
-            sentTotal > 0
-              ? `Email queue done — ${sentTotal} sent.`
-              : "Email queue is empty.",
-          );
-          break;
-        }
-        setEmailProgress(
-          `Sending email in batches… ${sentTotal} sent, ${batch.remaining} still queued.`,
-        );
-        // Throttle between batches (provider + spam-filter friendly).
-        await new Promise((r) => setTimeout(r, 4000));
+      } catch {
+        /* next tick retries */
+      } finally {
+        processing.current = false;
       }
-    } catch {
-      setEmailProgress("Email queue processing stopped — press the button to retry.");
-    } finally {
-      draining.current = false;
-      void refresh();
-    }
-  }, [admin.id, refresh]);
+    };
+    void tick();
+    const id = setInterval(() => void tick(), 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [admin.id, queueRemaining, refresh]);
 
   async function onSend() {
     if (sending) return;
+    if (!channels.notification && !channels.inbox) {
+      setError("Turn on Notification, Inbox message, or both.");
+      return;
+    }
     setSending(true);
     setError(null);
     setNotice(null);
@@ -159,7 +162,6 @@ export default function PromotionsManager({
       const result = await sendPromotion(admin.id, {
         title,
         body,
-        audience,
         channels,
         overrideDailyLimit: override,
       });
@@ -168,20 +170,23 @@ export default function PromotionsManager({
         return;
       }
       const parts = [
-        `Promotion sent to ${result.recipients} players.`,
-        `Inbox: ${result.inboxSent} chat messages${result.inboxFailed ? ` (${result.inboxFailed} failed)` : ""}.`,
-        channels.push
-          ? `Push: ${result.pushSent} delivered${result.pushFailed ? `, ${result.pushFailed} failed` : ""}.`
+        `Promotion queued for all ${result.recipients} players.`,
+        `First batch sent now: ${result.sentNow} players.`,
+        result.queuedRemaining > 0
+          ? `${result.queuedRemaining} still in queue — sending safely at ${result.perHour} per hour (about ${result.estimatedMinutes} more minutes). Keep this page open, or it continues when you return.`
+          : "All players done.",
+        channels.inbox ? `Inbox messages: ${result.inboxSent}.` : null,
+        channels.notification
+          ? `Notifications delivered: ${result.pushSent}.`
           : null,
+        result.offerSet ? "Offer is now showing inside the app." : null,
         result.pushNote,
-        channels.email ? `Email queued: ${result.emailQueued}.` : null,
       ].filter(Boolean);
       setNotice(parts.join(" "));
       setTitle("");
       setBody("");
       setOverride(false);
       await refresh();
-      if (result.emailQueued > 0) void drainEmailQueue();
     } catch {
       setError("Could not send the promotion. Try again.");
     } finally {
@@ -190,17 +195,21 @@ export default function PromotionsManager({
   }
 
   const { totals } = overview;
-  const lastSent = overview.promotions.find((p) => p.sentAt)?.sentAt ?? null;
-  const sentToday =
-    lastSent !== null && Date.now() - Date.parse(lastSent) < 24 * 60 * 60 * 1000;
+  const [now] = useState(() => Date.now());
+  const sentLast24h = overview.promotions.filter(
+    (p) => p.sentAt && now - Date.parse(p.sentAt) < 24 * 60 * 60 * 1000,
+  ).length;
+  const limitHit = sentLast24h >= PROMO_MAX_PER_DAY;
+  const total = preview?.total ?? totals.totalPlayers;
+  const estMinutes = estimatePromoMinutes(total);
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-5 p-4 md:p-6">
       <div>
-        <h1 className="text-xl font-extrabold text-text-primary">Promotions</h1>
+        <h1 className="text-xl font-extrabold text-white">Promotions</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          One message to many players — personalised with {"{name}"}, delivered
-          to their chat inbox, as a push notification, and/or by email.
+          One offer to every player — registered or guest. Personalised with{" "}
+          {"{name}"}, sent slowly and safely so it never looks like spam.
         </p>
       </div>
 
@@ -210,38 +219,22 @@ export default function PromotionsManager({
           <code className="font-mono text-gold">
             0039_promotions_notifications.sql
           </code>{" "}
-          in the Supabase SQL editor. Until then, totals stay empty and sends
-          return a clear error — nothing breaks.
+          in the Supabase SQL editor.
         </div>
       )}
-      {(!overview.pushConfigured || !overview.emailConfigured) && (
+      {!overview.pushConfigured && (
         <div className="rounded-2xl border border-surface-border bg-surface-card px-4 py-3 text-sm text-text-secondary">
-          {!overview.pushConfigured && (
-            <p>
-              <strong className="text-text-primary">Push not configured:</strong>{" "}
-              add VAPID keys in Vercel (see PROMOTIONS.md). Inbox still works.
-            </p>
-          )}
-          {!overview.emailConfigured && (
-            <p className="mt-1">
-              <strong className="text-text-primary">Email not configured:</strong>{" "}
-              add RESEND_API_KEY + EMAIL_FROM (or SMTP settings) in Vercel.
-              Queued email waits safely until then.
-            </p>
-          )}
+          <strong className="text-white">Notification not configured:</strong>{" "}
+          add VAPID keys in Vercel. Inbox message still works.
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Players" value={totals.totalPlayers} hint={`${totals.registered} registered`} />
+      <div className="grid grid-cols-3 gap-3">
+        <StatCard label="All players" value={totals.totalPlayers} hint={`${totals.registered} registered`} />
         <StatCard label="Notifications on" value={totals.notifyOn} hint="push can reach them" />
-        <StatCard label="Notifications off" value={totals.notifyOff} hint="denied or turned off" />
-        <StatCard label="Home-screen app" value={totals.installed} hint="installed PWA" />
-        <StatCard label="Email unsubscribed" value={totals.emailUnsubscribed} />
-        <StatCard label="Email queued" value={overview.emailQueueRemaining} hint="waiting batches" />
+        <StatCard label="In sending queue" value={overview.queueRemaining} hint="paced, anti-spam" />
       </div>
 
-      {/* Compose */}
       <section className="rounded-2xl border border-surface-border bg-surface-card p-4 md:p-5">
         <h2 className="text-sm font-bold uppercase tracking-wider text-text-muted">
           New promotion
@@ -249,7 +242,7 @@ export default function PromotionsManager({
         <div className="mt-4 space-y-4">
           <div>
             <label className="text-xs font-semibold text-text-secondary" htmlFor="promo-title">
-              Title (push + email subject)
+              Title (notification)
             </label>
             <input
               ref={titleRef}
@@ -258,7 +251,7 @@ export default function PromotionsManager({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. {name}, your weekend bonus is live 🎁"
               maxLength={120}
-              className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted"
+              className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-white placeholder:text-text-muted"
             />
             <InsertNameChip
               onInsert={() => insertAtCursor(titleRef.current, title, setTitle, "{name}", 120)}
@@ -273,10 +266,10 @@ export default function PromotionsManager({
               id="promo-body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder={"Hi {name}! Deposit today and get a bonus on your favourite game. Reply here and we will set it up for you."}
+              placeholder="Hi {name}! Your bonus is ready. Open the app and claim it today."
               rows={4}
               maxLength={2000}
-              className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted"
+              className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-white placeholder:text-text-muted"
             />
             <InsertNameChip
               onInsert={() => insertAtCursor(bodyRef.current, body, setBody, "{name}", 2000)}
@@ -302,64 +295,60 @@ export default function PromotionsManager({
             )}
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="text-xs font-semibold text-text-secondary" htmlFor="promo-audience">
-                Audience
-              </label>
-              <select
-                id="promo-audience"
-                value={audience}
-                onChange={(e) => setAudience(e.target.value as Audience)}
-                className="mt-1.5 w-full rounded-xl border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-text-primary"
-              >
-                {AUDIENCES.map((a) => (
-                  <option key={a.value} value={a.value}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1.5 text-[12px] text-text-muted">
-                {AUDIENCES.find((a) => a.value === audience)?.hint}
-                {preview &&
-                  ` — ${preview.total} players (${preview.notifyOnCount} with notifications on, ${preview.emailEligibleCount} email-eligible).`}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-text-secondary">Channels</p>
-              <div className="mt-2 space-y-2">
-                {(
-                  [
-                    ["inbox", "Chat inbox message (always on)", "shows in every customer chat, admin and customer side"],
-                    ["push", "Push notification", "only players who allowed notifications"],
-                    ["email", "Email", "registered + chatted before, throttled batches, unsubscribe link"],
-                  ] as const
-                ).map(([key, label, hint]) => (
-                  <div key={key} className="flex items-start justify-between gap-3 text-sm text-text-primary">
-                    <span>
-                      {label}
-                      <span className="block text-[12px] text-text-muted">{hint}</span>
-                    </span>
-                    <ToggleSwitch
-                      label={label}
-                      checked={key === "inbox" ? true : channels[key]}
-                      disabled={key === "inbox"}
-                      onChange={(next) =>
-                        setChannels((c) => ({ ...c, [key]: next }))
-                      }
-                    />
-                  </div>
-                ))}
+          <div>
+            <p className="text-xs font-semibold text-text-secondary">
+              Send to all {total} players
+              {preview && ` (${preview.notifyOnCount} have notifications on)`}
+            </p>
+            <div className="mt-2 space-y-3">
+              <div className="flex items-start justify-between gap-3 text-sm text-white">
+                <span>
+                  <span className="font-bold">Notification</span>
+                  <span className="block text-[12px] text-text-muted">
+                    Offer shows inside the app for everyone. Phone notification
+                    reaches players who allowed notifications — browsers do not
+                    allow sending to anyone else.
+                  </span>
+                </span>
+                <ToggleSwitch
+                  label="Notification"
+                  checked={channels.notification}
+                  onChange={(next) => setChannels((c) => ({ ...c, notification: next }))}
+                />
+              </div>
+              <div className="flex items-start justify-between gap-3 text-sm text-white">
+                <span>
+                  <span className="font-bold">Inbox message</span>
+                  <span className="block text-[12px] text-text-muted">
+                    Message lands in every player&apos;s chat — admin and player
+                    side both, whether notifications are on or not.
+                  </span>
+                </span>
+                <ToggleSwitch
+                  label="Inbox message"
+                  checked={channels.inbox}
+                  onChange={(next) => setChannels((c) => ({ ...c, inbox: next }))}
+                />
               </div>
             </div>
+            <p className="mt-3 rounded-xl border border-surface-border bg-navy px-3 py-2.5 text-[12.5px] leading-relaxed text-text-secondary">
+              <strong className="text-white">Safe sending:</strong>{" "}
+              {PROMO_BATCH_SIZE} players every 5 minutes ({PROMO_PER_HOUR} per
+              hour), never all at once. Each player gets only one personalised
+              message, and players already inside the app get no phone buzz.
+              {estMinutes > 0
+                ? ` All ${total} players will finish in about ${estMinutes} minutes.`
+                : ` All ${total} players fit in the first batch.`}{" "}
+              Max {PROMO_MAX_PER_DAY} promotions per day.
+            </p>
           </div>
 
-          {sentToday && (
+          {limitHit && (
             <div className="rounded-xl border border-gold/40 bg-gold/5 px-3 py-2.5 text-sm text-text-secondary">
-              A promotion was already sent in the last 24 hours (one per day
-              protects deliverability).
+              Already {PROMO_MAX_PER_DAY} promotions in the last 24 hours.
+              Sending more risks Chrome marking notifications as spam.
               {admin.role === "super_admin" && (
-                <div className="mt-2 flex items-center justify-between gap-3 text-text-primary">
+                <div className="mt-2 flex items-center justify-between gap-3 text-white">
                   <span>Send anyway (super-admin override)</span>
                   <ToggleSwitch
                     label="Send anyway (super-admin override)"
@@ -381,45 +370,32 @@ export default function PromotionsManager({
               {notice}
             </p>
           )}
-          {emailProgress && (
-            <p className="text-sm text-text-secondary">{emailProgress}</p>
+          {overview.queueRemaining > 0 && (
+            <p className="text-sm text-text-secondary">
+              Sending queue: {overview.queueRemaining} players left. This page
+              sends the next batch every 5 minutes automatically.
+            </p>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={sending || !body.trim()}
-              onClick={onSend}
-              className={cn(
-                "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90 disabled:opacity-40",
-              )}
-            >
-              {sending
-                ? "Sending…"
-                : `Send to ${preview?.total ?? "…"} players`}
-            </button>
-            {overview.emailQueueRemaining > 0 && (
-              <button
-                type="button"
-                onClick={() => void drainEmailQueue()}
-                className="rounded-full border border-gold/50 px-5 py-2.5 text-sm font-bold text-gold hover:bg-gold/10"
-              >
-                Process email queue ({overview.emailQueueRemaining})
-              </button>
+          <button
+            type="button"
+            disabled={sending || !body.trim()}
+            onClick={onSend}
+            className={cn(
+              "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90 disabled:opacity-40",
             )}
-          </div>
+          >
+            {sending ? "Sending…" : `Send to all ${total} players`}
+          </button>
         </div>
       </section>
 
-      {/* History */}
       <section className="rounded-2xl border border-surface-border bg-surface-card p-4 md:p-5">
         <h2 className="text-sm font-bold uppercase tracking-wider text-text-muted">
           Past promotions
         </h2>
         {overview.promotions.length === 0 ? (
-          <p className="mt-3 text-sm text-text-muted">
-            No promotions sent yet.
-          </p>
+          <p className="mt-3 text-sm text-text-muted">No promotions sent yet.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {overview.promotions.map((p) => (
@@ -428,19 +404,16 @@ export default function PromotionsManager({
                 className="rounded-xl border border-surface-border bg-navy px-4 py-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-bold text-text-primary">
+                  <p className="text-sm font-bold text-white">
                     {p.title || "(no title)"}
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    {p.sentAt
-                      ? new Date(p.sentAt).toLocaleString()
-                      : new Date(p.createdAt).toLocaleString()}{" "}
-                    · {AUDIENCES.find((a) => a.value === p.audience)?.label ?? p.audience}
+                    {new Date(p.sentAt ?? p.createdAt).toLocaleString()}
                     {" · "}
                     {[
-                      p.channels.inbox && "inbox",
-                      p.channels.push && "push",
-                      p.channels.email && "email",
+                      p.channels.push && "Notification",
+                      p.channels.inbox && "Inbox",
+                      p.channels.email && "Email (old)",
                     ]
                       .filter(Boolean)
                       .join(" + ")}
@@ -451,15 +424,15 @@ export default function PromotionsManager({
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                   {[
-                    [`Recipients ${p.stats.total}`, "text-text-secondary"],
-                    [`Inbox ${p.stats.inboxSent}`, "text-text-secondary"],
-                    [`Push ${p.stats.pushSent}`, "text-text-secondary"],
-                    [`Email ${p.stats.emailSent}`, "text-text-secondary"],
-                    ...(p.stats.emailQueued
-                      ? [[`Email queued ${p.stats.emailQueued}`, "text-gold"] as const]
+                    [`Players ${p.stats.total}`, "text-text-secondary"],
+                    ...(p.stats.queued
+                      ? [[`In queue ${p.stats.queued}`, "text-gold"] as const]
                       : []),
-                    ...(p.stats.emailFailed
-                      ? [[`Email failed ${p.stats.emailFailed}`, "text-red-300"] as const]
+                    ...(p.channels.inbox
+                      ? [[`Inbox ${p.stats.inboxSent}`, "text-text-secondary"] as const]
+                      : []),
+                    ...(p.channels.push
+                      ? [[`Notification ${p.stats.pushSent}`, "text-text-secondary"] as const]
                       : []),
                     [`Opened ${p.stats.opened}`, "text-gold"],
                     [`Chatted after ${p.stats.chatted}`, "text-emerald-300"],

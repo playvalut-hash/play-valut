@@ -12,7 +12,10 @@ import {
   parseChip,
   personalize,
   planBatches,
-  promoDayGuard,
+  promoDailyLimit,
+  nextBatchWaitMs,
+  estimatePromoMinutes,
+  PROMO_PER_HOUR,
   reducePermissionEvents,
   statusAfterEvent,
   summarizeRecipients,
@@ -87,6 +90,11 @@ describe("filterAudience", () => {
   it("notify_on includes granted guests, never blocked", () => {
     expect(ids("notify_on")).toEqual(["notify"]);
   });
+  it("all = every non-blocked player, guest or registered", () => {
+    expect(ids("all")).toEqual([
+      "reg", "guest", "regular", "depositor", "inactive", "notify",
+    ]);
+  });
 });
 
 describe("emailEligible", () => {
@@ -115,17 +123,21 @@ describe("planBatches / chunk", () => {
   });
 });
 
-describe("promoDayGuard", () => {
-  const now = Date.parse("2026-12-26T12:00:00Z");
-  it("blocks a second promotion within 24h", () => {
-    const g = promoDayGuard("2026-12-26T01:00:00Z", now);
-    expect(g.allowed).toBe(false);
-    expect(g.reason).toMatch(/24 hours/);
+describe("promoDailyLimit + pacing", () => {
+  it("allows up to 3 per day, blocks the 4th, override bypasses", () => {
+    expect(promoDailyLimit(0).allowed).toBe(true);
+    expect(promoDailyLimit(2).allowed).toBe(true);
+    expect(promoDailyLimit(3).allowed).toBe(false);
+    expect(promoDailyLimit(3, true).allowed).toBe(true);
   });
-  it("allows after 24h, with no history, and on override", () => {
-    expect(promoDayGuard("2026-12-25T11:00:00Z", now).allowed).toBe(true);
-    expect(promoDayGuard(null, now).allowed).toBe(true);
-    expect(promoDayGuard("2026-12-26T11:00:00Z", now, true).allowed).toBe(true);
+  it("paces at 600/hour: 50 every 5 minutes", () => {
+    expect(PROMO_PER_HOUR).toBe(600);
+    const now = Date.parse("2027-01-02T12:00:00Z");
+    expect(nextBatchWaitMs(null, now)).toBe(0);
+    expect(nextBatchWaitMs("2027-01-02T11:58:00Z", now)).toBe(3 * 60 * 1000);
+    expect(nextBatchWaitMs("2027-01-02T11:54:00Z", now)).toBe(0);
+    expect(estimatePromoMinutes(15)).toBe(0);
+    expect(estimatePromoMinutes(1500)).toBe(145);
   });
 });
 
@@ -213,10 +225,20 @@ describe("summarizeRecipients", () => {
 });
 
 describe("normalizeChannels", () => {
-  it("forces inbox on so promotion shows in every chat, both sides", () => {
-    expect(normalizeChannels({ inbox: false, push: true, email: false })).toEqual({
-      inbox: true, push: true, email: false,
+  it("two channels only: notification and/or inbox, email always off", () => {
+    expect(normalizeChannels({ inbox: false, push: true, email: true })).toEqual({
+      inbox: false, push: true, email: false,
     });
-    expect(normalizeChannels({ inbox: false, push: false, email: false }).inbox).toBe(true);
+    expect(normalizeChannels({ inbox: true, push: false, email: true })).toEqual({
+      inbox: true, push: false, email: false,
+    });
+  });
+  it("notification-only stats do not count inbox sends", () => {
+    const s = summarizeRecipients(
+      [{ status: "sent", push_status: "sent" }, { status: "queued", push_status: "queued" }],
+      { inbox: false },
+    );
+    expect(s.inboxSent).toBe(0);
+    expect(s.queued).toBe(1);
   });
 });

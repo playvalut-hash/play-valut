@@ -9,12 +9,18 @@
  */
 
 export type Audience =
+  | "all"
   | "all_registered"
   | "regulars"
   | "inactive_7d"
   | "notify_on";
 
 export const AUDIENCES: Array<{ value: Audience; label: string; hint: string }> = [
+  {
+    value: "all",
+    label: "All players",
+    hint: "Every player, registered or guest (blocked excluded)",
+  },
   {
     value: "all_registered",
     label: "All registered players",
@@ -44,12 +50,42 @@ export interface PromoChannels {
 }
 
 /**
- * Bulk promotion MUST land in every recipient's chat, visible on both
- * admin and customer side (user rule 2026-12-26) — inbox is not an
- * optional channel, whatever the client sent.
+ * Simple two-channel model (2027-01-02, supersedes 2026-12-26
+ * inbox-always-on): Notification and/or Inbox message, admin picks.
+ * Email is no longer a promotion channel, whatever the client sent.
  */
 export function normalizeChannels(channels: PromoChannels): PromoChannels {
-  return { ...channels, inbox: true };
+  return { inbox: channels.inbox === true, push: channels.push === true, email: false };
+}
+
+/* ── Safe pacing (2027-01-02) ────────────────────────────────────────
+ * Never one giant burst: 50 players every 5 minutes = 600/hour.
+ * Each player still gets only ONE message per promotion, personalised
+ * with {name}; players inside the app get no push buzz. 1500 players
+ * finish in ~2.5 hours, so up to 3 promotions a day stays feasible
+ * without looking like spam to Chrome/Google or to players.
+ */
+export const PROMO_BATCH_SIZE = 50;
+export const PROMO_BATCH_INTERVAL_MS = 5 * 60 * 1000;
+export const PROMO_PER_HOUR =
+  PROMO_BATCH_SIZE * (60 * 60 * 1000 / PROMO_BATCH_INTERVAL_MS); // 600
+export const PROMO_MAX_PER_DAY = 3;
+
+/** Ms to wait before the next batch may go out (0 = send now). */
+export function nextBatchWaitMs(
+  lastBatchAt: string | null | undefined,
+  now: number = Date.now(),
+): number {
+  if (!lastBatchAt) return 0;
+  const t = Date.parse(lastBatchAt);
+  if (!Number.isFinite(t)) return 0;
+  return Math.max(0, PROMO_BATCH_INTERVAL_MS - (now - t));
+}
+
+/** Rough minutes for `count` recipients at the safe rate. */
+export function estimatePromoMinutes(count: number): number {
+  if (count <= PROMO_BATCH_SIZE) return 0;
+  return Math.ceil((count - PROMO_BATCH_SIZE) / PROMO_BATCH_SIZE) * 5;
 }
 
 export type NotifyStatus =
@@ -128,6 +164,8 @@ export function filterAudience(
   return players.filter((p) => {
     if (p.isBlocked) return false;
     switch (audience) {
+      case "all":
+        return true; // everyone non-blocked, guest or registered
       case "all_registered":
         return isRegistered(p);
       case "regulars":
@@ -228,6 +266,22 @@ export function promoDayGuard(
     };
   }
   return { allowed: true, reason: null };
+}
+
+/** Max PROMO_MAX_PER_DAY promotions per rolling 24h (anti-spam). */
+export function promoDailyLimit(
+  sentLast24h: number,
+  override = false,
+): { allowed: boolean; reason: string | null } {
+  if (override || sentLast24h < PROMO_MAX_PER_DAY) {
+    return { allowed: true, reason: null };
+  }
+  return {
+    allowed: false,
+    reason:
+      `Already ${PROMO_MAX_PER_DAY} promotions in the last 24 hours. ` +
+      "Sending more risks Chrome marking notifications as spam — wait, or use the super-admin override.",
+  };
 }
 
 /* ── Permission events ───────────────────────────────────────────────── */
@@ -401,6 +455,7 @@ export interface RecipientRow {
 
 export interface RecipientStats {
   total: number;
+  queued: number;
   inboxSent: number;
   pushSent: number;
   pushFailed: number;
@@ -412,9 +467,13 @@ export interface RecipientStats {
   unsubscribed: number;
 }
 
-export function summarizeRecipients(rows: RecipientRow[]): RecipientStats {
+export function summarizeRecipients(
+  rows: RecipientRow[],
+  channels?: { inbox?: boolean },
+): RecipientStats {
   const s: RecipientStats = {
     total: rows.length,
+    queued: 0,
     inboxSent: 0,
     pushSent: 0,
     pushFailed: 0,
@@ -426,7 +485,13 @@ export function summarizeRecipients(rows: RecipientRow[]): RecipientStats {
     unsubscribed: 0,
   };
   for (const r of rows) {
-    if (r.status !== "queued" && r.status !== "unsubscribed") s.inboxSent++;
+    if (r.status === "queued") s.queued++;
+    if (
+      channels?.inbox !== false &&
+      r.status !== "queued" &&
+      r.status !== "unsubscribed"
+    )
+      s.inboxSent++;
     if (r.push_status === "sent") s.pushSent++;
     if (r.push_status === "failed") s.pushFailed++;
     if (r.email_status === "queued") s.emailQueued++;
