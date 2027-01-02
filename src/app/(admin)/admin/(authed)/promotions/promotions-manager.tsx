@@ -74,7 +74,7 @@ function InsertNameChip({ onInsert }: { onInsert: () => void }) {
         onClick={onInsert}
         className="rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-[12px] font-bold text-gold hover:bg-gold/20"
       >
-        {"{name}"} · player name
+        {"{name}"} · customer name
       </button>
     </div>
   );
@@ -196,11 +196,11 @@ export default function PromotionsManager({
         return;
       }
       const parts = [
-        `Promotion queued for all ${result.recipients} players.`,
-        `First batch sent now: ${result.sentNow} players.`,
+        `Promotion queued for all ${result.recipients} customers.`,
+        `First batch sent now: ${result.sentNow} customers.`,
         result.queuedRemaining > 0
           ? `${result.queuedRemaining} still in queue — sending safely at ${result.perHour} per hour (about ${result.estimatedMinutes} more minutes). It keeps sending on the server even if you close this page.`
-          : "All players done.",
+          : "All customers done.",
         channels.inbox ? `Inbox messages: ${result.inboxSent}.` : null,
         channels.notification
           ? `Notifications delivered: ${result.pushSent}.`
@@ -229,7 +229,7 @@ export default function PromotionsManager({
     if (
       state === "cancelled" &&
       !window.confirm(
-        "Cancel this promotion? Players still in the queue will not receive it. Messages already sent stay.",
+        "Cancel this promotion? Customers still in the queue will not receive it. Messages already sent stay.",
       )
     ) {
       return;
@@ -248,9 +248,9 @@ export default function PromotionsManager({
       }
       setNotice(
         state === "paused"
-          ? `Paused — ${result.queued} players held in queue. Resume any time.`
+          ? `Paused — ${result.queued} customers held in queue. Resume any time.`
           : state === "cancelled"
-            ? `Cancelled — ${result.dropped} queued players will not receive it.`
+            ? `Cancelled — ${result.dropped} queued customers will not receive it.`
             : "Resumed — sending continues at the safe rate.",
       );
       await refresh();
@@ -297,7 +297,7 @@ export default function PromotionsManager({
       <div>
         <h1 className="text-xl font-extrabold text-white">Promotions</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          One offer to every player, personalised with {"{name}"}.
+          One offer to every customer, personalised with {"{name}"}.
         </p>
       </div>
 
@@ -318,7 +318,7 @@ export default function PromotionsManager({
       )}
 
       <div className="grid grid-cols-3 gap-3">
-        <StatCard label="All players" value={totals.totalPlayers} hint={`${totals.registered} registered`} />
+        <StatCard label="All customers" value={totals.totalPlayers} hint={`${totals.registered} registered`} />
         <StatCard label="Notifications on" value={totals.notifyOn} hint="push can reach them" />
         <StatCard label="In sending queue" value={overview.queueRemaining} hint="paced, anti-spam" />
       </div>
@@ -348,7 +348,7 @@ export default function PromotionsManager({
           <div className="grid gap-3 md:grid-cols-2 md:items-start">
             <div>
             <label className="text-xs font-semibold text-text-secondary" htmlFor="promo-body">
-              Message — use {"{name}"} for each player&apos;s first name
+              Message — use {"{name}"} for each customer&apos;s first name
             </label>
             <textarea
               ref={bodyRef}
@@ -371,16 +371,16 @@ export default function PromotionsManager({
                 <div className="ml-auto w-full max-w-md rounded-2xl rounded-br-md bg-gold px-3 py-2 text-gold-ink shadow-sm shadow-black/20">
                   {title.trim() && (
                     <p className="mb-0.5 whitespace-pre-wrap break-words text-[13px] font-bold leading-snug">
-                      {personalize(title, "Ahmed Khan")}
+                      {personalize(title, "John")}
                     </p>
                   )}
                   <p className="whitespace-pre-wrap break-words text-[13px] leading-snug">
-                    {personalize(body, "Ahmed Khan")}
+                    {personalize(body, "John")}
                   </p>
                 </div>
                 ) : (
                   <p className="m-auto text-[12px] text-text-muted">
-                    Exactly as the player sees it
+                    Exactly as the customer sees it
                   </p>
                 )}
               </div>
@@ -389,7 +389,7 @@ export default function PromotionsManager({
 
           <div>
             <p className="text-xs font-semibold text-text-secondary">
-              Send to all {total} players
+              Send to all {total} customers
               {preview && ` (${preview.notifyOnCount} have notifications on)`}
             </p>
             <div className="mt-2 divide-y divide-surface-border rounded-xl border border-surface-border">
@@ -399,14 +399,14 @@ export default function PromotionsManager({
                   label: "Notification",
                   hint: "Offer in app + phone alert",
                   detail:
-                    "Offer shows inside the app for everyone. Phone notification reaches players who allowed notifications — browsers do not allow sending to anyone else.",
+                    "Offer shows inside the app for everyone. Phone notification reaches customers who allowed notifications — browsers do not allow sending to anyone else.",
                 },
                 {
                   key: "inbox" as const,
                   label: "Inbox message",
                   hint: "Message in every chat",
                   detail:
-                    "Message lands in every player's chat — admin and player side both, whether notifications are on or not. Off by default; turn on only when needed.",
+                    "Message lands in every customer's chat — admin and customer side both, whether notifications are on or not. Off by default; turn on only when needed.",
                 },
               ]).map((row) => (
                 <div key={row.key} className="px-3 py-2.5">
@@ -458,7 +458,7 @@ export default function PromotionsManager({
               >
                 <span>
                   <strong className="text-white">Safe sending:</strong>{" "}
-                  {PROMO_BATCH_SIZE} players / 5 min ({PROMO_PER_HOUR}/hour)
+                  {PROMO_BATCH_SIZE} customers / 5 min ({PROMO_PER_HOUR}/hour)
                   {estMinutes > 0
                     ? ` · done in ~${estMinutes} min`
                     : " · first batch covers everyone"}
@@ -475,8 +475,8 @@ export default function PromotionsManager({
               </button>
               {openInfo === "safe" && (
                 <p className="mt-1.5 leading-relaxed">
-                  Never all at once. Each player gets only one personalised
-                  message, and players already inside the app get no phone
+                  Never all at once. Each customer gets only one personalised
+                  message, and customers already inside the app get no phone
                   buzz. Max {PROMO_MAX_PER_DAY} promotions per day.
                 </p>
               )}
@@ -512,7 +512,7 @@ export default function PromotionsManager({
           )}
           {overview.queueRemaining > 0 && (
             <p className="text-sm text-text-secondary">
-              Sending queue: {overview.queueRemaining} players left. Batches
+              Sending queue: {overview.queueRemaining} customers left. Batches
               send automatically every 5 minutes on the server — this page
               does not need to stay open. Pause or Cancel below any time.
             </p>
@@ -526,7 +526,7 @@ export default function PromotionsManager({
               "rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-gold-ink hover:opacity-90 disabled:opacity-40",
             )}
           >
-            {sending ? "Sending…" : `Send to all ${total} players`}
+            {sending ? "Sending…" : `Send to all ${total} customers`}
           </button>
         </div>
       </section>
@@ -580,7 +580,7 @@ export default function PromotionsManager({
                         </p>
                       </div>
                       <p className="mt-0.5 text-[11px] font-semibold text-text-muted">
-                        Players {p.stats.total}
+                        Customers {p.stats.total}
                         {p.stats.queued > 0 && (
                           <span className="text-gold">
                             {" · "}In queue {p.stats.queued}

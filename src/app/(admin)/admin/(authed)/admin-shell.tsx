@@ -168,7 +168,7 @@ export default function AdminShell({
           if ("Notification" in window && Notification.permission === "granted") {
             void showDesktopAlert(
               "PlayVault — new message",
-              latest.preview ?? "New message from a player",
+              latest.preview ?? "New message from a customer",
               chatAlertTag(latest.playerId),
               latest.playerId,
               router,
@@ -337,7 +337,7 @@ export default function AdminShell({
               setAdminAlertStatus({ lastAlertAt: new Date().toISOString(), lastSilentReason: null });
               void refreshNotifications();
               if ("Notification" in window && Notification.permission === "granted") {
-                const body = messagePreviewText(rec) ?? "New message from a player";
+                const body = messagePreviewText(rec) ?? "New message from a customer";
                 void showDesktopAlert("PlayVault — new message", body, chatAlertTag(playerId), playerId, router);
               }
             },

@@ -36,7 +36,8 @@ const KNOWN: Record<string, string> = {
   "follow up": "#60a5fa",
   "bonus hunter": "#fb923c", // orange
   "at risk": "#f87171", // red
-  "new player": "#2dd4bf", // teal
+  "new player": "#2dd4bf", // teal (legacy stored tag)
+  "new customer": "#2dd4bf", // teal
 };
 
 /** Palette for custom tags — bright on the navy admin surfaces. */
@@ -63,4 +64,11 @@ export function tagColor(tag: string): TagColor {
     hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
   }
   return tint(PALETTE[hash % PALETTE.length]);
+}
+
+/** Display label for a stored tag (2027-01-02): admin UI says
+ * "customer" everywhere, so the legacy stored "new player" tag
+ * shows as "new customer" without rewriting stored data. */
+export function displayTagLabel(tag: string): string {
+  return normalizeTag(tag) === "new player" ? "new customer" : tag;
 }

@@ -453,7 +453,7 @@ export async function sendPromotionCore(
   const { players } = await fetchAudiencePlayers(svc);
   const audience = filterAudience(players, "all");
   if (audience.length === 0) {
-    return { ok: false, error: "No players yet." };
+    return { ok: false, error: "No customers yet." };
   }
 
   const { data: promo, error: promoErr } = await svc

@@ -11,13 +11,13 @@ export const STAFF_PERMISSION_META: Array<{
 }> = [
   {
     key: "player_block",
-    label: "Block / Unblock players",
-    hint: "Blocked players are locked out of the app until unblocked.",
+    label: "Block / Unblock customers",
+    hint: "Blocked customers are locked out of the app until unblocked.",
   },
   {
     key: "chat_clear",
-    label: "Clear player history",
-    hint: "Deletes everything for a player — chat, game accounts, deposits, screenshots, tags and notes. Only the player account stays. Cannot be undone.",
+    label: "Clear customer history",
+    hint: "Deletes everything for a customer — chat, game accounts, deposits, screenshots, tags and notes. Only the customer account stays. Cannot be undone.",
   },
   {
     key: "shortcuts_manage",
@@ -26,8 +26,8 @@ export const STAFF_PERMISSION_META: Array<{
   },
   {
     key: "password_reset",
-    label: "Reset player passwords",
-    hint: "Set a new portal sign-in password for a player from their detail panel. Game account passwords can be edited without this grant.",
+    label: "Reset customer passwords",
+    hint: "Set a new portal sign-in password for a customer from their detail panel. Game account passwords can be edited without this grant.",
   },
   {
     key: "sheet_log",
@@ -41,7 +41,7 @@ export const STAFF_PERMISSION_META: Array<{
   },
   {
     key: "player_delete",
-    label: "Delete players",
-    hint: "Permanently deletes the player, their accounts, deposits and chat. Cannot be undone.",
+    label: "Delete customers",
+    hint: "Permanently deletes the customer, their accounts, deposits and chat. Cannot be undone.",
   },
 ];

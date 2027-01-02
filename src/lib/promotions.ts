@@ -18,23 +18,23 @@ export type Audience =
 export const AUDIENCES: Array<{ value: Audience; label: string; hint: string }> = [
   {
     value: "all",
-    label: "All players",
-    hint: "Every player, registered or guest (blocked excluded)",
+    label: "All customers",
+    hint: "Every customer, registered or guest (blocked excluded)",
   },
   {
     value: "all_registered",
-    label: "All registered players",
+    label: "All registered customers",
     hint: "Everyone with an email account (guests excluded)",
   },
   {
     value: "regulars",
     label: "Regulars",
-    hint: "Registered players with a game account or a deposit",
+    hint: "Registered customers with a game account or a deposit",
   },
   {
     value: "inactive_7d",
     label: "Inactive 7+ days",
-    hint: "Registered players not seen in the last 7 days",
+    hint: "Registered customers not seen in the last 7 days",
   },
   {
     value: "notify_on",

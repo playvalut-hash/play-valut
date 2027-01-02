@@ -278,9 +278,9 @@ function GameForm({
           />
         </label>
         <div className="col-span-2 flex items-center justify-between gap-3 text-[13px] text-text-secondary">
-          <span>Visible to players</span>
+          <span>Visible to customers</span>
           <ToggleSwitch
-            label="Visible to players"
+            label="Visible to customers"
             checked={form.isActive ?? true}
             onChange={(next) => set("isActive", next)}
           />
@@ -333,7 +333,7 @@ function GameForm({
               className="h-6 w-6 rounded object-cover"
             />
           ) : null}
-          everywhere (player + admin).
+          everywhere (customer + admin).
         </p>
       )}
 
@@ -389,7 +389,7 @@ export default function GamesManager({
         <div>
           <h1 className="text-base font-semibold text-text-primary">Games Library</h1>
           <p className="text-xs text-text-muted">
-            {games.length} games · this list feeds the player lobby, chat and SEND bar
+            {games.length} games · this list feeds the customer lobby, chat and SEND bar
           </p>
         </div>
         <button
@@ -537,7 +537,7 @@ export default function GamesManager({
 
       <div className="mt-3 flex items-center gap-1 text-[11px] text-text-muted">
         <ChevronDownIcon className="h-3 w-3" />
-        Deleting a game is blocked while any player holds an account for it.
+        Deleting a game is blocked while any customer holds an account for it.
       </div>
     </div>
   );

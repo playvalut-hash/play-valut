@@ -30,7 +30,7 @@ function periodLabel(period: string): string {
 }
 
 function toTsv(rows: SheetLogRow[]): string {
-  const header = ["Player", "Email", "Game", "Username", "Event", "Status", "Created"];
+  const header = ["Customer", "Email", "Game", "Username", "Event", "Status", "Created"];
   const lines = rows.map((r) =>
     [r.playerName, r.playerEmail ?? "", r.gameName, r.username, r.event, r.status, r.createdAt]
       .map((cell) => cell.replace(/\t|\n|\r/g, " "))
@@ -87,7 +87,7 @@ function saveAsPdf(rows: SheetLogRow[], period: string) {
 <h1>PlayVault — Sheet Log</h1>
 <div class="meta">${rows.length} accounts · ${escapeHtml(periodLabel(period))} · generated ${escapeHtml(generated)}</div>
 <table><thead><tr>
-<th>Player</th><th>Game</th><th>Username</th><th>Event</th><th>Status</th><th>Created</th>
+<th>Customer</th><th>Game</th><th>Username</th><th>Event</th><th>Status</th><th>Created</th>
 </tr></thead><tbody>${bodyRows}</tbody></table>
 <script>window.onload = function () { window.print(); };</script>
 </body></html>`);
@@ -246,7 +246,7 @@ export default function SheetTable({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search player, game, username…"
+            placeholder="Search customer, game, username…"
             aria-label="Search sheet log"
             className="admin-focus w-full rounded-md border border-surface-border bg-surface-input py-2 pl-8 pr-2 text-[13px] text-text-primary placeholder:text-text-muted"
           />
@@ -287,7 +287,7 @@ export default function SheetTable({
         <table className="w-full min-w-[760px] text-left text-[13px]">
           <thead className="sticky top-0 z-10">
             <tr className="border-b border-surface-border bg-surface-card text-[11px] uppercase tracking-wide text-text-muted [&>th]:bg-surface-card">
-              <th className="px-3 py-2 font-medium">Player</th>
+              <th className="px-3 py-2 font-medium">Customer</th>
               <th className="px-3 py-2 font-medium">Game</th>
               <th className="px-3 py-2 font-medium">Username</th>
               <th className="px-3 py-2 font-medium">Event</th>

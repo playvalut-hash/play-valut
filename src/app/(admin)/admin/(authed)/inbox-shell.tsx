@@ -19,7 +19,7 @@ import { cn, titleCaseName } from "@/lib/utils";
 import { useBubbleColor } from "@/lib/use-bubble-color";
 import { mergeThreadMessages } from "@/lib/thread-merge";
 import { compareInboxPlayers } from "@/lib/inbox-order";
-import { tagColor } from "@/lib/tag-colors";
+import { displayTagLabel, tagColor } from "@/lib/tag-colors";
 import {
   appendRealtimeMessage,
   patchOverviewForRealtime,
@@ -153,7 +153,7 @@ const PlayerRow = memo(function PlayerRow({
                   style={{ color: c.text, backgroundColor: c.bg, borderColor: c.border }}
                   className="truncate rounded-full border px-1.5 py-px text-[10px] [font-weight:600]"
                 >
-                  {t}
+                  {displayTagLabel(t)}
                 </span>
               );
             })}
@@ -1039,8 +1039,8 @@ export default function InboxShell({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search players…"
-              aria-label="Search players"
+              placeholder="Search customers…"
+              aria-label="Search customers"
               className="admin-focus w-full rounded-md border border-surface-border bg-surface-input py-2 pl-8 pr-2 text-[13px] text-text-primary placeholder:text-text-muted"
             />
           </div>
@@ -1079,21 +1079,21 @@ export default function InboxShell({
               <option value="">All tags</option>
               {tagOptions.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {displayTagLabel(t)}
                 </option>
               ))}
             </select>
             <ChevronDownIcon className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
           </div>
         </div>
-        <div className="admin-thin-scroll min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label="Players">
+        <div className="admin-thin-scroll min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label="Customers">
           {filtered.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-text-muted">
               {overview.length === 0
                 ? query.trim()
-                  ? "No players match this search."
-                  : "No players yet."
-                : "No players match this filter."}
+                  ? "No customers match this search."
+                  : "No customers yet."
+                : "No customers match this filter."}
             </p>
           ) : (
             filtered.map((p) => (
@@ -1117,7 +1117,7 @@ export default function InboxShell({
                 disabled={loadingMore}
                 className="admin-focus w-full rounded-md border border-surface-border bg-surface-card py-2 text-xs font-semibold text-text-primary transition hover:text-gold disabled:opacity-40"
               >
-                {loadingMore ? "Loading…" : "Load more players"}
+                {loadingMore ? "Loading…" : "Load more customers"}
               </button>
             </div>
           )}
@@ -1181,7 +1181,7 @@ export default function InboxShell({
               <ChatIcon className="h-6 w-6" />
             </span>
             <div>
-              <p className="text-sm font-medium text-text-primary">Select a player</p>
+              <p className="text-sm font-medium text-text-primary">Select a customer</p>
               <p className="mt-1 text-xs text-text-muted">
                 Pick a conversation from the list to start helping.
               </p>
@@ -1239,7 +1239,7 @@ export default function InboxShell({
               ← Chat
             </button>
             <span className="flex-1 text-center text-sm font-semibold text-text-primary">
-              Player details
+              Customer details
             </span>
           </div>
           <div className="min-h-0 flex-1">

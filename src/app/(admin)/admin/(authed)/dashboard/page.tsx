@@ -114,7 +114,7 @@ export default async function DashboardPage({
           Growth
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card label="New players" value={`${data.newPlayers}`} />
+          <Card label="New customers" value={`${data.newPlayers}`} />
           <Card label="New guests" value={`${data.newGuests}`} />
           <Card
             label="Guests who activated"
@@ -161,7 +161,7 @@ export default async function DashboardPage({
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card
-            label="Players blocked"
+            label="Customers blocked"
             value={`${data.blocks.total}`}
             sub={
               data.blocks.byAgent.length > 0
@@ -182,7 +182,7 @@ export default async function DashboardPage({
                 : "Nothing deleted"
             }
           />
-          <Card label="Players unblocked" value={`${data.unblocks}`} />
+          <Card label="Customers unblocked" value={`${data.unblocks}`} />
           <Card label="Chats cleared" value={`${data.chatsCleared}`} />
         </div>
       </section>
@@ -193,7 +193,7 @@ export default async function DashboardPage({
           Right now
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card label="Total players" value={`${data.totalPlayers}`} />
+          <Card label="Total customers" value={`${data.totalPlayers}`} />
           <Card label="Total guests" value={`${data.totalGuests}`} sub="Never activated" />
           <Card label="Online now" value={`${data.onlineNow}`} />
           <Card label="Unread messages" value={`${data.unreadMessages}`} />

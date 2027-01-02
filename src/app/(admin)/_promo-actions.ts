@@ -214,7 +214,7 @@ export async function sendPermissionChip(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAdmin(adminId);
   if (!z.string().uuid().safeParse(playerId).success) {
-    return { ok: false, error: "Invalid player" };
+    return { ok: false, error: "Invalid customer" };
   }
   if (kind !== "notify" && kind !== "install") {
     return { ok: false, error: "Invalid card" };

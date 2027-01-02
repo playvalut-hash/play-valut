@@ -29,7 +29,7 @@ import {
 } from "../../_actions";
 import { cn, normalizeTag } from "@/lib/utils";
 import { reportActionError } from "@/lib/stale-client";
-import { tagColor } from "@/lib/tag-colors";
+import { displayTagLabel, tagColor } from "@/lib/tag-colors";
 import {
   gameMenuPlacement,
   type GameMenuPlacement,
@@ -76,7 +76,7 @@ const TAG_PRESETS = [
   "Follow-up",
   "Bonus hunter",
   "At risk",
-  "New player",
+  "New customer",
 ];
 
 /* ── Collapsible section (matches reference screenshots) ──
@@ -738,7 +738,7 @@ function PendingDepositCard({
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Reason (optional) — sent to the player"
+            placeholder="Reason (optional) — sent to the customer"
             className="w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted"
           />
           <div className="flex gap-2">
@@ -1323,7 +1323,7 @@ export default function DetailsPanel({
         </p>
         <p className="text-[12px] text-text-muted">
           @{detail.player.displayName.toLowerCase().replace(/\s+/g, "")} ·{" "}
-          {detail.tags.includes("vip") ? "Gold VIP" : detail.tags.includes("new player") ? "Silver VIP" : "Player"}
+          {detail.tags.includes("vip") ? "Gold VIP" : (detail.tags.includes("new player") || detail.tags.includes("new customer")) ? "Silver VIP" : "Customer"}
         </p>
         <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold">
           <span
@@ -1419,7 +1419,7 @@ depositRejected(note),
               className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] [font-weight:600]"
             >
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c.dot }} />
-              {tag}
+              {displayTagLabel(tag)}
               <button
                 type="button"
                 onClick={() =>
@@ -1429,7 +1429,7 @@ depositRejected(note),
                   )
                 }
                 className="ml-0.5 hover:text-text-primary"
-                aria-label={`Remove ${tag}`}
+                aria-label={`Remove ${displayTagLabel(tag)}`}
               >
                 <XIcon className="h-3 w-3" />
               </button>
@@ -1767,7 +1767,7 @@ depositRejected(note),
         </div>
         {creatableGames.length === 0 && (
           <p className="mt-2 text-[12px] leading-relaxed text-text-muted">
-            This player already has an account for every game. Open the
+            This customer already has an account for every game. Open the
             list and tap View on a game to jump to that account.
           </p>
         )}
@@ -1777,9 +1777,9 @@ depositRejected(note),
           </p>
         )}
         <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-          Generates the username &amp; password and sends the login to the player as a
+          Generates the username &amp; password and sends the login to the customer as a
           card in this chat. Once the account is ready on the game, verify it from
-          that card — the player then gets the “account ready” message.
+          that card — the customer then gets the “account ready” message.
         </p>
       </Collapsible>
 
@@ -1791,7 +1791,7 @@ depositRejected(note),
           <div className="space-y-2">
             {detail.player.isBlocked && (
               <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-[12px] leading-relaxed text-red-300">
-                This player is blocked
+                This customer is blocked
                 {detail.player.blockedAt
                   ? ` since ${fullDateTime(detail.player.blockedAt)}`
                   : ""}
@@ -1812,7 +1812,7 @@ depositRejected(note),
                   }}
                   className="w-full rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2.5 text-[13px] font-bold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40"
                 >
-                  Unblock player
+                  Unblock customer
                 </button>
               ) : (
                 <button
@@ -1821,7 +1821,7 @@ depositRejected(note),
                   onClick={() => setPending("block")}
                   className="w-full rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2.5 text-[13px] font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-40"
                 >
-                  Block player
+                  Block customer
                 </button>
               ))}
             {admin.permissions.chat_clear && (
@@ -1846,7 +1846,7 @@ depositRejected(note),
                 onClick={() => setPending("delete")}
                 className="w-full rounded-lg border border-red-600/60 bg-red-600/15 px-3 py-2.5 text-[13px] font-bold text-red-400 hover:bg-red-600/25 disabled:opacity-40"
               >
-                Delete player (permanent)
+                Delete customer (permanent)
               </button>
             )}
             {clearError && (
@@ -1856,8 +1856,8 @@ depositRejected(note),
             )}
             <p className="px-1 text-[11px] leading-relaxed text-text-muted">
               Clear history removes everything — chat, game accounts, deposits,
-              screenshots, tags and notes. Only the player account itself stays.
-              Delete removes the player account too — it cannot be undone.
+              screenshots, tags and notes. Only the customer account itself stays.
+              Delete removes the customer account too — it cannot be undone.
             </p>
           </div>
         </Collapsible>
@@ -1883,7 +1883,7 @@ depositRejected(note),
             >
               {portalResetAvailable && (
                 <option value="portal">
-                  Portal sign-in (player + admin app)
+                  Portal sign-in (customer + admin app)
                 </option>
               )}
               {detail.accounts.map((a) => (
@@ -1895,8 +1895,8 @@ depositRejected(note),
             </select>
             <p className="px-1 text-[11px] leading-relaxed text-text-muted">
               {effectiveResetTarget === "portal"
-                ? "Set a new sign-in password for this player. It takes effect immediately for both the player app and the admin app. Game account passwords stay unchanged."
-                : `Set a new password for the ${effectiveResetAccount?.gameName ?? "game"} account. The username stays the same, and the player sees the new password on their account card.`}
+                ? "Set a new sign-in password for this customer. It takes effect immediately for both the customer app and the admin app. Game account passwords stay unchanged."
+                : `Set a new password for the ${effectiveResetAccount?.gameName ?? "game"} account. The username stays the same, and the customer sees the new password on their account card.`}
             </p>
             <AdminPasswordInput
               shortcutMap={shortcutMap}
@@ -1976,17 +1976,17 @@ depositRejected(note),
           >
             <h3 className="text-[15px] font-bold text-text-primary">
               {pending === "block"
-                ? "Block this player?"
+                ? "Block this customer?"
                 : pending === "clear"
                   ? "Clear all history?"
-                  : "Delete this player forever?"}
+                  : "Delete this customer forever?"}
             </h3>
             <p className="mt-2 text-[13px] leading-relaxed text-text-muted">
               {pending === "block"
                 ? `${detail.player.displayName} will be locked out of the app until you unblock them.`
                 : pending === "clear"
                   ? clearMode === "all"
-                    ? `EVERYTHING for ${detail.player.displayName} will be permanently deleted: all chat messages, game accounts, deposits and screenshots, tags and notes — on the admin side and the player side. Only the player account itself stays. This cannot be undone.`
+                    ? `EVERYTHING for ${detail.player.displayName} will be permanently deleted: all chat messages, game accounts, deposits and screenshots, tags and notes — on the admin side and the customer side. Only the customer account itself stays. This cannot be undone.`
                     : `History older than ${clearMode === "custom" ? customDays || "…" : clearMode} days will be permanently deleted: chat, game accounts, deposits and screenshots from before that date. The recent days stay. This cannot be undone.`
                   : `${detail.player.displayName}'s account, game logins, deposits and chat will be permanently deleted from the database. This cannot be undone.`}
             </p>
@@ -2093,7 +2093,7 @@ depositRejected(note),
                       await onDeletePlayer(detail.player.id);
                     } catch {
                       setClearError(
-                        "Delete failed — the player was not deleted. Please try again.",
+                        "Delete failed — the customer was not deleted. Please try again.",
                       );
                     }
                   } else {
@@ -2107,12 +2107,12 @@ depositRejected(note),
                 }
               >
                 {pending === "block"
-                  ? "Block player"
+                  ? "Block customer"
                   : pending === "clear"
                     ? clearMode === "all"
                       ? "Clear everything"
                       : `Clear older than ${clearMode === "custom" ? customDays || "…" : clearMode} days`
-                    : "Delete player"}
+                    : "Delete customer"}
               </button>
             </div>
           </div>

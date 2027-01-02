@@ -7,7 +7,7 @@ import type { DashboardAnalytics } from "../../../_actions";
 const SERIES = [
   { key: "messages", label: "Messages", color: "var(--color-gold)" },
   { key: "deposits", label: "Deposits", color: "#f0cd6a" },
-  { key: "newPlayers", label: "New players", color: "#a9e5c8" },
+  { key: "newPlayers", label: "New customers", color: "#a9e5c8" },
   { key: "freeplay", label: "Freeplay", color: "#f2977c" },
 ] as const;
 
@@ -114,7 +114,7 @@ function PieChart({ data }: { data: DashboardAnalytics }) {
             {data.totals.players}
           </text>
           <text x="90" y="104" textAnchor="middle" fill="var(--color-ink-2)" fontSize="9">
-            total players
+            total customers
           </text>
         </svg>
         <ul className="space-y-1.5 text-xs">
@@ -136,7 +136,7 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
     () => [
       { label: "Messages", today: data.today.messages, yday: data.yesterday.messages },
       { label: "Deposits", today: data.today.deposits, yday: data.yesterday.deposits },
-      { label: "New players", today: data.today.newPlayers, yday: data.yesterday.newPlayers },
+      { label: "New customers", today: data.today.newPlayers, yday: data.yesterday.newPlayers },
       { label: "Freeplay", today: data.today.freeplay, yday: data.yesterday.freeplay },
     ],
     [data],
@@ -186,9 +186,9 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
         </div>
 
         <div className="rounded-3xl border border-line bg-card p-5">
-          <h2 className="mb-3 text-sm font-bold text-text-primary">Most active players (30 days)</h2>
+          <h2 className="mb-3 text-sm font-bold text-text-primary">Most active customers (30 days)</h2>
           {data.topPlayers.length === 0 ? (
-            <p className="text-xs text-text-muted">No player messages yet.</p>
+            <p className="text-xs text-text-muted">No customer messages yet.</p>
           ) : (
             <ul className="space-y-1">
               {data.topPlayers.map((p) => (
@@ -225,7 +225,7 @@ export default function DashboardAnalyticsView({ data }: { data: DashboardAnalyt
           <div className="mt-4 grid grid-cols-2 gap-2 text-center">
             <div className="rounded-2xl bg-surface-input p-3">
               <p className="text-lg font-extrabold text-text-primary">{data.totals.players}</p>
-              <p className="text-[11px] text-text-muted">total players</p>
+              <p className="text-[11px] text-text-muted">total customers</p>
             </div>
             <div className="rounded-2xl bg-surface-input p-3">
               <p className="text-lg font-extrabold text-emerald-400">${data.totals.depositTotal30d.toFixed(0)}</p>

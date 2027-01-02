@@ -292,7 +292,7 @@ export default function OffersManager({
           <h1 className="text-base font-semibold text-text-primary">Offers</h1>
           <p className="text-xs text-text-muted">
             {localOffers.length} offer{localOffers.length === 1 ? "" : "s"} · every
-            player sees the active ones in the ticker
+            customer sees the active ones in the ticker
           </p>
         </div>
         <button
@@ -331,7 +331,7 @@ export default function OffersManager({
           </p>
           <p className="text-xs text-text-secondary">
             Off hides the whole ticker — the mobile top bar and the
-            desktop right rail disappear for every player, even with
+            desktop right rail disappear for every customer, even with
             offers saved.
           </p>
         </div>
@@ -346,17 +346,17 @@ export default function OffersManager({
       {/* Plain-English instructions */}
       <div className="mb-4 rounded-lg border border-gold/30 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-text-secondary">
         <p className="font-semibold text-text-primary">
-          How offers reach players
+          How offers reach customers
         </p>
         <ul className="mt-1.5 list-disc space-y-1 pl-4">
           <li>
             Every <strong className="text-text-primary">active</strong>{" "}
             offer shows to <strong className="text-text-primary">all
-            players</strong>, one after another, in a slow loop — even a
+            customers</strong>, one after another, in a slow loop — even a
             single offer keeps running on its own.
           </li>
           <li>
-            Desktop: a rail on the right side of the player site, offers
+            Desktop: a rail on the right side of the customer site, offers
             drifting bottom-to-top like live comments. Mobile: a bar at
             the very top, scrolling right-to-left like a news ticker —
             it stays above the support chat too.
@@ -364,8 +364,8 @@ export default function OffersManager({
           <li>
             <strong className="text-text-primary">Instant, no
             reload:</strong> an added, edited, paused or deleted offer
-            — and the switch above — reaches every open player page
-            within seconds. Players never need to refresh.
+            — and the switch above — reaches every open customer page
+            within seconds. Customers never need to refresh.
           </li>
           <li>
             <strong className="text-text-primary">Expiry:</strong> pick
@@ -374,8 +374,8 @@ export default function OffersManager({
             — it stays in this list marked Expired until you delete it.
           </li>
           <li>
-            Tapping an offer on the player side opens support chat, so
-            an interested player is one tap from asking about it.
+            Tapping an offer on the customer side opens support chat, so
+            an interested customer is one tap from asking about it.
           </li>
           <li>
             <strong className="text-text-primary">Order</strong> decides
@@ -408,7 +408,7 @@ export default function OffersManager({
       {localOffers.length === 0 ? (
         <p className="rounded-lg border border-surface-border bg-surface-card p-6 text-center text-sm text-text-secondary">
           No offers yet. Add the first one above — it will start looping
-          for every player as soon as the ticker is on.
+          for every customer as soon as the ticker is on.
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">

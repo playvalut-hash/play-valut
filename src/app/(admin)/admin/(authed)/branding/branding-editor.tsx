@@ -377,7 +377,7 @@ export default function BrandingEditor({
     <div className="admin-thin-scroll h-full overflow-y-auto p-4">
       <h1 className="text-base font-semibold text-text-primary">Branding</h1>
       <p className="mt-0.5 text-xs text-text-muted">
-        Applies to the player sign-in screen and app header
+        Applies to the customer sign-in screen and app header
       </p>
       <p className="mt-2 text-xs">
         <a
@@ -504,7 +504,7 @@ export default function BrandingEditor({
             <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
               Every gold accent changes to this colour on both sides —
               buttons, highlights, links, badges and active states,
-              player site and admin site. Forest also turns the
+              customer site and admin site. Forest also turns the
               sidebar and backgrounds premium dark green. Applies
               instantly, saves instantly. Needs migration 0044.
             </p>
@@ -554,7 +554,7 @@ export default function BrandingEditor({
               </div>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
-              Own messages use this colour on both sites, player side and
+              Own messages use this colour on both sites, customer side and
               agent side. The other side stays dark. Saves instantly. Needs migration 0042.
             </p>
           </div>
@@ -562,7 +562,7 @@ export default function BrandingEditor({
           <div className="mt-6 border-t border-surface-border pt-4">
             <span className={labelCls}>Spin &amp; Win</span>
             <p className="text-[11px] leading-relaxed text-text-muted">
-              3 free spins per registered player per day. Spin 1 adds
+              3 free spins per registered customer per day. Spin 1 adds
               random 2 to 5 points, spin 2 removes the same points
               (coins back to 0), spin 3 is try again. Points exist
               only inside the wheel. Needs migrations 0045 and 0047.
@@ -596,11 +596,11 @@ export default function BrandingEditor({
             <span className={labelCls}>Home hero</span>
             <p className="text-[11px] leading-relaxed text-text-muted">
               The moving promo ticker, rotating headline, moving games
-              row and bottom ticker on the player home. Text shows
+              row and bottom ticker on the customer home. Text shows
               exactly as typed. Add as many lines as you like. Needs
               migration 0048.
             </p>
-            {heroLines("ticker", "Promo ticker (top, moving)", "Moves across the top of the player home, one line after another.")}
+            {heroLines("ticker", "Promo ticker (top, moving)", "Moves across the top of the customer home, one line after another.")}
             {heroLines("headlines", "Headline variations", "The big hero wording rotates through these. The last word shows in the accent colour. 5 built in — edit or add more.")}
             {heroLines("bottom", "Bottom ticker (offers / winners)", "Moves under the games row. Put offers or winner lines here.")}
             <div className="mt-4">
@@ -638,7 +638,7 @@ export default function BrandingEditor({
               </div>
               <p className="mt-1.5 text-[11px] text-text-muted">
                 Casino-lobby background music, looping. Tap a track
-                to preview it, tap again to stop. Players hear it
+                to preview it, tap again to stop. Customers hear it
                 when they unmute with the speaker button on the
                 ticker (browsers need that first tap), and can
                 adjust their own volume with the slider there.
@@ -704,7 +704,7 @@ export default function BrandingEditor({
           <div className="mt-6 border-t border-surface-border pt-4">
             <span className={labelCls}>Contact buttons</span>
             <p className="mb-3 text-[11px] leading-relaxed text-text-muted">
-              Small floating icons on the player site. Fill a link or
+              Small floating icons on the customer site. Fill a link or
               number and switch it on — empty or off means no button.
               Needs migration 0046.
             </p>
@@ -796,7 +796,7 @@ export default function BrandingEditor({
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">
                 Super admin only. Off sends every guest at / straight to
-                /login — no public marketing face. Signed-in players
+                /login — no public marketing face. Signed-in customers
                 still land in the app, and guest entry on the login page
                 follows the guest mode switch above. Needs migration
                 0030.
@@ -809,7 +809,7 @@ export default function BrandingEditor({
                   onChange={(next) => void onToggleEmailSignup(next)}
                 />
                 <span className="text-[13px] text-text-primary">
-                  {emailSignup ? "On — players can create an account with email" : "Off — Google and guest only for new players"}
+                  {emailSignup ? "On — customers can create an account with email" : "Off — Google and guest only for new customers"}
                 </span>
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">

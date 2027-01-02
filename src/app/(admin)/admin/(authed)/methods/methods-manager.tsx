@@ -143,7 +143,7 @@ function MethodForm({
           />
         </label>
         <label className="col-span-2">
-          <span className={labelCls}>Pay link (clickable for the player)</span>
+          <span className={labelCls}>Pay link (clickable for the customer)</span>
           <input
             value={form.payLink}
             onChange={(e) => set("payLink", e.target.value)}
@@ -152,7 +152,7 @@ function MethodForm({
           />
         </label>
         <label className="col-span-2">
-          <span className={labelCls}>Admin note (shown to the player)</span>
+          <span className={labelCls}>Admin note (shown to the customer)</span>
           <input
             value={form.note}
             onChange={(e) => set("note", e.target.value)}
@@ -189,9 +189,9 @@ function MethodForm({
           />
         </label>
         <div className="col-span-2 flex items-center justify-between gap-3 text-[13px] text-text-secondary">
-          <span>Visible to players</span>
+          <span>Visible to customers</span>
           <ToggleSwitch
-            label="Visible to players"
+            label="Visible to customers"
             checked={form.isActive ?? true}
             onChange={(next) => set("isActive", next)}
           />
@@ -250,7 +250,7 @@ export default function MethodsManager({
         <div>
           <h1 className="text-base font-semibold text-text-primary">Payment Methods</h1>
           <p className="text-xs text-text-muted">
-            The same list feeds the player deposit picker, chat tiles and the SEND bar
+            The same list feeds the customer deposit picker, chat tiles and the SEND bar
           </p>
         </div>
         <button

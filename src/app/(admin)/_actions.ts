@@ -691,7 +691,7 @@ export async function getNotifications(opts?: {
     // Delete alerts snapshot the name at insert time (the player row
     // is gone), so prefer it over the lookup.
     playerName:
-      n.player_name ?? (n.player_id ? (names.get(n.player_id) ?? "Player") : "Player"),
+      n.player_name ?? (n.player_id ? (names.get(n.player_id) ?? "Customer") : "Customer"),
     preview: n.preview,
     createdAt: n.created_at,
   }));
@@ -914,10 +914,10 @@ export interface SuperAdminDashboard {
 }
 
 const MODERATION_LABELS: Record<string, string> = {
-  "player.block": "Blocked player",
-  "player.unblock": "Unblocked player",
+  "player.block": "Blocked customer",
+  "player.unblock": "Unblocked customer",
   "player.clear_chat": "Cleared history",
-  "player.delete": "Deleted player",
+  "player.delete": "Deleted customer",
 };
 
 /** Super-admin-only overview. Window counts come from created_at /
@@ -1086,7 +1086,7 @@ export async function getSuperAdminDashboard(
       label: MODERATION_LABELS[r.action] ?? r.action,
       agentName: actorNames.get(r.admin_id) ?? "Unknown",
       playerName:
-        playerNames.get(pid) ?? `Player ${pid.slice(0, 8)}`,
+        playerNames.get(pid) ?? `Customer ${pid.slice(0, 8)}`,
       createdAt: r.created_at,
     };
   });
@@ -2703,7 +2703,7 @@ export async function deleteGameAccount(
   } | null;
   await logAccountEvent(client, {
     playerId: row.player_id,
-    playerName: p?.display_name ?? "Player",
+    playerName: p?.display_name ?? "Customer",
     playerEmail: p?.email ?? null,
     gameId: row.game_id,
     gameName: (game as { name: string } | null)?.name ?? row.game_id,
@@ -3185,7 +3185,7 @@ export async function deleteGame(adminId: string, gameId: string): Promise<void>
     .eq("game_id", gameId);
   if ((count ?? 0) > 0) {
     throw new Error(
-      `Cannot delete: ${count} player account${count === 1 ? "" : "s"} exist for this game.`,
+      `Cannot delete: ${count} customer account${count === 1 ? "" : "s"} exist for this game.`,
     );
   }
   const { error } = await client.from("games").delete().eq("id", gameId);
@@ -3636,7 +3636,7 @@ async function recentSpinWins(): Promise<BrandingRow["recentSpins"]> {
     return (data as Array<Record<string, unknown>>).map((r) => {
       const player = r.players as { display_name?: string } | null;
       return {
-        playerName: player?.display_name ?? "Player",
+        playerName: player?.display_name ?? "Customer",
         prizeLabel: (r.prize_label as string) ?? "",
         createdAt: (r.created_at as string) ?? "",
       };
@@ -4157,7 +4157,7 @@ export async function createAgent(
   if (existingPlayer) {
     return promoteExisting(
       (existingPlayer as { id: string }).id,
-      "promoted player",
+      "promoted customer",
     );
   }
 
@@ -4344,7 +4344,7 @@ export async function setPlayerBlocked(
     .single();
   const targetName =
     (target as { display_name: string | null } | null)?.display_name ??
-    "Player";
+    "Customer";
   const { error } = await client
     .from("players")
     .update(
@@ -4358,7 +4358,7 @@ export async function setPlayerBlocked(
         : { is_blocked: false, blocked_at: null, blocked_by: null },
     )
     .eq("id", playerId);
-  if (error) throw new Error("Could not update player");
+  if (error) throw new Error("Could not update customer");
   await audit(adminId, blocked ? "player.block" : "player.unblock", playerId);
   await alertSuperAdmin({
     actorId: adminId,
@@ -4405,7 +4405,7 @@ export async function resetPlayerPassword(
     .select("id, email")
     .eq("id", playerId)
     .single();
-  if (!target) return { ok: false, error: "Player not found" };
+  if (!target) return { ok: false, error: "Customer not found" };
   if ((target as { email: string | null }).email === null) {
     return { ok: false, error: "Guest accounts have no password to reset" };
   }
@@ -4592,7 +4592,7 @@ export async function clearPlayerChat(
     .single();
   const targetName =
     (target as { display_name: string | null } | null)?.display_name ??
-    "Player";
+    "Customer";
 
   // Screenshot paths in scope FIRST (audit H7, user decision
   // 2026-10-24): the rows are about to disappear, and with them the
@@ -4702,10 +4702,10 @@ export async function deletePlayer(
     .single();
   const targetName =
     (target as { display_name: string | null } | null)?.display_name ??
-    "Player";
+    "Customer";
   await logPlayerAccountsDeleted(client, playerId, { markerIfEmpty: true });
   const { error } = await client.auth.admin.deleteUser(playerId);
-  if (error) throw new Error("Could not delete player");
+  if (error) throw new Error("Could not delete customer");
   await audit(adminId, "player.delete", playerId);
   // Storage cleanup + super-admin alert in background: the player is
   // already deleted, the click must not wait on file listing.
@@ -4772,7 +4772,7 @@ export async function createGameAccountForPlayer(
     .eq("game_id", gameId)
     .maybeSingle();
   if (existing) {
-    throw new Error(`This player already has a ${gameName} account`);
+    throw new Error(`This customer already has a ${gameName} account`);
   }
 
   // Status starts at "creating" — NOT active. The admin verifies it from
@@ -4787,7 +4787,7 @@ export async function createGameAccountForPlayer(
     .eq("id", playerId)
     .maybeSingle();
   const playerName =
-    (playerRow as { display_name: string } | null)?.display_name ?? "Player";
+    (playerRow as { display_name: string } | null)?.display_name ?? "Customer";
   const playerEmail =
     (playerRow as { email: string | null } | null)?.email ?? null;
   const inserted = await insertGameAccountWithUniqueUsername(
@@ -4825,7 +4825,7 @@ export async function createGameAccountForPlayer(
   );
   if (!inserted) throw new Error("Could not create account");
   if (!inserted.created) {
-    throw new Error(`This player already has a ${gameName} account`);
+    throw new Error(`This customer already has a ${gameName} account`);
   }
   const accountId = inserted.id;
   if (inserted.username) {
@@ -5608,11 +5608,11 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
     `Assalam o Alaikum! Aaj ki report — ${today.date}`,
     `New messages: ${today.messages} (${diff(today.messages, yesterday.messages)})`,
     `Deposits: ${today.deposits} requests, $${today.depositTotal.toFixed(0)} approved (${diff(today.deposits, yesterday.deposits)})`,
-    `New players: ${today.newPlayers} (${diff(today.newPlayers, yesterday.newPlayers)})`,
+    `New customers: ${today.newPlayers} (${diff(today.newPlayers, yesterday.newPlayers)})`,
     `Freeplay interest: ${today.freeplay} (${diff(today.freeplay, yesterday.freeplay)})`,
-    `Total players: ${totals.players} (${totals.guests} guests)`,
+    `Total customers: ${totals.players} (${totals.guests} guests)`,
     `Agents online now: ${agents.filter((a) => a.online).map((a) => a.name).join(", ") || "none"}`,
-    topIds.length ? `Most active player (30 days): ${nameOf.get(topIds[0][0]) ?? "—"} with ${topIds[0][1]} messages` : "No player messages in the last 30 days",
+    topIds.length ? `Most active customer (30 days): ${nameOf.get(topIds[0][0]) ?? "—"} with ${topIds[0][1]} messages` : "No customer messages in the last 30 days",
   ];
   return {
     days,

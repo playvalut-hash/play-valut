@@ -31,13 +31,13 @@ function kindLabel(n: NotificationView): string {
     case "deposit":
       return "Deposit pending";
     case "player_blocked":
-      return "Player blocked";
+      return "Customer blocked";
     case "player_unblocked":
-      return "Player unblocked";
+      return "Customer unblocked";
     case "chat_cleared":
       return "Chat cleared";
     case "player_deleted":
-      return "Player deleted";
+      return "Customer deleted";
     default:
       return "New message";
   }

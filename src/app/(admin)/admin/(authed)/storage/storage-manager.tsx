@@ -38,8 +38,8 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
           Screenshots live in the private screenshots bucket. Payment and
           deposit screenshots and chat images are kept{" "}
           <span className="font-semibold text-text-primary">forever</span>{" "}
-          until an admin clears that player&apos;s history or deletes the
-          player — nothing deletes them automatically.
+          until an admin clears that customer&apos;s history or deletes the
+          customer — nothing deletes them automatically.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-text-secondary">
           Run cleanup below to remove only orphaned screenshots left

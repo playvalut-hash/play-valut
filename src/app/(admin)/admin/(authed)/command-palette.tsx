@@ -60,13 +60,13 @@ export default function CommandPalette() {
               router.push(`/admin?player=${rows[0].id}`);
             }
           }}
-          placeholder="Search player by name or email…"
+          placeholder="Search customer by name or email…"
           className="w-full border-b border-surface-border bg-transparent px-4 py-3.5 text-sm text-text-primary outline-none placeholder:text-text-muted"
         />
         <div className="max-h-72 overflow-y-auto p-1.5">
           {rows.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs text-text-muted">
-              {q.trim() ? "No player found" : "Type a name — Enter opens the first match"}
+              {q.trim() ? "No customer found" : "Type a name — Enter opens the first match"}
             </p>
           ) : (
             rows.map((r, i) => (

@@ -247,7 +247,7 @@ export default function SettingsMenu() {
               <dd className="font-semibold text-text-secondary">{alertStatus.channel}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt>Last player message</dt>
+              <dt>Last customer message</dt>
               <dd className="font-semibold text-text-secondary">
                 {alertStatus.lastEventAt
                   ? new Date(alertStatus.lastEventAt).toLocaleTimeString()
@@ -267,7 +267,7 @@ export default function SettingsMenu() {
             )}
           </dl>
           <p className="mt-3 text-[11px] leading-relaxed text-text-muted">
-            Tip: press Ctrl+K anywhere to jump to a player&apos;s chat.
+            Tip: press Ctrl+K anywhere to jump to a customer&apos;s chat.
           </p>
         </div>
       )}

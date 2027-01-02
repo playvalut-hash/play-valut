@@ -121,7 +121,7 @@ describe("resetPlayerPassword", () => {
     adminRow = SUPER;
     queuePlayers(null);
     const res = await resetPlayerPassword("admin-1", PLAYER, "newpass1");
-    expect(res).toEqual({ ok: false, error: "Player not found" });
+    expect(res).toEqual({ ok: false, error: "Customer not found" });
     expect(updateUserById).not.toHaveBeenCalled();
   });
 

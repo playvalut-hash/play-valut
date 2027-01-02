@@ -33,7 +33,7 @@ import {
 } from "@/components/icons";
 import { expandShortcut } from "@/lib/text-expander";
 import { bubbleColor } from "@/lib/bubble-colors";
-import { tagColor } from "@/lib/tag-colors";
+import { displayTagLabel, tagColor } from "@/lib/tag-colors";
 import {
   makeChatQuote,
   quoteSenderLabel,
@@ -411,8 +411,8 @@ const MessageItem = memo(function MessageItem({
           <p className="text-xs font-semibold text-text-primary">{msg.listTitle}</p>
           <p className="mt-1 text-[11px] text-text-secondary">
             {msg.picked
-              ? `Player picked: ${msg.pickedName ?? msg.picked.id}`
-              : "Waiting for the player to pick…"}
+              ? `Customer picked: ${msg.pickedName ?? msg.picked.id}`
+              : "Waiting for the customer to pick…"}
           </p>
         </div>
       </div>
@@ -1147,7 +1147,7 @@ export default function ThreadView({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back to player list"
+            aria-label="Back to customer list"
             className="admin-focus -ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[22px] leading-none text-gold transition hover:bg-surface-elevated md:hidden"
           >
             ‹
@@ -1171,7 +1171,7 @@ export default function ThreadView({
                     style={{ color: c.text, backgroundColor: c.bg, borderColor: c.border }}
                     className="rounded-full border px-1.5 py-px text-[10px] normal-case [font-weight:600]"
                   >
-                    {t}
+                    {displayTagLabel(t)}
                   </span>
                 );
               })}
@@ -1200,7 +1200,7 @@ export default function ThreadView({
           <button
             type="button"
             onClick={onTogglePanel}
-            aria-label={panelCollapsed ? "Show player details panel" : "Hide player details panel"}
+            aria-label={panelCollapsed ? "Show customer details panel" : "Hide customer details panel"}
             title={panelCollapsed ? "Show details panel" : "Hide details panel"}
             className={`admin-focus hidden h-9 w-9 shrink-0 items-center justify-center rounded-full transition hover:bg-surface-elevated md:flex ${
               panelCollapsed ? "text-gold" : "text-text-muted hover:text-gold"
