@@ -19,6 +19,7 @@ import {
   nextBatchWaitMs,
   normalizeChannels,
   personalize,
+  promoQueueState,
   promoHistoryCutoffIso,
   promotionsToDelete,
   PROMO_BATCH_SIZE,
@@ -35,6 +36,7 @@ import {
   type NotifySummary,
   type ObservedPermission,
   type PromoChannels,
+  type PromoQueueState,
   type RecipientStats,
 } from "@/lib/promotions";
 import { sendPush, vapidFromEnv } from "@/lib/push-send";
@@ -214,6 +216,7 @@ export interface PromotionView {
   body: string;
   audience: Audience;
   channels: PromoChannels;
+  queueState: PromoQueueState;
   createdAt: string;
   sentAt: string | null;
   stats: RecipientStats;
@@ -321,6 +324,7 @@ export async function listPromotions(
         push: r.channels?.push === true,
         email: r.channels?.email === true,
       },
+      queueState: promoQueueState(r.channels),
       createdAt: r.created_at,
       sentAt: r.sent_at,
       stats: summarizeRecipients(byPromo.get(r.id) ?? [], { inbox: r.channels?.inbox === true }),
@@ -528,29 +532,54 @@ export async function processPromotionQueueCore(
     processed: 0, remaining: 0, waitMs: 0,
     inboxSent: 0, inboxFailed: 0, pushSent: 0, pushFailed: 0, pushNote: null,
   };
-  const { data: queued, error } = await svc
+  // Which promotions still have queued recipients? Paused/cancelled
+  // ones are skipped entirely — their players wait (pause) or were
+  // dropped (cancel), other promotions keep sending.
+  const { data: queuedPromos, error: qpError } = await svc
     .from("promotion_recipients")
-    .select("id, promotion_id, player_id")
+    .select("promotion_id")
     .eq("status", "queued")
-    .order("created_at", { ascending: true })
-    .limit(PROMO_BATCH_SIZE);
-  if (error || !queued || queued.length === 0) {
-    return { ...empty, remaining: error ? 0 : await queuedRemaining(svc) };
+    .limit(2000);
+  if (qpError || !queuedPromos || queuedPromos.length === 0) {
+    return { ...empty, remaining: qpError ? 0 : 0 };
   }
-  const rows = queued as Array<{ id: string; promotion_id: string; player_id: string }>;
-
-  // Pacing gate from the most recent batch of any recent promotion.
-  const { data: recent } = await svc
+  const queuedPromoIds = [
+    ...new Set(
+      (queuedPromos as Array<{ promotion_id: string }>).map(
+        (r) => r.promotion_id,
+      ),
+    ),
+  ];
+  const { data: promoData } = await svc
     .from("promotions")
     .select("id, title, body, channels")
-    .order("created_at", { ascending: false })
-    .limit(20);
-  const promoRows = (recent ?? []) as Array<{
+    .in("id", queuedPromoIds);
+  const promoRows = (promoData ?? []) as Array<{
     id: string; title: string; body: string;
     channels: (Partial<PromoChannels> & { last_batch_at?: string | null }) | null;
   }>;
-  const lastBatchAt = promoRows
-    .map((r) => r.channels?.last_batch_at ?? null)
+  const promoById = new Map(promoRows.map((r) => [r.id, r]));
+  const activeIds = queuedPromoIds.filter(
+    (id) => promoQueueState(promoById.get(id)?.channels) === "sending",
+  );
+  if (activeIds.length === 0) {
+    // Everything queued is paused — nothing to send right now.
+    return { ...empty, remaining: await queuedRemaining(svc) };
+  }
+
+  // Pacing gate from the most recent batch of any promotion (recent
+  // window included, so a finished promotion still paces the next).
+  const { data: recent } = await svc
+    .from("promotions")
+    .select("channels")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const lastBatchAt = [
+    ...promoRows.map((r) => r.channels?.last_batch_at ?? null),
+    ...((recent ?? []) as Array<{
+      channels: { last_batch_at?: string | null } | null;
+    }>).map((r) => r.channels?.last_batch_at ?? null),
+  ]
     .filter(Boolean)
     .sort()
     .at(-1) ?? null;
@@ -558,18 +587,18 @@ export async function processPromotionQueueCore(
   if (waitMs > 0) {
     return { ...empty, remaining: await queuedRemaining(svc), waitMs };
   }
-  const promoById = new Map(promoRows.map((r) => [r.id, r]));
-  // Promotions older than the recent window (long queue): fetch missing.
-  const missing = [...new Set(rows.map((r) => r.promotion_id))].filter(
-    (id) => !promoById.has(id),
-  );
-  if (missing.length > 0) {
-    const { data } = await svc
-      .from("promotions")
-      .select("id, title, body, channels")
-      .in("id", missing);
-    for (const r of (data ?? []) as typeof promoRows) promoById.set(r.id, r);
+
+  const { data: queued, error } = await svc
+    .from("promotion_recipients")
+    .select("id, promotion_id, player_id")
+    .eq("status", "queued")
+    .in("promotion_id", activeIds)
+    .order("created_at", { ascending: true })
+    .limit(PROMO_BATCH_SIZE);
+  if (error || !queued || queued.length === 0) {
+    return { ...empty, remaining: error ? 0 : await queuedRemaining(svc) };
   }
+  const rows = queued as Array<{ id: string; promotion_id: string; player_id: string }>;
 
   // Claim first.
   const { data: claimed } = await svc
@@ -756,6 +785,84 @@ export async function processPromotionQueueCore(
     pushFailed,
     pushNote,
   };
+}
+
+/**
+ * Pause / Resume / Cancel one promotion's sending queue.
+ * Pause holds the queued rows; Resume ("sending") continues from
+ * exactly where it stopped. Cancel drops the unsent recipient rows
+ * (messages already delivered stay in player chats) so the queue
+ * count and 3-day cleanup stay truthful. State lives in
+ * channels.queue_state — no SQL migration.
+ */
+export async function setPromotionQueueStateCore(
+  svc: Svc,
+  promotionId: string,
+  state: PromoQueueState,
+): Promise<
+  | { ok: true; state: PromoQueueState; dropped: number; queued: number }
+  | { ok: false; error: string }
+> {
+  const { data: promo, error } = await svc
+    .from("promotions")
+    .select("id, channels")
+    .eq("id", promotionId)
+    .maybeSingle();
+  if (error || !promo) {
+    return { ok: false, error: "Promotion not found. Refresh and try again." };
+  }
+  const channels =
+    (promo as { channels: Record<string, unknown> | null }).channels ?? {};
+  const { error: updErr } = await svc
+    .from("promotions")
+    .update({ channels: { ...channels, queue_state: state } })
+    .eq("id", promotionId);
+  if (updErr) {
+    return { ok: false, error: "Could not update the queue. Try again." };
+  }
+  let dropped = 0;
+  if (state === "cancelled") {
+    const { data: removed } = await svc
+      .from("promotion_recipients")
+      .delete()
+      .eq("promotion_id", promotionId)
+      .eq("status", "queued")
+      .select("id");
+    dropped = (removed ?? []).length;
+  }
+  // Resume: nudge the queue right away (pacing gate still applies).
+  if (state === "sending") {
+    await processPromotionQueueCore(svc).catch(() => null);
+  }
+  const { count } = await svc
+    .from("promotion_recipients")
+    .select("id", { count: "exact", head: true })
+    .eq("promotion_id", promotionId)
+    .eq("status", "queued");
+  return { ok: true, state, dropped, queued: count ?? 0 };
+}
+
+/**
+ * Activity fallback so the queue never depends on the Promotions
+ * page being open: any admin/player heartbeat may trigger the next
+ * paced batch server-side (admin tab minimized/behind/closed does
+ * not matter — players opening the app keep it moving too).
+ * Module-level throttle keeps this to one check a minute per server
+ * instance; the 5-minute pacing gate inside the core is the real
+ * anti-spam limit. Never throws into the heartbeat.
+ */
+let lastActivityCheckAt = 0;
+export async function maybeProcessPromotionQueueOnActivity(
+  svc: Svc,
+): Promise<void> {
+  const now = Date.now();
+  if (now - lastActivityCheckAt < 60_000) return;
+  lastActivityCheckAt = now;
+  try {
+    await processPromotionQueueCore(svc);
+  } catch {
+    /* queue retries on the next activity/cron tick */
+  }
 }
 
 /* ── Email queue ─────────────────────────────────────────────────────── */

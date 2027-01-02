@@ -18,6 +18,7 @@ import {
   isWithinPromoHistory,
   PROMO_HISTORY_DAYS,
   nextBatchWaitMs,
+  promoQueueState,
   estimatePromoMinutes,
   PROMO_PER_HOUR,
   reducePermissionEvents,
@@ -142,6 +143,21 @@ describe("promoDailyLimit + pacing", () => {
     expect(nextBatchWaitMs("2027-01-02T11:54:00Z", now)).toBe(0);
     expect(estimatePromoMinutes(15)).toBe(0);
     expect(estimatePromoMinutes(1500)).toBe(145);
+  });
+});
+
+describe("promoQueueState (pause/resume/cancel)", () => {
+  it("defaults to sending for legacy/missing/garbage channels", () => {
+    expect(promoQueueState(null)).toBe("sending");
+    expect(promoQueueState(undefined)).toBe("sending");
+    expect(promoQueueState({ inbox: true, push: true })).toBe("sending");
+    expect(promoQueueState({ queue_state: "bogus" })).toBe("sending");
+    expect(promoQueueState("paused")).toBe("sending");
+  });
+  it("reads paused and cancelled", () => {
+    expect(promoQueueState({ queue_state: "paused" })).toBe("paused");
+    expect(promoQueueState({ queue_state: "cancelled" })).toBe("cancelled");
+    expect(promoQueueState({ queue_state: "sending" })).toBe("sending");
   });
 });
 

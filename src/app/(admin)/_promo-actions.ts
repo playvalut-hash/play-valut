@@ -9,7 +9,11 @@
 import { z } from "zod";
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { chipText, type ChipKind } from "@/lib/promotions";
+import {
+  chipText,
+  type ChipKind,
+  type PromoQueueState,
+} from "@/lib/promotions";
 import {
   cleanupOldPromotions,
   getPlayerNotify,
@@ -18,6 +22,7 @@ import {
   previewAudience,
   processEmailBatch,
   processPromotionQueueCore,
+  setPromotionQueueStateCore,
   type PromoQueueResult,
   sendPromotionCore,
   type EmailBatchResult,
@@ -160,6 +165,29 @@ export async function processPromotionQueue(
 ): Promise<PromoQueueResult> {
   await requireAdmin(adminId);
   return processPromotionQueueCore(createServiceClient());
+}
+
+/** Pause / Resume / Cancel one promotion's sending queue. */
+export async function setPromotionQueueState(
+  adminId: string,
+  promotionId: string,
+  state: PromoQueueState,
+): Promise<
+  | { ok: true; state: PromoQueueState; dropped: number; queued: number }
+  | { ok: false; error: string }
+> {
+  await requireAdmin(adminId);
+  if (!z.string().uuid().safeParse(promotionId).success) {
+    return { ok: false, error: "Invalid promotion" };
+  }
+  if (state !== "sending" && state !== "paused" && state !== "cancelled") {
+    return { ok: false, error: "Invalid queue action" };
+  }
+  return setPromotionQueueStateCore(
+    createServiceClient(),
+    promotionId,
+    state,
+  );
 }
 
 /** One throttled email batch (legacy queue; email channel removed). */

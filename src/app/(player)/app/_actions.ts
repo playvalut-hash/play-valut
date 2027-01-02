@@ -16,7 +16,10 @@ import {
 } from "@/lib/utils";
 import { logAccountEvent } from "@/lib/account-events";
 import { background } from "@/lib/background";
-import { markPromoChatted } from "@/lib/promotions-server";
+import {
+  markPromoChatted,
+  maybeProcessPromotionQueueOnActivity,
+} from "@/lib/promotions-server";
 import { validateImageFile } from "@/lib/uploads";
 import { CatalogCache } from "@/lib/catalog-cache";
 import { matchChatIntent, shouldAutoSendGamesList } from "@/lib/chat-intent";
@@ -1569,6 +1572,9 @@ export async function touchPresence(online: boolean): Promise<void> {
       .update({ is_online: online })
       .eq("id", user.id);
   }
+  // Promotion queue fallback: player activity keeps the paced queue
+  // moving server-side even with no admin page open (throttled).
+  await background(() => maybeProcessPromotionQueueOnActivity(client));
 }
 
 /* ── Guest device tracking (migration 0031) ─────────────────────────────

@@ -58,6 +58,23 @@ export function normalizeChannels(channels: PromoChannels): PromoChannels {
   return { inbox: channels.inbox === true, push: channels.push === true, email: false };
 }
 
+/**
+ * Sending-queue state per promotion (2027-01-02), stored in the
+ * promotions.channels jsonb (queue_state) so no SQL migration is
+ * needed. "sending" = batches go out at the paced rate; "paused" =
+ * queue held, Resume continues where it stopped; "cancelled" =
+ * unsent recipients dropped, already-sent messages stay.
+ */
+export type PromoQueueState = "sending" | "paused" | "cancelled";
+
+export function promoQueueState(channels: unknown): PromoQueueState {
+  if (channels && typeof channels === "object") {
+    const s = (channels as { queue_state?: unknown }).queue_state;
+    if (s === "paused" || s === "cancelled") return s;
+  }
+  return "sending";
+}
+
 /* ── Safe pacing (2027-01-02) ────────────────────────────────────────
  * Never one giant burst: 50 players every 5 minutes = 600/hour.
  * Each player still gets only ONE message per promotion, personalised

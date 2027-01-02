@@ -47,7 +47,33 @@ Add to Vercel → Project → Settings → Environment Variables, then redeploy:
 | `SMTP_SECURE` | `true` for implicit TLS (port 465); omit for STARTTLS |
 | `EMAIL_FROM` | e.g. `PlayVault <offers@yourdomain.com>` |
 
-### 4. Email queue cron (optional but recommended)
+### 4. Sending queue — never stops (2027-01-02)
+
+Promotion batches (50 players / 5 minutes) are processed server-side,
+so the admin Promotions page does NOT need to stay open — minimized,
+behind another tab, or fully closed makes no difference:
+
+1. **Activity engine (main):** any admin heartbeat (anywhere in the
+   panel) or player app heartbeat triggers the next paced batch in
+   the background, throttled to one check/minute per server instance.
+   With players/admin active during the day the queue drains itself.
+2. **Vercel Cron (daily):** `vercel.json` calls `/api/promo/process`
+   once a day (also runs the 3-day history cleanup). Honest limit:
+   the Vercel **Hobby** plan only allows cron jobs that run at most
+   once per day, so a 5-minute Vercel cron is not possible on Hobby.
+   Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically
+   when `CRON_SECRET` is set in the project env.
+3. **Free external cron (optional, true 24/7):** a free scheduler
+   such as cron-job.org can call the same route every 5 minutes:
+   `GET https://play-valut.vercel.app/api/promo/process` with header
+   `x-cron-secret: <CRON_SECRET>`. Only needed if the queue must
+   drain overnight with literally nobody online.
+
+Pause / Resume / Cancel per promotion live in Admin → Promotions
+(state in `promotions.channels.queue_state`, no migration). Cancel
+drops unsent recipients; delivered messages stay.
+
+### 5. Email queue cron (legacy, optional)
 
 Promotion email is queued and sent in throttled batches of 50. The admin
 Promotions page drains the queue while it is open; for unattended
@@ -61,7 +87,7 @@ Header: x-cron-secret: <CRON_SECRET>
 Set `CRON_SECRET` in Vercel to any long random string. (The existing
 `BACKUP_SECRET` via header `x-backup-secret` also opens this route.)
 
-### 5. Site URL (optional)
+### 6. Site URL (optional)
 
 `NEXT_PUBLIC_SITE_URL` — base URL used in email links. Defaults to
 `https://play-valut.vercel.app`.

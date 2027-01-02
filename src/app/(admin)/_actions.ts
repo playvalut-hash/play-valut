@@ -24,6 +24,7 @@ import { maskEmail } from "@/lib/email";
 import { resolveGameIconUrl } from "@/lib/game-icon";
 import { validateImageFile } from "@/lib/uploads";
 import { background } from "@/lib/background";
+import { maybeProcessPromotionQueueOnActivity } from "@/lib/promotions-server";
 import { pushToPlayer } from "@/lib/push-to-player";
 import { compareInboxPlayers } from "@/lib/inbox-order";
 import {
@@ -5589,6 +5590,10 @@ export async function adminHeartbeat(): Promise<void> {
     .from("admin_users")
     .update({ last_seen_at: new Date().toISOString() })
     .eq("id", me.id);
+  // Promotion queue fallback: admin anywhere in the panel (chat,
+  // minimized tab heartbeats included) keeps the paced queue moving
+  // server-side — the Promotions page does not need to stay open.
+  await background(() => maybeProcessPromotionQueueOnActivity(svc()));
 }
 
 /** Ctrl+K palette: find a player by name/email, jump to their chat. */

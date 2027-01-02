@@ -20,8 +20,10 @@ import {
   previewPromotionAudience,
   processPromotionQueue,
   sendPromotion,
+  setPromotionQueueState,
   type PromotionsOverview,
 } from "../../../_promo-actions";
+import type { PromoQueueState } from "@/lib/promotions";
 import {
   estimatePromoMinutes,
   personalize,
@@ -115,6 +117,7 @@ export default function PromotionsManager({
     notifyOnCount: number;
   } | null>(null);
   const [sending, setSending] = useState(false);
+  const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -194,7 +197,7 @@ export default function PromotionsManager({
         `Promotion queued for all ${result.recipients} players.`,
         `First batch sent now: ${result.sentNow} players.`,
         result.queuedRemaining > 0
-          ? `${result.queuedRemaining} still in queue — sending safely at ${result.perHour} per hour (about ${result.estimatedMinutes} more minutes). Keep this page open, or it continues when you return.`
+          ? `${result.queuedRemaining} still in queue — sending safely at ${result.perHour} per hour (about ${result.estimatedMinutes} more minutes). It keeps sending on the server even if you close this page.`
           : "All players done.",
         channels.inbox ? `Inbox messages: ${result.inboxSent}.` : null,
         channels.notification
@@ -212,6 +215,46 @@ export default function PromotionsManager({
       setError("Could not send the promotion. Try again.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function onQueueAction(
+    promotionId: string,
+    state: PromoQueueState,
+  ) {
+    if (queueBusyId) return;
+    if (
+      state === "cancelled" &&
+      !window.confirm(
+        "Cancel this promotion? Players still in the queue will not receive it. Messages already sent stay.",
+      )
+    ) {
+      return;
+    }
+    setQueueBusyId(promotionId);
+    setError(null);
+    try {
+      const result = await setPromotionQueueState(
+        admin.id,
+        promotionId,
+        state,
+      );
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setNotice(
+        state === "paused"
+          ? `Paused — ${result.queued} players held in queue. Resume any time.`
+          : state === "cancelled"
+            ? `Cancelled — ${result.dropped} queued players will not receive it.`
+            : "Resumed — sending continues at the safe rate.",
+      );
+      await refresh();
+    } catch {
+      setError("Could not update the queue. Try again.");
+    } finally {
+      setQueueBusyId(null);
     }
   }
 
@@ -418,8 +461,9 @@ export default function PromotionsManager({
           )}
           {overview.queueRemaining > 0 && (
             <p className="text-sm text-text-secondary">
-              Sending queue: {overview.queueRemaining} players left. This page
-              sends the next batch every 5 minutes automatically.
+              Sending queue: {overview.queueRemaining} players left. Batches
+              send automatically every 5 minutes on the server — this page
+              does not need to stay open. Pause or Cancel below any time.
             </p>
           )}
 
@@ -501,7 +545,49 @@ export default function PromotionsManager({
                         <span className="text-emerald-300">
                           {" · "}Chatted after {p.stats.chatted}
                         </span>
+                        {p.queueState === "paused" && (
+                          <span className="text-amber-300">
+                            {" · "}Paused
+                          </span>
+                        )}
+                        {p.queueState === "cancelled" && (
+                          <span className="text-red-300">
+                            {" · "}Cancelled
+                          </span>
+                        )}
                       </p>
+                      {(p.stats.queued > 0 || p.queueState === "paused") &&
+                        p.queueState !== "cancelled" && (
+                          <div className="mt-1.5 flex gap-1.5">
+                            {p.queueState === "paused" ? (
+                              <button
+                                type="button"
+                                disabled={queueBusyId === p.id}
+                                onClick={() => void onQueueAction(p.id, "sending")}
+                                className="rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-400/20 disabled:opacity-40"
+                              >
+                                Resume
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={queueBusyId === p.id}
+                                onClick={() => void onQueueAction(p.id, "paused")}
+                                className="rounded-full border border-amber-400/50 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20 disabled:opacity-40"
+                              >
+                                Pause
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={queueBusyId === p.id}
+                              onClick={() => void onQueueAction(p.id, "cancelled")}
+                              className="rounded-full border border-red-400/50 bg-red-400/10 px-3 py-1 text-[11px] font-bold text-red-200 hover:bg-red-400/20 disabled:opacity-40"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
                     </article>
                   ))}
                 </div>
