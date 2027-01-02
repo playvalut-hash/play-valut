@@ -58,7 +58,8 @@ behind another tab, or fully closed makes no difference:
    the background, throttled to one check/minute per server instance.
    With players/admin active during the day the queue drains itself.
 2. **Vercel Cron (daily):** `vercel.json` calls `/api/promo/process`
-   once a day (also runs the 3-day history cleanup). Honest limit:
+   once a day (also runs the 3-day history cleanup and the chat
+   retention sweep below). Honest limit:
    the Vercel **Hobby** plan only allows cron jobs that run at most
    once per day, so a 5-minute Vercel cron is not possible on Hobby.
    Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically
@@ -113,3 +114,26 @@ Set `CRON_SECRET` in Vercel to any long random string. (The existing
   checkbox), email eligibility gate, unsubscribe honoured instantly.
 - **Stats:** per promotion — recipients, inbox/push/email delivered,
   opened (push click or chat landing), and chatted after.
+
+## Chat retention (2027-01-02)
+
+Keeps the free-tier database light without the inbox ever looking
+empty:
+
+- **Promotion inbox messages** (admin-sent, `body.promo_id` set)
+  delete rolling after **10 days** — only the old ones. Promos from
+  the last 10 days stay, so recent offers always show.
+- **Real conversation text** is kept **3 months** (90 days), then
+  deleted.
+- **Kept forever** until an admin clears/deletes the player: game
+  accounts and account cards, payment cards, payment/deposit
+  screenshots and chat images, games/payment lists, player accounts.
+  Manual Storage cleanup removes only orphaned screenshot files
+  that nothing references.
+
+The sweep (`src/lib/chat-retention-server.ts`) runs in safe batches
+(500 rows, max 4 batches per category per run) from the daily
+Vercel cron, admin opening Promotions, and admin/player activity
+heartbeats (hourly throttle per instance). Deleting a row removes
+it from player chat, admin chat and the database together; inbox
+previews and unread counts recompute from what remains.

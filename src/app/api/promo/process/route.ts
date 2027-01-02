@@ -5,6 +5,7 @@ import {
   cleanupOldPromotions,
   processPromotionQueueCore,
 } from "@/lib/promotions-server";
+import { cleanupChatRetention } from "@/lib/chat-retention-server";
 
 /**
  * Paced promotion queue processor for cron/automation. Sends at most
@@ -37,7 +38,11 @@ async function handle(request: Request) {
   const result = await processPromotionQueueCore(svc);
   // 3-day history retention, unattended (queued promotions are kept).
   const cleaned = await cleanupOldPromotions(svc);
-  return NextResponse.json({ ...result, cleaned });
+  // Chat retention (2027-01-02): promo inbox messages older than
+  // 10 days and conversation text older than 3 months, rolling in
+  // safe batches. Cards/screenshots/deposits are never touched.
+  const retention = await cleanupChatRetention(svc);
+  return NextResponse.json({ ...result, cleaned, retention });
 }
 
 export async function GET(request: Request) {

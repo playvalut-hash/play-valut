@@ -2994,8 +2994,6 @@ export async function approveDeposit(
   ]);
 
   await audit(adminId, "deposits.approve", `${depositId} amount=${deposit.amount}`);
-  // Retention sweep in background — never blocks the decision.
-  await background(sweepScreenshotRetentionBestEffort);
 }
 
 export async function rejectDeposit(
@@ -3050,8 +3048,6 @@ text: depositRejected(note),
   ]);
 
   await audit(adminId, "deposits.reject", depositId);
-  // Retention sweep in background — never blocks the decision.
-  await background(sweepScreenshotRetentionBestEffort);
 }
 
 /** Mint a 1-hour signed URL for a private deposit screenshot. */
@@ -4421,27 +4417,17 @@ export async function resetPlayerPassword(
   return { ok: true };
 }
 
-/* ── Screenshot storage lifecycle (v2 Phase 1, audit H7) ─────────────── */
+/* ── Screenshot storage lifecycle ──────────────────────────────────── */
 
 /**
- * User decision (2026-10-24): EVERY screenshot — deposit proofs and chat
- * images alike — is deleted 30 days after its owning event (deposit
- * decision / message share). Clearing a chat deletes its screenshots
- * IMMEDIATELY, both kinds, from storage and from the database references.
- * Sharp edge, recorded deliberately: clearing a player who has a PENDING
- * deposit deletes that deposit AND its proof too (2026-12-27: clear
- * history removes everything except the player account itself). That
- * is the user's explicit instruction, not an oversight — do not "fix"
- * it back.
+ * Retention rule (user decision, 2027-01-02, supersedes the old
+ * 30-day screenshot sweep): payment/deposit screenshots and chat
+ * images are kept FOREVER until an admin deletes them (clear
+ * history / delete player). Nothing here auto-deletes a referenced
+ * screenshot. The manual Storage cleanup only removes orphaned
+ * objects that no deposit row or chat message points at.
  */
-const SCREENSHOT_RETENTION_DAYS = 30;
 const STORAGE_REMOVE_CHUNK = 100;
-
-function retentionCutoffIso(): string {
-  return new Date(
-    Date.now() - SCREENSHOT_RETENTION_DAYS * 24 * 60 * 60 * 1000,
-  ).toISOString();
-}
 
 /** screenshot_path values out of chat shot-message bodies. */
 function shotPaths(rows: Array<{ body: unknown }>): string[] {
@@ -4472,86 +4458,6 @@ async function removeScreenshotObjects(paths: string[]): Promise<string[]> {
     if (!error) removed.push(...chunk);
   }
   return removed;
-}
-
-/**
- * Deletes screenshots of deposits decided more than 30 days ago and nulls
- * their deposit references. Pending deposits are NEVER touched here.
- * Bounded: one batch per call; the manual sweep loops. Returns the number
- * of screenshots deleted.
- */
-async function sweepDecidedDepositScreenshots(batchSize = 500): Promise<number> {
-  const client = svc();
-  const { data: rows } = await client
-    .from("deposits")
-    .select("id, screenshot_path")
-    .in("status", ["approved", "rejected"])
-    .lt("decided_at", retentionCutoffIso())
-    .not("screenshot_path", "is", null)
-    .limit(batchSize);
-  const list = (rows ?? []) as Array<{ id: string; screenshot_path: string }>;
-  if (list.length === 0) return 0;
-  const removed = await removeScreenshotObjects(
-    list.map((d) => d.screenshot_path),
-  );
-  if (removed.length === 0) return 0;
-  const removedSet = new Set(removed);
-  const ids = list
-    .filter((d) => removedSet.has(d.screenshot_path))
-    .map((d) => d.id);
-  if (ids.length > 0) {
-    await client
-      .from("deposits")
-      .update({ screenshot_path: null })
-      .in("id", ids);
-  }
-  return removed.length;
-}
-
-/**
- * Deletes objects of shot messages shared more than 30 days ago, EXCEPT
- * paths still referenced by a deposit row — those belong to the deposit
- * sweep, so a pending deposit's proof survives its chat message aging out.
- * The message rows stay (caption intact); only the image goes — both chat
- * UIs already render a placeholder for a missing screenshot. Bounded: one
- * batch per call. Returns the number of screenshots deleted.
- */
-async function sweepOldChatScreenshots(batchSize = 200): Promise<number> {
-  const client = svc();
-  const { data: rows } = await client
-    .from("chat_messages")
-    .select("body")
-    .eq("kind", "shot")
-    .lt("created_at", retentionCutoffIso())
-    .limit(batchSize);
-  const paths = shotPaths((rows ?? []) as Array<{ body: unknown }>);
-  if (paths.length === 0) return 0;
-  const { data: owned } = await client
-    .from("deposits")
-    .select("screenshot_path")
-    .in("screenshot_path", paths);
-  const ownedSet = new Set(
-    ((owned ?? []) as Array<{ screenshot_path: string }>).map(
-      (d) => d.screenshot_path,
-    ),
-  );
-  const free = paths.filter((p) => !ownedSet.has(p));
-  const removed = await removeScreenshotObjects(free);
-  return removed.length;
-}
-
-/**
- * Retention sweep after a deposit decision. Best-effort by design: a sweep
- * failure must never fail the decision itself — the next decision or the
- * manual sweep retries.
- */
-async function sweepScreenshotRetentionBestEffort(): Promise<void> {
-  try {
-    await sweepDecidedDepositScreenshots(500);
-    await sweepOldChatScreenshots(200);
-  } catch {
-    // Next decision / manual sweep retries.
-  }
 }
 
 /**
@@ -4624,42 +4530,26 @@ async function findOrphanScreenshotPaths(
 }
 
 /**
- * Manual storage cleanup (super-admin only, Storage page): retention
- * sweeps looped to completion plus the orphan diff. Reports counts and
- * whether a cap stopped the run early (run again to continue).
+ * Manual storage cleanup (super-admin only, Storage page): removes
+ * ONLY orphaned screenshot objects — files no deposit row or chat
+ * message references (left behind by older clears/deletes).
+ * Referenced payment/deposit screenshots and chat images are kept
+ * forever until an admin clears/deletes that player (2027-01-02
+ * retention rule); this button never touches them.
  */
 export async function runStorageCleanup(adminId: string): Promise<{
-  decided: number;
-  chat: number;
   orphans: number;
   capped: boolean;
 }> {
   await requireSuperAdmin(adminId);
-  let decided = 0;
-  let chat = 0;
-  let capped = false;
-  for (let i = 0; i < 20; i++) {
-    const n = await sweepDecidedDepositScreenshots(1000);
-    decided += n;
-    if (n < 1000) break;
-    if (i === 19) capped = true;
-  }
-  for (let i = 0; i < 20; i++) {
-    const n = await sweepOldChatScreenshots(500);
-    chat += n;
-    if (n < 500) break;
-    if (i === 19) capped = true;
-  }
-  const { paths, capped: orphanCapped } =
-    await findOrphanScreenshotPaths(1000);
-  if (orphanCapped) capped = true;
+  const { paths, capped } = await findOrphanScreenshotPaths(1000);
   const removed = await removeScreenshotObjects(paths);
   await audit(
     adminId,
     "storage.cleanup",
-    `decided=${decided} chat=${chat} orphans=${removed.length} capped=${capped}`,
+    `orphans=${removed.length} capped=${capped}`,
   );
-  return { decided, chat, orphans: removed.length, capped };
+  return { orphans: removed.length, capped };
 }
 
 /**

@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Audit H7 + clear-history rule (2026-12-27): clearing history deletes
  * EVERYTHING except the player account — chat, game accounts, deposits
  * and their screenshots immediately, notifications, promotion history,
- * tags and notes. The 30-day sweeps delete decided-deposit screenshots
- * and old chat images but never a path still owned by a deposit row.
+ * tags and notes. Retention rule (2027-01-02): referenced payment
+ * screenshots and chat images are kept forever until an admin
+ * clears/deletes the player — manual storage cleanup removes ONLY
+ * orphaned objects no deposit row or chat message references.
  * The service stub serves per-table result queues so each query in a
  * flow gets its own canned answer, and records deletes + storage
  * removals.
@@ -233,7 +235,7 @@ describe("clearPlayerChat — clear everything except the player account", () =>
   });
 });
 
-describe("runStorageCleanup retention sweeps (audit H7)", () => {
+describe("runStorageCleanup — orphans only, screenshots kept forever", () => {
   beforeEach(() => {
     getUser.mockReset();
     session("admin-1");
@@ -247,45 +249,35 @@ describe("runStorageCleanup retention sweeps (audit H7)", () => {
     listPages = [];
   });
 
-  it("deletes decided-deposit screenshots past retention and reports counts", async () => {
+  it("never deletes a referenced deposit/chat screenshot, however old", async () => {
+    // Orphan scan references: deposit owns p1/dep.png, chat shot
+    // owns p1/chat.png. Bucket also holds one unreferenced orphan.
     depositsQueue = [
-      // decided sweep select
-      {
-        data: [{ id: "d1", screenshot_path: "p1/old.png" }],
-        error: null,
-      },
-      { data: [], error: null }, // nulling update
-      [], // orphan scan: deposits range
+      { data: [{ screenshot_path: "p1/dep.png" }], error: null },
     ];
     chatQueue = [
-      { data: [], error: null }, // chat sweep select
-      [], // orphan scan: chat range
+      { data: [{ body: { screenshot_path: "p1/chat.png" } }], error: null },
+    ];
+    listPages = [
+      [{ name: "p1" }],
+      [{ name: "dep.png" }, { name: "chat.png" }, { name: "orphan.png" }],
     ];
     const out = await runStorageCleanup("admin-1");
-    expect(out).toEqual({ decided: 1, chat: 0, orphans: 0, capped: false });
-    expect(removedPaths).toEqual([["p1/old.png"]]);
+    expect(out).toEqual({ orphans: 1, capped: false });
+    expect(removedPaths).toEqual([["p1/orphan.png"]]);
+    // No deposit reference is ever nulled by cleanup.
+    expect(depositsUpdates).toHaveLength(0);
   });
 
-  it("chat sweep skips paths still owned by a deposit row", async () => {
+  it("nothing orphaned = nothing deleted", async () => {
     depositsQueue = [
-      { data: [], error: null }, // decided sweep select: nothing old
-      // chat sweep owned-check
-      { data: [{ screenshot_path: "p1/owned.png" }], error: null },
-      [], // orphan scan: deposits range
+      { data: [{ screenshot_path: "p1/dep.png" }], error: null },
     ];
-    chatQueue = [
-      {
-        data: [
-          { body: { screenshot_path: "p1/owned.png" } },
-          { body: { screenshot_path: "p1/free.png" } },
-        ],
-        error: null,
-      },
-      [], // orphan scan: chat range
-    ];
+    chatQueue = [{ data: [], error: null }];
+    listPages = [[{ name: "p1" }], [{ name: "dep.png" }]];
     const out = await runStorageCleanup("admin-1");
-    expect(out.chat).toBe(1);
-    expect(removedPaths).toEqual([["p1/free.png"]]);
+    expect(out).toEqual({ orphans: 0, capped: false });
+    expect(removedPaths).toEqual([]);
   });
 });
 

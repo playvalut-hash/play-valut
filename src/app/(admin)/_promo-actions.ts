@@ -30,6 +30,7 @@ import {
   type PromoTotals,
   type PromotionView,
 } from "@/lib/promotions-server";
+import { cleanupChatRetention } from "@/lib/chat-retention-server";
 import { assertSessionMatches } from "./_auth";
 import type { AdminRole } from "./_actions";
 
@@ -62,6 +63,9 @@ export async function getPromotionsOverview(
   const svc = createServiceClient();
   // 3-day history: drop older promotions + recipients before listing.
   await cleanupOldPromotions(svc);
+  // Chat retention: old promo inbox messages (10 days) + old
+  // conversation text (3 months), rolling batches, fail-soft.
+  await cleanupChatRetention(svc);
   const [totals, list, queue] = await Promise.all([
     getPromoTotals(svc),
     listPromotions(svc),

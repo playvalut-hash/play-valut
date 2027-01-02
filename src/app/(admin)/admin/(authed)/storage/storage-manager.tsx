@@ -7,8 +7,6 @@ import { runStorageCleanup } from "../../../_actions";
 import { reportActionError } from "@/lib/stale-client";
 
 type Result = {
-  decided: number;
-  chat: number;
   orphans: number;
   capped: boolean;
 };
@@ -37,20 +35,17 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
       <div className="mx-auto max-w-xl">
         <h1 className="text-lg font-bold text-text-primary">Storage</h1>
         <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-          Screenshots live in the private screenshots bucket. Two rules keep
-          it bounded: screenshots of deposits decided more than{" "}
-          <span className="font-semibold text-text-primary">30 days</span> ago
-          and chat images shared more than{" "}
-          <span className="font-semibold text-text-primary">30 days</span> ago
-          are deleted automatically when a deposit is decided. Pending
-          deposits are never touched by the automatic sweep.
+          Screenshots live in the private screenshots bucket. Payment and
+          deposit screenshots and chat images are kept{" "}
+          <span className="font-semibold text-text-primary">forever</span>{" "}
+          until an admin clears that player&apos;s history or deletes the
+          player — nothing deletes them automatically.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-          Run cleanup below for a full pass: the 30-day rules looped to
-          completion, plus orphaned screenshots left behind by older clears
-          and deletes (objects with no deposit or chat message pointing at
-          them). Clearing a chat already deletes its screenshots immediately
-          — this button is for everything else.
+          Run cleanup below to remove only orphaned screenshots left
+          behind by older clears and deletes (objects with no deposit or
+          chat message pointing at them). Referenced screenshots are
+          never touched.
         </p>
 
         <div className="mt-4 rounded-xl border border-surface-border bg-surface-card p-4">
@@ -67,18 +62,6 @@ export default function StorageManager({ admin }: { admin: AdminInfo }) {
           )}
           {result && (
             <div className="mt-3 space-y-1 text-xs text-text-secondary">
-              <p>
-                Decided-deposit screenshots deleted:{" "}
-                <span className="font-semibold text-text-primary">
-                  {result.decided}
-                </span>
-              </p>
-              <p>
-                Old chat images deleted:{" "}
-                <span className="font-semibold text-text-primary">
-                  {result.chat}
-                </span>
-              </p>
               <p>
                 Orphaned screenshots deleted:{" "}
                 <span className="font-semibold text-text-primary">

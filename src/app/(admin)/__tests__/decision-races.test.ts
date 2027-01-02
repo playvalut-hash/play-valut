@@ -102,11 +102,9 @@ describe("approveDeposit atomic decision (audit H8)", () => {
         error: null,
       },
       { data: [{ id: DEP }], error: null }, // conditional update: 1 row
-      { data: [], error: null }, // retention sweep: decided select
     ];
     queues["chat_messages"] = [
       { data: [], error: null }, // approval message insert
-      { data: [], error: null }, // retention sweep: chat select
     ];
     await approveDeposit("admin-1", DEP);
     expect(count("chat_messages", "insert")).toBe(1);

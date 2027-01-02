@@ -3,8 +3,10 @@ import Link from "next/link";
 /** Public privacy policy (v3). Static page — no session needed, and the
  *  proxy matcher never covers /privacy, so guests can open it from the
  *  Google consent screen. Wording matches the real data practices:
- *  Supabase storage, AES-256-GCM game credentials, 30-day screenshot
- *  retention for decided deposits, immediate deletion on chat clear. */
+ *  Supabase storage, AES-256-GCM game credentials, deposit
+ *  screenshots kept until an admin clears/deletes the player,
+ *  promotion messages deleted after 10 days and conversation text
+ *  after 3 months. */
 export default function PrivacyPage() {
   return (
     <div className="min-h-dvh bg-bg text-ink">
@@ -55,9 +57,11 @@ export default function PrivacyPage() {
             <p className="mt-1">
               Game account passwords are stored encrypted (AES-256-GCM)
               and are only shown to you and to the support agents serving
-              you. Deposit screenshots are automatically deleted 30 days
-              after your deposit is decided, and immediately if you clear
-              your chat. We never sell your personal information, and we
+              you. Deposit screenshots are kept with your account until
+              our team clears or deletes it. Promotion messages are
+              deleted after 10 days and support conversation text after
+              3 months; your game accounts and payment records stay. We
+              never sell your personal information, and we
               do not share it with anyone except the support agents who
               serve your account.
             </p>

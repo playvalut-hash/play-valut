@@ -39,6 +39,7 @@ import {
   type PromoQueueState,
   type RecipientStats,
 } from "@/lib/promotions";
+import { cleanupChatRetention } from "@/lib/chat-retention-server";
 import { sendPush, vapidFromEnv } from "@/lib/push-send";
 import { playerInApp } from "@/lib/alert-decision";
 import { EMAIL_NOT_CONFIGURED, emailProvider, sendEmail } from "@/lib/email-send";
@@ -852,6 +853,7 @@ export async function setPromotionQueueStateCore(
  * anti-spam limit. Never throws into the heartbeat.
  */
 let lastActivityCheckAt = 0;
+let lastRetentionCheckAt = 0;
 export async function maybeProcessPromotionQueueOnActivity(
   svc: Svc,
 ): Promise<void> {
@@ -862,6 +864,15 @@ export async function maybeProcessPromotionQueueOnActivity(
     await processPromotionQueueCore(svc);
   } catch {
     /* queue retries on the next activity/cron tick */
+  }
+  // Chat retention rides the same heartbeat, at most once an hour
+  // per server instance (the daily cron is the guaranteed run):
+  // promo inbox messages past 10 days and conversation text past
+  // 3 months delete rolling, so the database stays light on the
+  // free plan while recent promos/conversation remain.
+  if (now - lastRetentionCheckAt >= 60 * 60 * 1000) {
+    lastRetentionCheckAt = now;
+    await cleanupChatRetention(svc, now).catch(() => null);
   }
 }
 

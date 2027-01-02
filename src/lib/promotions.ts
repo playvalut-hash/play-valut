@@ -112,8 +112,9 @@ export function estimatePromoMinutes(count: number): number {
  * bound: at max 3 promotions/day that is ~9 promotions of history.
  * A promotion still sitting in the sending queue is never deleted,
  * however old — unsent players must not silently lose the message.
- * The inbox chat messages themselves stay in each player's chat;
- * only the promotion history/stats rows are cleaned.
+ * The inbox chat messages themselves follow the chat-retention
+ * rule (chat-retention.ts): promo messages delete rolling after
+ * 10 days, newer promos and real conversation stay.
  */
 export const PROMO_HISTORY_DAYS = 3;
 
