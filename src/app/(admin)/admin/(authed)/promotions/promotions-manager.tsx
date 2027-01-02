@@ -345,7 +345,8 @@ export default function PromotionsManager({
               onInsert={() => insertAtCursor(titleRef.current, title, setTitle, "{name}", 120)}
             />
           </div>
-          <div>
+          <div className="grid gap-3 md:grid-cols-2 md:items-start">
+            <div>
             <label className="text-xs font-semibold text-text-secondary" htmlFor="promo-body">
               Message — use {"{name}"} for each player&apos;s first name
             </label>
@@ -362,16 +363,11 @@ export default function PromotionsManager({
             <InsertNameChip
               onInsert={() => insertAtCursor(bodyRef.current, body, setBody, "{name}", 2000)}
             />
-            {body.trim() && (
-              <div className="mt-3 flex items-start gap-3 rounded-xl border border-surface-border bg-navy px-3 py-2.5">
-                <p className="shrink-0 pt-1 text-[11px] font-bold uppercase tracking-wider text-gold">
-                  Preview
-                  <span className="block text-[10px] font-semibold normal-case tracking-normal text-text-muted">
-                    Exactly as the
-                    <br />
-                    player sees it
-                  </span>
-                </p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-text-secondary">Preview</p>
+              <div className="mt-1.5 flex min-h-[104px] items-start gap-3 rounded-xl border border-surface-border bg-navy px-3 py-2.5">
+                {body.trim() ? (
                 <div className="ml-auto w-full max-w-md rounded-2xl rounded-br-md bg-gold px-3 py-2 text-gold-ink shadow-sm shadow-black/20">
                   {title.trim() && (
                     <p className="mb-0.5 whitespace-pre-wrap break-words text-[13px] font-bold leading-snug">
@@ -382,8 +378,13 @@ export default function PromotionsManager({
                     {personalize(body, "Ahmed Khan")}
                   </p>
                 </div>
+                ) : (
+                  <p className="m-auto text-[12px] text-text-muted">
+                    Exactly as the player sees it
+                  </p>
+                )}
               </div>
-            )}
+            </div>
           </div>
 
           <div>
