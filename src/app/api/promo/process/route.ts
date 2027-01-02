@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { processPromotionQueueCore } from "@/lib/promotions-server";
+import {
+  cleanupOldPromotions,
+  processPromotionQueueCore,
+} from "@/lib/promotions-server";
 
 /**
  * Paced promotion queue processor for cron/automation. Sends at most
@@ -30,8 +33,11 @@ async function handle(request: Request) {
   if (!secretOk(request)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   }
-  const result = await processPromotionQueueCore(createServiceClient());
-  return NextResponse.json(result);
+  const svc = createServiceClient();
+  const result = await processPromotionQueueCore(svc);
+  // 3-day history retention, unattended (queued promotions are kept).
+  const cleaned = await cleanupOldPromotions(svc);
+  return NextResponse.json({ ...result, cleaned });
 }
 
 export async function GET(request: Request) {

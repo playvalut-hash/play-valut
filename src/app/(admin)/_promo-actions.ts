@@ -11,6 +11,7 @@ import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/service";
 import { chipText, type ChipKind } from "@/lib/promotions";
 import {
+  cleanupOldPromotions,
   getPlayerNotify,
   getPromoTotals,
   listPromotions,
@@ -54,6 +55,8 @@ export async function getPromotionsOverview(
 ): Promise<PromotionsOverview> {
   await requireAdmin(adminId);
   const svc = createServiceClient();
+  // 3-day history: drop older promotions + recipients before listing.
+  await cleanupOldPromotions(svc);
   const [totals, list, queue] = await Promise.all([
     getPromoTotals(svc),
     listPromotions(svc),

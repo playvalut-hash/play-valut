@@ -13,6 +13,10 @@ import {
   personalize,
   planBatches,
   promoDailyLimit,
+  promoHistoryCutoffIso,
+  promotionsToDelete,
+  isWithinPromoHistory,
+  PROMO_HISTORY_DAYS,
   nextBatchWaitMs,
   estimatePromoMinutes,
   PROMO_PER_HOUR,
@@ -138,6 +142,32 @@ describe("promoDailyLimit + pacing", () => {
     expect(nextBatchWaitMs("2027-01-02T11:54:00Z", now)).toBe(0);
     expect(estimatePromoMinutes(15)).toBe(0);
     expect(estimatePromoMinutes(1500)).toBe(145);
+  });
+});
+
+describe("3-day history retention", () => {
+  const now = Date.parse("2027-01-05T12:00:00Z");
+  it("keeps 3 days, older is out", () => {
+    expect(PROMO_HISTORY_DAYS).toBe(3);
+    expect(promoHistoryCutoffIso(now)).toBe("2027-01-02T12:00:00.000Z");
+    expect(isWithinPromoHistory("2027-01-05T11:00:00Z", now)).toBe(true);
+    expect(isWithinPromoHistory("2027-01-02T12:00:01Z", now)).toBe(true);
+    expect(isWithinPromoHistory("2027-01-02T11:59:59Z", now)).toBe(false);
+    expect(isWithinPromoHistory("2026-12-29T02:25:09Z", now)).toBe(false);
+  });
+  it("deletes old promotions but never one still in the queue", () => {
+    const rows = [
+      { id: "today", createdAt: "2027-01-05T09:00:00Z" },
+      { id: "old", createdAt: "2026-12-29T02:25:09Z" },
+      { id: "old-queued", createdAt: "2026-12-28T02:25:09Z" },
+    ];
+    expect(promotionsToDelete(rows, new Set(["old-queued"]), now)).toEqual([
+      "old",
+    ]);
+    expect(promotionsToDelete(rows, new Set(), now)).toEqual([
+      "old",
+      "old-queued",
+    ]);
   });
 });
 

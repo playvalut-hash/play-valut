@@ -78,6 +78,26 @@ function InsertNameChip({ onInsert }: { onInsert: () => void }) {
   );
 }
 
+/* Past promotions: compact rows grouped by day. Default view is
+ * Today only; "See more" expands to the full 3-day history (older
+ * than 3 days is auto-deleted from the database server-side). */
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function dayLabel(key: string, now: Date): string {
+  if (key === dayKey(now)) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (key === dayKey(yesterday)) return "Yesterday";
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m, d).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export default function PromotionsManager({
   admin,
   initial,
@@ -95,6 +115,7 @@ export default function PromotionsManager({
     notifyOnCount: number;
   } | null>(null);
   const [sending, setSending] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -203,6 +224,28 @@ export default function PromotionsManager({
   const total = preview?.total ?? totals.totalPlayers;
   const estMinutes = estimatePromoMinutes(total);
 
+  // Group past promotions by local day (newest first from the server).
+  const nowDate = new Date(now);
+  const historyGroups: Array<{
+    key: string;
+    label: string;
+    items: typeof overview.promotions;
+  }> = [];
+  for (const p of overview.promotions) {
+    const key = dayKey(new Date(p.sentAt ?? p.createdAt));
+    const group = historyGroups.find((g) => g.key === key);
+    if (group) group.items.push(p);
+    else historyGroups.push({ key, label: dayLabel(key, nowDate), items: [p] });
+  }
+  // Default: Today only (or the latest day if none today). See more
+  // expands to the whole 3-day history.
+  const visibleGroups = showAllHistory
+    ? historyGroups
+    : historyGroups.slice(0, 1);
+  const hiddenCount =
+    overview.promotions.length -
+    visibleGroups.reduce((n, g) => n + g.items.length, 0);
+
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 p-4 md:p-6">
       <div>
@@ -275,21 +318,24 @@ export default function PromotionsManager({
               onInsert={() => insertAtCursor(bodyRef.current, body, setBody, "{name}", 2000)}
             />
             {body.trim() && (
-              <div className="mt-3 rounded-xl bg-navy px-3 py-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
-                  Preview — exactly as the player will see it
+              <div className="mt-3 flex items-start gap-3 rounded-xl border border-surface-border bg-navy px-3 py-2.5">
+                <p className="shrink-0 pt-1 text-[11px] font-bold uppercase tracking-wider text-gold">
+                  Preview
+                  <span className="block text-[10px] font-semibold normal-case tracking-normal text-text-muted">
+                    Exactly as the
+                    <br />
+                    player sees it
+                  </span>
                 </p>
-                <div className="mt-2 flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-gold px-3.5 py-2.5 text-gold-ink shadow-sm shadow-black/20">
-                    {title.trim() && (
-                      <p className="mb-1 whitespace-pre-wrap break-words text-[13.5px] font-bold leading-relaxed">
-                        {personalize(title, "Ahmed Khan")}
-                      </p>
-                    )}
-                    <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed">
-                      {personalize(body, "Ahmed Khan")}
+                <div className="ml-auto w-full max-w-md rounded-2xl rounded-br-md bg-gold px-3 py-2 text-gold-ink shadow-sm shadow-black/20">
+                  {title.trim() && (
+                    <p className="mb-0.5 whitespace-pre-wrap break-words text-[13px] font-bold leading-snug">
+                      {personalize(title, "Ahmed Khan")}
                     </p>
-                  </div>
+                  )}
+                  <p className="whitespace-pre-wrap break-words text-[13px] leading-snug">
+                    {personalize(body, "Ahmed Khan")}
+                  </p>
                 </div>
               </div>
             )}
@@ -391,66 +437,88 @@ export default function PromotionsManager({
       </section>
 
       <section className="rounded-2xl border border-surface-border bg-surface-card p-4 md:p-5">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-text-muted">
-          Past promotions
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-text-muted">
+            Past promotions
+          </h2>
+          <p className="text-[11px] text-text-muted">
+            Last 3 days only — older history is auto-deleted
+          </p>
+        </div>
         {overview.promotions.length === 0 ? (
-          <p className="mt-3 text-sm text-text-muted">No promotions sent yet.</p>
+          <p className="mt-3 text-sm text-text-muted">
+            No promotions in the last 3 days.
+          </p>
         ) : (
-          <div className="mt-3 space-y-3">
-            {overview.promotions.map((p) => (
-              <article
-                key={p.id}
-                className="rounded-xl border border-surface-border bg-navy px-4 py-3"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-bold text-white">
-                    {p.title || "(no title)"}
-                  </p>
-                  <p className="text-[11px] text-text-muted">
-                    {new Date(p.sentAt ?? p.createdAt).toLocaleString()}
-                    {" · "}
-                    {[
-                      p.channels.push && "Notification",
-                      p.channels.inbox && "Inbox",
-                      p.channels.email && "Email (old)",
-                    ]
-                      .filter(Boolean)
-                      .join(" + ")}
-                  </p>
-                </div>
-                <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-text-secondary">
-                  {p.body}
+          <>
+            {visibleGroups.map((group) => (
+              <div key={group.key} className="mt-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                  {group.label}
                 </p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  {[
-                    [`Players ${p.stats.total}`, "text-text-secondary"],
-                    ...(p.stats.queued
-                      ? [[`In queue ${p.stats.queued}`, "text-gold"] as const]
-                      : []),
-                    ...(p.channels.inbox
-                      ? [[`Inbox ${p.stats.inboxSent}`, "text-text-secondary"] as const]
-                      : []),
-                    ...(p.channels.push
-                      ? [[`Notification ${p.stats.pushSent}`, "text-text-secondary"] as const]
-                      : []),
-                    [`Opened ${p.stats.opened}`, "text-gold"],
-                    [`Chatted after ${p.stats.chatted}`, "text-emerald-300"],
-                  ].map(([label, cls]) => (
-                    <span
-                      key={label}
-                      className={cn(
-                        "rounded-full border border-surface-border bg-surface-elevated px-2 py-0.5",
-                        cls,
-                      )}
+                <div className="mt-1.5 space-y-1.5">
+                  {group.items.map((p) => (
+                    <article
+                      key={p.id}
+                      className="rounded-lg border border-surface-border bg-navy px-3 py-2"
                     >
-                      {label}
-                    </span>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="min-w-0 truncate text-[13px] font-bold text-white">
+                          {p.title || "(no title)"}
+                          <span className="ml-2 font-normal text-text-secondary">
+                            {p.body.replace(/\s+/g, " ").trim()}
+                          </span>
+                        </p>
+                        <p className="shrink-0 text-[11px] text-text-muted">
+                          {new Date(p.sentAt ?? p.createdAt).toLocaleTimeString(
+                            undefined,
+                            { hour: "numeric", minute: "2-digit" },
+                          )}
+                          {" · "}
+                          {[
+                            p.channels.push && "Notification",
+                            p.channels.inbox && "Inbox",
+                            p.channels.email && "Email (old)",
+                          ]
+                            .filter(Boolean)
+                            .join(" + ")}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 text-[11px] font-semibold text-text-muted">
+                        Players {p.stats.total}
+                        {p.stats.queued > 0 && (
+                          <span className="text-gold">
+                            {" · "}In queue {p.stats.queued}
+                          </span>
+                        )}
+                        {p.channels.inbox && <>{" · "}Inbox {p.stats.inboxSent}</>}
+                        {p.channels.push && (
+                          <>{" · "}Notification {p.stats.pushSent}</>
+                        )}
+                        <span className="text-gold">
+                          {" · "}Opened {p.stats.opened}
+                        </span>
+                        <span className="text-emerald-300">
+                          {" · "}Chatted after {p.stats.chatted}
+                        </span>
+                      </p>
+                    </article>
                   ))}
                 </div>
-              </article>
+              </div>
             ))}
-          </div>
+            {(hiddenCount > 0 || showAllHistory) && historyGroups.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowAllHistory((v) => !v)}
+                className="mt-3 rounded-full border border-gold/50 bg-gold/10 px-4 py-1.5 text-[12px] font-bold text-gold hover:bg-gold/20"
+              >
+                {showAllHistory
+                  ? "See less"
+                  : `See more — ${hiddenCount} more from the last 3 days`}
+              </button>
+            )}
+          </>
         )}
       </section>
     </div>

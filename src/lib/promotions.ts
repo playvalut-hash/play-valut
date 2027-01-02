@@ -88,6 +88,47 @@ export function estimatePromoMinutes(count: number): number {
   return Math.ceil((count - PROMO_BATCH_SIZE) / PROMO_BATCH_SIZE) * 5;
 }
 
+/* ── History retention (2027-01-02) ──────────────────────────────────
+ * Past promotions are kept for 3 days only — in the admin list AND in
+ * the database. Older promotions (with their recipient rows, via the
+ * FK cascade) are auto-deleted so the tables never grow without
+ * bound: at max 3 promotions/day that is ~9 promotions of history.
+ * A promotion still sitting in the sending queue is never deleted,
+ * however old — unsent players must not silently lose the message.
+ * The inbox chat messages themselves stay in each player's chat;
+ * only the promotion history/stats rows are cleaned.
+ */
+export const PROMO_HISTORY_DAYS = 3;
+
+/** ISO cutoff: promotions created before this are out of history. */
+export function promoHistoryCutoffIso(now: number = Date.now()): string {
+  return new Date(now - PROMO_HISTORY_DAYS * DAY_MS).toISOString();
+}
+
+export function isWithinPromoHistory(
+  createdAt: string,
+  now: number = Date.now(),
+): boolean {
+  const t = Date.parse(createdAt);
+  return Number.isFinite(t) && now - t < PROMO_HISTORY_DAYS * DAY_MS;
+}
+
+/**
+ * Which old promotions may be deleted now: created before the cutoff
+ * and with no queued recipients left.
+ */
+export function promotionsToDelete(
+  rows: Array<{ id: string; createdAt: string }>,
+  queuedPromotionIds: ReadonlySet<string>,
+  now: number = Date.now(),
+): string[] {
+  return rows
+    .filter(
+      (r) => !isWithinPromoHistory(r.createdAt, now) && !queuedPromotionIds.has(r.id),
+    )
+    .map((r) => r.id);
+}
+
 export type NotifyStatus =
   | "unknown"
   | "granted"

@@ -19,6 +19,8 @@ import {
   nextBatchWaitMs,
   normalizeChannels,
   personalize,
+  promoHistoryCutoffIso,
+  promotionsToDelete,
   PROMO_BATCH_SIZE,
   PROMO_PER_HOUR,
   estimatePromoMinutes,
@@ -217,14 +219,59 @@ export interface PromotionView {
   stats: RecipientStats;
 }
 
+/**
+ * Delete promotions older than the 3-day history window (recipient
+ * rows go with them via the FK cascade) so the tables stay small.
+ * Promotions with queued recipients are kept until the queue drains.
+ * Fail-soft: cleanup must never break the admin page or sending.
+ * Called when the admin opens Promotions and from the cron route —
+ * no SQL / scheduled job needed in the database.
+ */
+export async function cleanupOldPromotions(svc: Svc): Promise<number> {
+  try {
+    const { data, error } = await svc
+      .from("promotions")
+      .select("id, created_at")
+      .lt("created_at", promoHistoryCutoffIso())
+      .limit(200);
+    if (error || !data || data.length === 0) return 0;
+    const old = (data as Array<{ id: string; created_at: string }>).map(
+      (r) => ({ id: r.id, createdAt: r.created_at }),
+    );
+    const { data: queued } = await svc
+      .from("promotion_recipients")
+      .select("promotion_id")
+      .eq("status", "queued")
+      .in(
+        "promotion_id",
+        old.map((r) => r.id),
+      );
+    const queuedIds = new Set(
+      ((queued ?? []) as Array<{ promotion_id: string }>).map(
+        (r) => r.promotion_id,
+      ),
+    );
+    const ids = promotionsToDelete(old, queuedIds);
+    if (ids.length === 0) return 0;
+    const { error: delErr } = await svc
+      .from("promotions")
+      .delete()
+      .in("id", ids);
+    return delErr ? 0 : ids.length;
+  } catch {
+    return 0;
+  }
+}
+
 export async function listPromotions(
   svc: Svc,
 ): Promise<{ promotions: PromotionView[]; needsMigration: boolean }> {
   const { data, error } = await svc
     .from("promotions")
     .select("id, title, body, audience, channels, created_at, sent_at")
+    .gte("created_at", promoHistoryCutoffIso())
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(30);
   if (error) {
     return { promotions: [], needsMigration: isMissingPromoSchema(error) };
   }
