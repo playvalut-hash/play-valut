@@ -796,20 +796,44 @@ function NotifySection({
   onMutated?: () => Promise<void>;
 }) {
   const [state, setState] = useState<PlayerNotifyView | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let settled = false;
+    // Never "Loading…" forever: a thrown action (stale build after a
+    // deploy, session hiccup) used to be swallowed by an empty catch
+    // and the section spun until the tab was refreshed. Now any
+    // failure — or 10s with no answer — shows a plain error + Retry.
+    const timer = setTimeout(() => {
+      if (!cancelled && !settled) {
+        setLoadError("Notification state is taking too long to load.");
+      }
+    }, 10_000);
     void getPlayerNotifyState(admin.id, playerId)
       .then((v) => {
-        if (!cancelled) setState(v);
+        settled = true;
+        if (!cancelled) {
+          setState(v);
+          setLoadError(null);
+        }
       })
-      .catch(() => {});
+      .catch((e: unknown) => {
+        settled = true;
+        if (!cancelled) {
+          setLoadError(
+            reportActionError(e, "Could not load notification state."),
+          );
+        }
+      });
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [admin.id, playerId]);
+  }, [admin.id, playerId, attempt]);
 
   async function sendChip(kind: "notify" | "install") {
     setSending(kind);
@@ -833,7 +857,21 @@ function NotifySection({
   const status = state ? NOTIFY_STATUS_LABEL[state.status] : null;
   return (
     <Collapsible title="Notifications">
-      {!state ? (
+      {!state && loadError ? (
+        <div className="space-y-2">
+          <p className="text-[12px] leading-relaxed text-red-400">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(null);
+              setAttempt((a) => a + 1);
+            }}
+            className="rounded-lg border border-gold/50 px-3 py-1.5 text-[12px] font-bold text-gold hover:bg-gold/10"
+          >
+            Retry
+          </button>
+        </div>
+      ) : !state ? (
         <p className="text-[12px] text-text-muted">Loading…</p>
       ) : (
         <div className="space-y-3">

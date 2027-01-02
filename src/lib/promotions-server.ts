@@ -970,13 +970,28 @@ export async function getPlayerNotify(
     history: [],
     needsMigration: false,
   };
-  const { data: player, error } = await svc
-    .from("players")
-    .select(
-      "notify_status, pwa_installed, notify_on_count, notify_off_count, last_notify_change, email_unsubscribed",
-    )
-    .eq("id", playerId)
-    .maybeSingle();
+  // All three reads in ONE parallel round (was player, then events+subs
+  // — two Mumbai round-trips before the section could render).
+  const [{ data: player, error }, { data: events }, { count: subCount }] =
+    await Promise.all([
+      svc
+        .from("players")
+        .select(
+          "notify_status, pwa_installed, notify_on_count, notify_off_count, last_notify_change, email_unsubscribed",
+        )
+        .eq("id", playerId)
+        .maybeSingle(),
+      svc
+        .from("notification_permission_events")
+        .select("type, created_at")
+        .eq("player_id", playerId)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      svc
+        .from("push_subscriptions")
+        .select("id", { count: "exact", head: true })
+        .eq("player_id", playerId),
+    ]);
   if (error || !player) {
     return { ...empty, needsMigration: isMissingPromoSchema(error) };
   }
@@ -988,18 +1003,6 @@ export async function getPlayerNotify(
     last_notify_change: string | null;
     email_unsubscribed: boolean;
   };
-  const [{ data: events }, { count: subCount }] = await Promise.all([
-    svc
-      .from("notification_permission_events")
-      .select("type, created_at")
-      .eq("player_id", playerId)
-      .order("created_at", { ascending: false })
-      .limit(200),
-    svc
-      .from("push_subscriptions")
-      .select("id", { count: "exact", head: true })
-      .eq("player_id", playerId),
-  ]);
   const history = (
     (events ?? []) as Array<{ type: NotifyEventType; created_at: string }>
   ).map((e) => ({ type: e.type, createdAt: e.created_at }));

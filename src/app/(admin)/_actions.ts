@@ -2340,13 +2340,50 @@ export async function getPlayerDetail(
   const me = await requireSessionAdmin();
   z.string().uuid().parse(playerId);
   const client = svc();
-  const { data: player } = await client
-    .from("players")
-    .select("id, display_name, email, avatar_url, is_online, is_blocked, blocked_at")
-    .eq("id", playerId)
-    .single();
+  // Speed (2027-01-02): every read that only needs playerId runs in ONE
+  // parallel round — was player -> last-seen -> guest -> batch, four
+  // sequential Mumbai round-trips before the panel could render.
+  const [
+    { data: player },
+    lastSeenMap,
+    { data: tags },
+    { data: notes },
+    { data: accounts },
+    { data: deposits },
+    { data: guestLife },
+  ] = await Promise.all([
+    client
+      .from("players")
+      .select("id, display_name, email, avatar_url, is_online, is_blocked, blocked_at")
+      .eq("id", playerId)
+      .single(),
+    fetchLastSeenMap(client, [playerId]),
+    client.from("player_tags").select("tag").eq("player_id", playerId),
+    client
+      .from("player_notes")
+      .select("id, body, created_by, created_at")
+      .eq("player_id", playerId)
+      .order("created_at", { ascending: false }),
+    client
+      .from("game_accounts")
+      .select("id, game_id, username, status, created_at, activated_at")
+      .eq("player_id", playerId)
+      .order("created_at", { ascending: false }),
+    client
+      .from("deposits")
+      .select("id, amount, payment_method_id, screenshot_path, created_at")
+      .eq("player_id", playerId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false }),
+    // Guest device key rides the same round (fail-soft pre-0031: the
+    // column missing just returns an error + null data).
+    client
+      .from("players")
+      .select("guest_device_key")
+      .eq("id", playerId)
+      .maybeSingle(),
+  ]);
   if (!player) return null;
-  const lastSeenMap = await fetchLastSeenMap(client, [playerId]);
 
   // Guest device memory (migration 0031): only for unactivated
   // guests — registered players never get a device row. Fail-soft:
@@ -2354,13 +2391,8 @@ export async function getPlayerDetail(
   let guestDevice: PlayerDetailView["guestDevice"] = null;
   if ((player.email as string | null) === null) {
     try {
-      const { data: life } = await client
-        .from("players")
-        .select("guest_device_key")
-        .eq("id", playerId)
-        .single();
       const deviceKey = (
-        life as { guest_device_key: string | null } | null
+        guestLife as { guest_device_key: string | null } | null
       )?.guest_device_key;
       if (deviceKey) {
         const { data: dev } = await client
@@ -2388,27 +2420,6 @@ export async function getPlayerDetail(
     }
   }
 
-  const [{ data: tags }, { data: notes }, { data: accounts }, { data: deposits }] =
-    await Promise.all([
-      client.from("player_tags").select("tag").eq("player_id", playerId),
-      client
-        .from("player_notes")
-        .select("id, body, created_by, created_at")
-        .eq("player_id", playerId)
-        .order("created_at", { ascending: false }),
-      client
-        .from("game_accounts")
-        .select("id, game_id, username, status, created_at, activated_at")
-        .eq("player_id", playerId)
-        .order("created_at", { ascending: false }),
-      client
-        .from("deposits")
-        .select("id, amount, payment_method_id, screenshot_path, created_at")
-        .eq("player_id", playerId)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false }),
-    ]);
-
   const accountList = (accounts ?? []) as Array<{
     id: string;
     game_id: string;
@@ -2434,8 +2445,9 @@ export async function getPlayerDetail(
     ),
   ];
 
-  // Name lookups in parallel (were 3 sequential round-trips).
-  const [gamesRes, methodsRes, creatorsRes] = await Promise.all([
+  // Name lookups + screenshot signing in parallel (signing used to wait
+  // for the names, then run at the very end of the return).
+  const [gamesRes, methodsRes, creatorsRes, screenshotUrls] = await Promise.all([
     gameIds.length > 0
       ? client.from("games").select("id, name").in("id", gameIds)
       : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
@@ -2447,6 +2459,7 @@ export async function getPlayerDetail(
       : Promise.resolve({
           data: [] as Array<{ id: string; display_name: string | null; email: string }>,
         }),
+    Promise.all(depositList.map((d) => signedScreenshotUrl(d.screenshot_path))),
   ]);
   const gameNames = new Map<string, string>();
   for (const g of ((gamesRes.data ?? []) as Array<{ id: string; name: string }>)) {
@@ -2501,15 +2514,13 @@ export async function getPlayerDetail(
       createdAt: a.created_at,
       activatedAt: a.activated_at,
     })),
-    pendingDeposits: await Promise.all(
-      depositList.map(async (d) => ({
-        id: d.id,
-        amount: d.amount,
-        methodName: methodNames.get(d.payment_method_id) ?? d.payment_method_id,
-        screenshotUrl: await signedScreenshotUrl(d.screenshot_path),
-        createdAt: d.created_at,
-      })),
-    ),
+    pendingDeposits: depositList.map((d, i) => ({
+      id: d.id,
+      amount: d.amount,
+      methodName: methodNames.get(d.payment_method_id) ?? d.payment_method_id,
+      screenshotUrl: screenshotUrls[i] ?? null,
+      createdAt: d.created_at,
+    })),
     guestDevice,
   };
 }
