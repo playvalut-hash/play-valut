@@ -155,6 +155,15 @@ export default function SheetTable({
         : rows.filter((r) => r.status === statusFilter);
   const searching = initialQuery.trim().length > 0;
 
+  // Show more (user, 2027-01-02): first 10 rows, each tap opens 10
+  // more. Resets to 10 whenever period, search or status filter
+  // changes. Copy/PDF export still covers every filtered row.
+  const viewKey = `${period}|${initialQuery}|${statusFilter}`;
+  const [visibleState, setVisibleState] = useState({ key: viewKey, count: 10 });
+  const visibleCount = visibleState.key === viewKey ? visibleState.count : 10;
+  const visible = filtered.slice(0, visibleCount);
+  const remaining = filtered.length - visible.length;
+
   async function copyTsv() {
     try {
       await navigator.clipboard.writeText(toTsv(filtered));
@@ -274,10 +283,10 @@ export default function SheetTable({
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-surface-border">
+      <div className="admin-thin-scroll max-h-[calc(100vh-280px)] overflow-auto rounded-lg border border-surface-border">
         <table className="w-full min-w-[760px] text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-surface-border bg-surface-card text-[11px] uppercase tracking-wide text-text-muted">
+          <thead className="sticky top-0 z-10">
+            <tr className="border-b border-surface-border bg-surface-card text-[11px] uppercase tracking-wide text-text-muted [&>th]:bg-surface-card">
               <th className="px-3 py-2 font-medium">Player</th>
               <th className="px-3 py-2 font-medium">Game</th>
               <th className="px-3 py-2 font-medium">Username</th>
@@ -287,7 +296,7 @@ export default function SheetTable({
             </tr>
           </thead>
           <tbody>
-            {filtered.map((r) => (
+            {visible.map((r) => (
               <tr key={r.accountId} className="border-b border-surface-border/50 last:border-0 hover:bg-surface-card/40">
                 <td className="px-3 py-2">
                   <p className="font-medium text-text-primary">{r.playerName}</p>
@@ -335,6 +344,25 @@ export default function SheetTable({
           </tbody>
         </table>
       </div>
+
+      {filtered.length > 0 && (
+        <div className="mt-3 flex flex-col items-center gap-1.5">
+          <p className="text-[11px] text-text-muted">
+            Showing {visible.length} of {filtered.length}
+          </p>
+          {remaining > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setVisibleState({ key: viewKey, count: visibleCount + 10 })
+              }
+              className="admin-focus rounded-md border border-surface-border bg-surface-card px-4 py-2 text-[13px] font-semibold text-text-primary transition hover:text-gold"
+            >
+              Show more ({remaining} remaining)
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
