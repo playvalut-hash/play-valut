@@ -9,11 +9,27 @@
  * whose last message is older than the signup. A player who messaged
  * recently still outranks an older no-message signup.
  *
+ * Promotion inbox messages (admin-sent, body.promo_id set) also do
+ * NOT count as activity (user decision 2027-01-02): a promo blast to
+ * 1,500 customers must not reshuffle the whole inbox or bury a real
+ * conversation. The promo still lands in the customer's chat; only
+ * the inbox row's preview/time/order keep following the last REAL
+ * conversation (or signup). Callers therefore feed lastMessageAt
+ * from the latest non-promo message — see getLatestMessages in the
+ * admin actions and patchOverviewForRealtime.
+ *
  * Presence (last_seen_at) deliberately does NOT count: the heartbeat
  * stamps every 25s, so browsing players would churn the list on every
  * poll. WhatsApp/Meta order by conversation activity, not by who has
  * the app open — signup is the one no-message event that must surface.
  */
+
+import { isPromoMessageBody } from "./chat-retention";
+
+/** True for a promotion inbox message — never inbox activity. */
+export function isPromoInboxMessage(kind: unknown, body: unknown): boolean {
+  return kind === "text" && isPromoMessageBody(body);
+}
 
 export interface InboxOrderable {
   id: string;

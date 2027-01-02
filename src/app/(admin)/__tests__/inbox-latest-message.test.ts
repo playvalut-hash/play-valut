@@ -111,6 +111,47 @@ describe("getInboxOverview latest message (audit M2)", () => {
     expect(callCounts["chat_messages"]).toBeUndefined();
   });
 
+  it("a promotion latest never bumps the row — real conversation wins (2027-01-02)", async () => {
+    // Pre-0049 RPC returns the promo as p2's latest message.
+    rpcResults["player_latest_messages"] = {
+      data: [
+        {
+          player_id: "p1",
+          kind: "text",
+          body: { text: "real chat" },
+          created_at: "2026-10-24T10:00:00Z",
+        },
+        {
+          player_id: "p2",
+          kind: "text",
+          body: { text: "120% Bonus", promo_id: "promo-1" },
+          created_at: "2026-10-25T10:00:00Z",
+        },
+      ],
+      error: null,
+    };
+    // Repair fetch: p2's latest non-promo message.
+    queues["chat_messages"] = [
+      {
+        data: [
+          {
+            player_id: "p2",
+            kind: "text",
+            body: { text: "old hello" },
+            created_at: "2026-10-20T10:00:00Z",
+          },
+        ],
+        error: null,
+      },
+    ];
+    const rows = await getInboxOverview();
+    // p1's real conversation stays on top despite p2's newer promo.
+    expect(rows[0].id).toBe("p1");
+    expect(rows[1].id).toBe("p2");
+    expect(rows[1].lastPreview).toBe("old hello");
+    expect(rows[1].lastMessageAt).toBe("2026-10-20T10:00:00Z");
+  });
+
   it("falls back to the old window when the RPC is not deployed yet", async () => {
     rpcResults["player_latest_messages"] = {
       data: null,

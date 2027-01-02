@@ -26,7 +26,10 @@ import { validateImageFile } from "@/lib/uploads";
 import { background } from "@/lib/background";
 import { maybeProcessPromotionQueueOnActivity } from "@/lib/promotions-server";
 import { pushToPlayer } from "@/lib/push-to-player";
-import { compareInboxPlayers } from "@/lib/inbox-order";
+import {
+  compareInboxPlayers,
+  isPromoInboxMessage,
+} from "@/lib/inbox-order";
 import {
   logAccountEvent,
   logPlayerAccountsDeleted,
@@ -1254,40 +1257,77 @@ export async function getAuditLog(
  * (pre-migration), so the inbox never breaks between code deploy and
  * SQL run.
  */
+type LatestMessageRow = {
+  player_id: string;
+  kind: string;
+  body: Record<string, unknown>;
+  created_at: string;
+};
+
+/**
+ * Latest REAL conversation message per customer for the inbox row.
+ * Promotion inbox messages never count (2027-01-02): a promo blast
+ * must not reshuffle the inbox or bury real conversations, so the
+ * row preview/time/order follow the last non-promo message. The
+ * promo itself still shows inside the chat thread.
+ *
+ * Migration 0049 teaches the RPC to skip promo rows; until it runs,
+ * the old RPC can return a promo as "latest", so those customers get
+ * one repair fetch for their latest non-promo message instead.
+ */
 async function getLatestMessages(
   client: ReturnType<typeof svc>,
   ids: string[],
-): Promise<
-  Array<{
-    player_id: string;
-    kind: string;
-    body: Record<string, unknown>;
-    created_at: string;
-  }>
-> {
+): Promise<LatestMessageRow[]> {
   const { data, error } = await client.rpc("player_latest_messages", {
     player_ids: ids,
   });
   if (!error && data) {
-    return data as Array<{
-      player_id: string;
-      kind: string;
-      body: Record<string, unknown>;
-      created_at: string;
-    }>;
+    const rows = data as LatestMessageRow[];
+    const promoLatestIds = rows
+      .filter((r) => isPromoInboxMessage(r.kind, r.body))
+      .map((r) => r.player_id);
+    if (promoLatestIds.length === 0) return rows;
+    // Repair fetch (pre-0049 RPC): latest non-promo per promo-latest
+    // customer, chunked so one chatty customer cannot crowd out the
+    // rest of a large page.
+    const repaired = new Map<string, LatestMessageRow>();
+    const chunks: string[][] = [];
+    for (let i = 0; i < promoLatestIds.length; i += 25) {
+      chunks.push(promoLatestIds.slice(i, i + 25));
+    }
+    const results = await Promise.all(
+      chunks.map((chunk) =>
+        client
+          .from("chat_messages")
+          .select("player_id, kind, body, created_at")
+          .in("player_id", chunk)
+          .is("body->>promo_id", null)
+          .order("created_at", { ascending: false })
+          .limit(1000),
+      ),
+    );
+    for (const res of results) {
+      for (const m of ((res.data ?? []) as LatestMessageRow[])) {
+        if (!repaired.has(m.player_id)) repaired.set(m.player_id, m);
+      }
+    }
+    return rows.flatMap((r) => {
+      if (!isPromoInboxMessage(r.kind, r.body)) return [r];
+      const real = repaired.get(r.player_id);
+      // Promo-only customer: no real conversation yet — the row
+      // orders by signup and shows "No messages yet".
+      return real ? [real] : [];
+    });
   }
   const { data: recent } = await client
     .from("chat_messages")
     .select("player_id, kind, body, created_at")
     .in("player_id", ids)
+    .is("body->>promo_id", null)
     .order("created_at", { ascending: false })
     .limit(500);
-  return (recent ?? []) as Array<{
-    player_id: string;
-    kind: string;
-    body: Record<string, unknown>;
-    created_at: string;
-  }>;
+  return (recent ?? []) as LatestMessageRow[];
 }
 
 async function getOverviewCounts(

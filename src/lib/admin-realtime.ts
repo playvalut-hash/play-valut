@@ -1,4 +1,4 @@
-import { compareInboxPlayers } from "./inbox-order";
+import { compareInboxPlayers, isPromoInboxMessage } from "./inbox-order";
 
 /**
  * Admin realtime fast path (2026-12-26 late bug).
@@ -186,6 +186,10 @@ export function patchOverviewForRealtime<T extends OverviewRowLike>(
 ): T[] {
   if (typeof row.player_id !== "string") return overview;
   if (isPlayerOnlyRealtimeRow(row)) return overview;
+  // Promotion blast: the message lands in the chat thread, but the
+  // inbox row must not move, change preview, or gain unread — real
+  // conversations keep the top (user decision 2027-01-02).
+  if (isPromoInboxMessage(row.kind, row.body)) return overview;
   const idx = overview.findIndex((p) => p.id === row.player_id);
   if (idx === -1) return overview;
   const createdAt =

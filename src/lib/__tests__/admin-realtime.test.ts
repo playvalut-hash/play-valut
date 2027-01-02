@@ -91,6 +91,21 @@ describe("patchOverviewForRealtime", () => {
     expect(next.find((p) => p.id === "p1")?.unreadCount).toBe(2);
   });
 
+  it("a promotion message never bumps the inbox row (2027-01-02)", () => {
+    const next = patchOverviewForRealtime(
+      overview,
+      row({
+        sender: "admin",
+        body: { text: "120% Bonus", promo_id: "promo-1" },
+        created_at: "2027-01-02T12:00:00.000Z",
+      }),
+      null,
+    );
+    // Same array: no reorder, no preview/time change, no unread.
+    expect(next).toBe(overview);
+    expect(next[0].id).toBe("p2");
+  });
+
   it("ignores unknown players and player-only rows", () => {
     expect(patchOverviewForRealtime(overview, row({ player_id: "px" }), null)).toBe(
       overview,
