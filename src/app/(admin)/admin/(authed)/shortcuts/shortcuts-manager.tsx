@@ -390,10 +390,10 @@ export default function ShortcutsManager({
               : "No shortcuts match your search."}
           </p>
         ) : (
-          <div className="admin-thin-scroll mt-3 overflow-x-auto rounded-xl border border-surface-border bg-surface-card">
+          <div className="admin-thin-scroll mt-3 max-h-[calc(100dvh-230px)] overflow-auto rounded-xl border border-surface-border bg-surface-card">
             <table className="w-full min-w-[760px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-surface-border bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wide text-text-muted">
+              <thead className="sticky top-0 z-10">
+                <tr className="border-b border-surface-border bg-surface-elevated text-[11px] font-bold uppercase tracking-wide text-text-muted [&>th]:bg-surface-elevated">
                   <th scope="col" className="px-3 py-2.5">Key</th>
                   <th scope="col" className="px-3 py-2.5">Trigger</th>
                   <th scope="col" className="px-3 py-2.5">Text</th>
