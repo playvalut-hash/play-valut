@@ -1256,9 +1256,9 @@ export default function ThreadView({
               setPayOpen(false);
             }}
             disabled={sendListBusy !== null || gamesCount === 0}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/50 px-2.5 py-1 text-[11px] font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/50 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-gold/10 disabled:opacity-40"
           >
-            <GamepadIcon className="h-4 w-4" />
+            <GamepadIcon className="h-4 w-4 text-gold" />
             Games
             <span className={cn("transition-transform", gamesOpen && "rotate-180")}>▾</span>
           </button>
@@ -1269,9 +1269,9 @@ export default function ThreadView({
               setGamesOpen(false);
             }}
             disabled={sendListBusy !== null || methodsCount === 0}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-surface-border px-2.5 py-1 text-[11px] font-semibold text-text-secondary transition hover:border-gold/50 hover:text-gold disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-surface-border px-2.5 py-1 text-[11px] font-bold text-white transition hover:border-gold/50 disabled:opacity-40"
           >
-            <CardIcon className="h-4 w-4" />
+            <CardIcon className="h-4 w-4 text-gold" />
             Payment methods
             <span className={cn("transition-transform", payOpen && "rotate-180")}>▾</span>
           </button>
@@ -1293,7 +1293,7 @@ export default function ThreadView({
               type="button"
               onClick={() => sendList("games")}
               disabled={sendListBusy !== null}
-              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-40"
+              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-40"
             >
               {sendListBusy === "games" ? "Sending…" : `Send all ${gamesCount}`}
             </button>
@@ -1303,7 +1303,7 @@ export default function ThreadView({
                 type="button"
                 onClick={() => sendOneGame(g.id, g.name)}
                 disabled={sendListBusy !== null}
-                className="rounded-full border border-gold/40 px-3 py-1.5 text-[11px] font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
+                className="rounded-full border border-gold/40 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-gold/10 disabled:opacity-40"
               >
                 {g.name}
               </button>
@@ -1316,7 +1316,7 @@ export default function ThreadView({
               type="button"
               onClick={() => sendList("pay")}
               disabled={sendListBusy !== null}
-              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-gold-ink hover:opacity-90 disabled:opacity-40"
+              className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-40"
             >
               {sendListBusy === "pay" ? "Sending…" : `Send all ${methodsCount}`}
             </button>
@@ -1326,7 +1326,7 @@ export default function ThreadView({
                 type="button"
                 onClick={() => sendOneMethod(m.id, m.name)}
                 disabled={sendListBusy !== null}
-                className="flex items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[11px] font-semibold text-gold transition hover:bg-gold/10 disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-gold/10 disabled:opacity-40"
               >
                 {m.brandColor ? (
                   <span
